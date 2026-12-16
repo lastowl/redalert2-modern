@@ -552,7 +552,7 @@ bool copy_tree(const std::string &from, const std::string &to)
         if (stat(a.c_str(), &st) != 0) continue;     // a link is followed (a mod folder made of links to its files)
 #endif
         if (S_ISDIR(st.st_mode)) ok = copy_tree(a, b) && ok;
-        else if (S_ISREG(st.st_mode)) ok = app::copy_file(a, b) && ok;
+        else if (S_ISREG(st.st_mode)) ok = gamefiles::copy_file(a, b) && ok;
     }
     closedir(d);
     return ok;
@@ -566,7 +566,7 @@ void place_added(const std::string &staged, std::string name, const char *kind)
     // A mod that needs Ares, without it here: not kept (only what this Add unpacked or copied goes), and said on the page.
     if (!pack && needs_missing_ares(staged)) {
         fprintf(stderr, "mods: %s needs Ares, not in this app: not added\n", name.c_str());
-        app::remove_tree(staged);
+        gamefiles::remove_tree(staged);
         ra2_enhancements_mods_notice(name + " needs Ares, which this app doesn't include: not added.");
         return;
     }
@@ -576,7 +576,7 @@ void place_added(const std::string &staged, std::string name, const char *kind)
     for (int n = 2; is_dir(to); ++n) to = dir + "/" + name + " " + std::to_string(n);
     if (rename(staged.c_str(), to.c_str()) != 0) {
         fprintf(stderr, "mods: %s could not be moved into %s\n", staged.c_str(), dir.c_str());
-        app::remove_tree(staged);
+        gamefiles::remove_tree(staged);
         return;
     }
     if (pack) mods::gather_map_pack(to);
@@ -597,27 +597,27 @@ void add_path(const std::string &picked, const char *kind)
     while (path.size() > 1 && path.back() == '/') path.pop_back();
     std::string base = path.substr(path.find_last_of('/') + 1);
     std::string staging = mod_roots(nullptr).back() + "/.adding";
-    app::remove_tree(staging);
+    gamefiles::remove_tree(staging);
     app::make_dirs(staging);
     if (archive_path(base) && !is_dir(path)) {
         std::string name = base.substr(0, base.size() - 4);
-        if (!app::copy_file(path, staging + "/" + base) || mods::import_zips(staging) != 1) {
+        if (!gamefiles::copy_file(path, staging + "/" + base) || mods::import_zips(staging) != 1) {
             fprintf(stderr, "mods: %s could not be added (a .zip of stored or deflated files, or a .rar, is needed)\n", path.c_str());
-            app::remove_tree(staging);
+            gamefiles::remove_tree(staging);
             return;
         }
         place_added(staging + "/" + name, name, kind);
     } else if (is_dir(path)) {
         if (!copy_tree(path, staging + "/" + base)) {
             fprintf(stderr, "mods: %s could not be copied\n", path.c_str());
-            app::remove_tree(staging);
+            gamefiles::remove_tree(staging);
             return;
         }
         place_added(staging + "/" + base, base, kind);
     } else {
         fprintf(stderr, "mods: %s is neither a folder nor a .zip or .rar\n", path.c_str());
     }
-    app::remove_tree(staging);
+    gamefiles::remove_tree(staging);
 }
 void add_picked(void *, const char *path)
 {
