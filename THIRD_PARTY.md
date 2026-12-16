@@ -91,13 +91,25 @@ run time as it reads `game.exe`.
 - `vendor/libarchive`: **libarchive** 3.8.11 (libarchive/libarchive), the library's C sources (`libarchive/*.c`,
   `*.h`) and `COPYING` from the release `libarchive-3.8.11.tar.xz` (SHA-256 in `PIN`), unchanged; no tests,
   tools or docs. BSD-2-Clause (a few files also UC Regents 3-clause, public domain, or CC0/OpenSSL/Apache-2.0, as
-  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac, iOS and Linux into the app's host code
+  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac, iOS, Linux and Windows into the app's host code
   (CMakeLists.txt `ra2_libarchive_sources`: the read core and the RAR, RAR5 and zip readers; no writer, disk
   writer or external-program filter) with the port's `platform/sdl/libarchive/config.h` (zlib only; Linux:
-  `platform/sdl/libarchive/linux/config.h`, from libarchive's own configure on Linux with the same options); mod import
+  `platform/sdl/libarchive/linux/config.h`, from libarchive's own configure on Linux with the same options; Windows:
+  `platform/sdl/libarchive/windows/config.h`, from the same configure cross-compiling with llvm-mingw; Windows also
+  builds its Win32 layer, random source and reader options); mod import
   reads `.rar` (RAR4 and RAR5) with it (`platform/sdl/mod_import.cpp`). `tools/update_libarchive_vendor.sh`
   re-vendors it and writes `PIN` from the release tarball. The release signature was not checked (its key was
   not at hand).
+
+## Vendored compression library: `vendor/zlib`
+
+- `vendor/zlib`: **zlib** 1.4 (madler/zlib), the library's C sources (the release's top-level `*.c`, `*.h`) and
+  `LICENSE` from the release `zlib-1.4.tar.xz` (SHA-256 in `PIN`, which matched the digest GitHub lists for the
+  release asset), unchanged; no tests, examples, contrib or docs. zlib licence: GPL-compatible. Built only on Windows,
+  which has no system zlib (the Mac, iOS and Linux link the system's): only inflating (`adler32.c`, `crc32.c`,
+  `inffast.c`, `inflate.c`, `inftrees.c`, `zutil.c`; CMakeLists.txt `ra2_zlib_sources`), for libarchive and mod
+  import's own `.zip` reader (`platform/sdl/mod_import.cpp`). `tools/update_zlib_vendor.sh` re-vendors it and writes
+  `PIN` from the release tarball. The release signature was not checked (its key was not at hand).
 
 ## Linked libraries
 

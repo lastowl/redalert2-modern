@@ -95,7 +95,7 @@ function(ra2_windows_game_link target)
   # The static initialisers in link order, the original's _initterm order (the units'
   # order), as on macOS: the mingw-w64 runtime runs them backwards (ctors_win.c).
   target_sources(${target} PRIVATE "${ra2_win_dir}/ctors_win.c")
-  target_link_libraries(${target} PRIVATE ws2_32 iphlpapi winmm shell32 ole32 uuid)
+  target_link_libraries(${target} PRIVATE ws2_32 iphlpapi winmm shell32 ole32 uuid bcrypt)   # bcrypt: libarchive's random source (mod import)
   target_sources(${target} PRIVATE "${ra2_win_icon_dir}/ra2native.rc")
   target_include_directories(${target} PRIVATE "${ra2_win_icon_dir}")   # windres finds the .ico
 endfunction()
