@@ -169,9 +169,10 @@ bool dialog_box_shown(int *w, int *h);
 // Unknown_Can_Force_Order 0x006F6670 reads 0x00A40BAC and 0x00A40BB4, Options +0x94
 // KeyForceAttack (Ctrl) and +0x9C KeySelect (Shift)) stays on too, every tap an attack-move.
 // Those four are modes, one at a time (lane C10, user): turning one on turns the others off,
-// tapping the lit one turns it off. Deploy (the D key, DeployObject's default); Guard (the G
-// key, GuardObject's default); the keyboard; Escape (a key press). (Lane I: attack-move,
-// Deploy, Guard, Escape.) They are the game's commands, shown in play only (lane C10): in the
+// tapping the lit one turns it off. Guard (the G key, GuardObject's default); the keyboard;
+// Escape (a key press). (Lane I: attack-move, Deploy, Guard, Escape; Deploy left with lane P108,
+// the player's word: the command bar's own Deploy button, easier to tap now, covers it.)
+// They are the game's commands, shown in play only (lane C10): in the
 // menus a floating Keys button alone (the keyboard for names and save descriptions), during a
 // cutscene the Skip button alone (Controls). The interface scale item is gone: Game interface
 // size is on the Enhancements page.
@@ -179,21 +180,16 @@ bool touch_ui = false;
 bool system_toolbar = false;   // the iOS glass toolbar holds the toggles (hostos::toolbar_create; Scout1249)
 struct Toggle { const char *label; int vk; bool on; };
 Toggle toggles[] = {{"FIRE", 0x11, false}, {"MOVE", 0x12, false}, {"ADD", 0x10, false}, {"A-MOVE", 0, false},
-                    {"DEPLOY", 0, false}, {"GUARD", 0, false}, {"KEYS", 0, false}, {"ESC", 0, false},
-                    {"SELECT", 0, false}, {"CLEAR", 0, false}, {"STOP", 0, false}, {"SCATTER", 0, false},
-                    {"ALL", 0, false}, {"BASE", 0, false}};
-// After Esc, so the input script's item numbers stay as they were (user report: on touch alone
-// there was no way to deselect without selecting something else, and a box needed a hold first):
-// Select (a one-finger drag over the map is the selection box at once; two fingers pan), Clear
-// (Unselect_All, what a right click with nothing to cancel does: DisplayClass::Mouse_Right_Release),
-// Stop, Scatter, All (CombatantSelect) and Base (CenterBase), the last five run as the game's own
-// commands by name (ra2_native_command), whatever key they are bound to. Select lasts for one touch
-// on the map, and so do Fire, Move and A-Move with Enhancements > One-shot orders on (the default;
-// release_modes; user: they stayed on after use). Add always stays on, so several units can be
-// added one tap at a time (PR 11 review).
-constexpr int kToggleCount = 14, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 2, kAttackMove = 3, kDeployItem = 4, kGuardItem = 5,
-              kKeysToggle = 6, kEscItem = 7, kSelectToggle = 8, kClearItem = 9, kStopItem = 10, kScatterItem = 11,
-              kAllItem = 12, kBaseItem = 13;
+                    {"GUARD", 0, false}, {"KEYS", 0, false}, {"ESC", 0, false},
+                    {"STOP", 0, false}, {"SCATTER", 0, false}, {"BASE", 0, false}};
+// After Esc, so the input script's item numbers stay as they were: Stop, Scatter and Base
+// (CenterBase), run as the game's own commands by name (ra2_native_command), whatever key they are
+// bound to. Selecting, deselecting and deploying stay with the command bar (PR 11 review), and a
+// selection box with Enhancements > Long press time. Fire, Move and A-Move last for one tap on the
+// map with Enhancements > One-shot orders on (the default; release_modes; user: they stayed on
+// after use). Add always stays on, so several units can be added one tap at a time (PR 11 review).
+constexpr int kToggleCount = 10, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 2, kAttackMove = 3, kGuardItem = 4,
+              kKeysToggle = 5, kEscItem = 6, kStopItem = 7, kScatterItem = 8, kBaseItem = 9;
 // The floating buttons, as the input script's "toolbar ITEM" and RA2_NATIVE_TOOLBAR_TAPS name
 // them: -2 Skip (lane I), -3 Keys (lane C10).
 constexpr int kSkipButton = -2, kKeysButton = -3;
@@ -603,11 +599,10 @@ void update_layout()
     if (touch_ui && !system_toolbar && native) {
         static const hostos::ToolbarItem items[kToggleCount] = {
             {"scope", "Fire"}, {"arrow.up.and.down.and.arrow.left.and.right", "Move"},
-            {"plus.square.on.square", "Add"}, {"target", "A-Move"}, {"arrow.down.to.line", "Deploy"},
+            {"plus.square.on.square", "Add"}, {"target", "A-Move"},
             {"shield", "Guard"},
             {"keyboard", "Keys"}, {"escape", "Esc"},
-            {"rectangle.dashed", "Select"}, {"xmark.circle", "Clear"}, {"stop.circle", "Stop"},
-            {"arrow.up.left.and.arrow.down.right", "Scatter"}, {"person.3", "All"}, {"house", "Base"}};
+            {"stop.circle", "Stop"}, {"arrow.up.left.and.arrow.down.right", "Scatter"}, {"house", "Base"}};
         system_toolbar = hostos::toolbar_create(native, items, kToggleCount, toolbar_tapped);
         if (system_toolbar) hostos::skip_button_create(native, press_escape);
         if (system_toolbar) hostos::pencil_squeeze_watch(native, pencil_squeezed);
@@ -1218,9 +1213,8 @@ bool left_press_touch = false;
 void release_modes_after_click(float x)
 {
     if (controls != Controls::play || x >= pic_w - 168) return;
-    bool mode = toggles[kSelectToggle].on;
-    if (oneshot_orders) mode = mode || toggles[kAttackMove].on || toggles[kFireToggle].on || toggles[kMoveToggle].on;
-    if (mode) mode_release_ms = SDL_GetTicks() + kModeReleaseMs;
+    if (!oneshot_orders) return;
+    if (toggles[kAttackMove].on || toggles[kFireToggle].on || toggles[kMoveToggle].on) mode_release_ms = SDL_GetTicks() + kModeReleaseMs;
 }
 // The Apple Pencil's cursor stays a pixel inside the picture: its hover over a letterbox bar or
 // the screen's rim, or its last point as it left hover range, would rest on the edge row that
@@ -1290,8 +1284,79 @@ int touch_team_button(float x, float y)
     if (ra2port_menu_shown() || !ra2_enh_game_in_play()) return 0;
     return ra2_native_team_button_at((int)x, (int)y);
 }
+// The command bar's tap zones (lane P108; the player's Duo: the bar's icons are ~30-40 game pixels apart
+// in a bar 32 rows tall, and taps missed them): a tap that lands on none of the bar's buttons but within
+// half a button's height of them (above, into the map, and to either side), or anywhere below them in
+// the bar, is moved to the middle of the nearest button, at most one button's height away. Above the
+// buttons only when the click there would take no unit, infantry, aircraft or building (they come first). Measured in
+// window points, so map zoom (the bar keeps the base scale while the view is zoomed), the render scale
+// and Game interface size leave the zones the size of the buttons as shown. The buttons and the object
+// test are the game's (ra2_native_command_bar_buttons, ra2_native_object_at: ra2/glue/tab_native.inc,
+// zoom_native.inc; yr/glue/yr_app_hooks.cpp); the weak defaults have no bar. Touch only: the mouse's
+// clicks are the original's. Not an Enhancements row: it changes where a touch lands, not what the
+// game does with a click (the original had no touch input to keep).
+extern "C" __attribute__((weak)) int ra2_native_command_bar_buttons(int *, int) { return 0; }
+extern "C" __attribute__((weak)) int ra2_native_object_at(int, int) { return 0; }
+bool touch_snap(float *x, float *y)
+{
+    if (ra2port_menu_shown() || !ra2_enh_game_in_play() || *x >= pic_w - kSidebarWidth) return false;
+    constexpr int kMaxButtons = 16;
+    int r[4 * kMaxButtons];
+    int n = ra2_native_command_bar_buttons(r, kMaxButtons);
+    if (n <= 0) return false;
+    float tx = 0, ty = 0;
+    game_to_window(*x, *y, &tx, &ty);
+    struct Box { float x0, y0, x1, y1; } box[kMaxButtons];
+    float size = 0, top = 1e9f, bottom = -1e9f, left = 1e9f, right = -1e9f;
+    for (int i = 0; i < n; ++i) {
+        const int *b = r + 4 * i;
+        if (b[2] <= 1 || b[3] <= 1) { box[i] = {0, 0, -1, -1}; continue; }
+        float ax = 0, ay = 0, bx = 0, by = 0;
+        game_to_window((float)b[0], (float)b[1], &ax, &ay);
+        game_to_window((float)(b[0] + b[2] - 1), (float)(b[1] + b[3] - 1), &bx, &by);
+        float px = (bx - ax) / (b[2] - 1), py = (by - ay) / (b[3] - 1);   // window points per game pixel
+        box[i] = {ax, ay, ax + b[2] * px, ay + b[3] * py};
+        if (tx >= box[i].x0 && tx < box[i].x1 && ty >= box[i].y0 && ty < box[i].y1) return false;   // on a button: the game's
+        size = SDL_max(size, box[i].y1 - box[i].y0);
+        top = SDL_min(top, box[i].y0);
+        bottom = SDL_max(bottom, box[i].y1);
+        left = SDL_min(left, box[i].x0);
+        right = SDL_max(right, box[i].x1);
+    }
+    if (size <= 0) return false;
+    static int logged[4] = {-1, -1, -1, -1};
+    if (logged[0] != n || logged[1] != r[0] || logged[2] != r[4 * (n - 1)] || logged[3] != (int)size) {
+        logged[0] = n, logged[1] = r[0], logged[2] = r[4 * (n - 1)], logged[3] = (int)size;
+        char list[512];
+        int used = 0;
+        for (int i = 0; i < n && used < (int)sizeof list - 40; ++i)
+            used += snprintf(list + used, sizeof list - used, " %d,%d %dx%d", r[4 * i], r[4 * i + 1], r[4 * i + 2], r[4 * i + 3]);
+        fprintf(stderr, "touch: command bar buttons (game pixels):%s; zones from %.1f points (the button height)\n", list, size);
+    }
+    float margin = size / 2;
+    if (tx < left - margin || tx > right + margin || ty < top - margin) return false;
+    int best = -1;
+    float best_d = 0;
+    for (int i = 0; i < n; ++i) {
+        if (box[i].x1 <= box[i].x0) continue;
+        float dx = SDL_max(SDL_max(box[i].x0 - tx, tx - box[i].x1), 0.0f);
+        float dy = SDL_max(SDL_max(box[i].y0 - ty, ty - box[i].y1), 0.0f);
+        if (ty > bottom) dy = 0;   // below the buttons, still the bar: only across counts
+        float d = sqrtf(dx * dx + dy * dy);
+        if (best < 0 || d < best_d) { best = i; best_d = d; }
+    }
+    if (best < 0 || best_d > size) return false;
+    if (int kind = ty < top ? ra2_native_object_at((int)*x, (int)*y) : 0) {
+        fprintf(stderr, "touch: tap at %.0f,%.0f near the command bar is on an object (RTTI %d): not snapped\n", *x, *y, kind - 1);
+        return false;
+    }
+    const int *b = r + 4 * best;
+    *x = (float)(b[0] + b[2] / 2);
+    *y = (float)(b[1] + b[3] / 2);
+    return true;
+}
 const touch::Output touch_out = {touch_move, touch_button, touch_pan_logged, touch_wheel_logged, touch_zoom,
-                                 touch_team_button};
+                                 touch_team_button, touch_snap};
 
 // Apple Pencil Pro squeezes (hostos::pencil_squeeze_watch; user request). A squeeze let go with the tip
 // off the screen is a right click where the pencil hovers. With the tip on the screen while squeezed the
@@ -1493,24 +1558,14 @@ void press_toggle(int i)
     Toggle &t = toggles[i];
     if (i == kEscItem) {
         press_escape();
-    } else if (i == kDeployItem) {
-        press_key(SDLK_D, SDL_SCANCODE_D, "D (Deploy)");
     } else if (i == kGuardItem) {
         press_key(SDLK_G, SDL_SCANCODE_G, "G (Guard)");
     } else if (i == kStopItem) {
         queue_command("StopObject");
     } else if (i == kScatterItem) {
         queue_command("ScatterObject");
-    } else if (i == kAllItem) {
-        queue_command("CombatantSelect");
     } else if (i == kBaseItem) {
         queue_command("CenterBase");
-    } else if (i == kSelectToggle) {
-        t.on = !t.on;
-        touch::set_select(t.on);
-        fprintf(stderr, "host: toggle %s %s\n", t.label, t.on ? "on (a drag draws the selection box)" : "off");
-    } else if (i == kClearItem) {
-        queue_command("Unselect");
     } else if (i == kAttackMove) {
         set_attack_move(!t.on);
         return;
@@ -1545,10 +1600,6 @@ void release_modes()
     if (oneshot_orders) {
         set_attack_move(false);
         for (int j = kFireToggle; j < kAddToggle; ++j) set_modifier_toggle(j, false);   // Fire, Move (Add stays on)
-    }
-    if (toggles[kSelectToggle].on) {
-        toggles[kSelectToggle].on = false;
-        touch::set_select(false);
     }
     sync_toolbar();
     redraw();
@@ -3107,12 +3158,34 @@ void play(Scripted &s, int number)
             e.tfinger.windowID = id;
             int px = 0, py = 0;
             if (!s.spec.empty()) {
-                if (!script_resolve_point(s.spec.c_str(), &px, &py)) {
+                // @SPEC/dx,dy: dx, dy game pixels from the point, as for the mouse (lane P108: a tap
+                // just off a command-bar button). @shown:SPEC[/dx,dy]: the point as the screen shows
+                // it at the base scale (the command bar's), taken through the window to the game pixel
+                // a finger there gives: with the map zoomed, a point above the bar is in the zoomed view.
+                std::string spec = s.spec;
+                bool shown = spec.compare(0, 6, "shown:") == 0;
+                if (shown) spec.erase(0, 6);
+                int ox = 0, oy = 0;
+                size_t slash = spec.find('/');
+                if (slash != std::string::npos) {
+                    sscanf(spec.c_str() + slash + 1, "%d,%d", &ox, &oy);
+                    spec.resize(slash);
+                }
+                if (!script_resolve_point(spec.c_str(), &px, &py)) {
                     fprintf(stderr, "input-script: frame %d: no point for @%s\n", number, s.spec.c_str());
                     return;
                 }
-                e.tfinger.x = (float)px;
-                e.tfinger.y = (float)py;
+                e.tfinger.x = (float)(px + ox);
+                e.tfinger.y = (float)(py + oy);
+                if (shown && pic_h > 0) {
+                    double scale = picture.h / pic_h;
+                    float gx = 0, gy = 0;
+                    window_to_game((float)(picture.x + e.tfinger.x * scale), (float)(picture.y + e.tfinger.y * scale), &gx, &gy);
+                    fprintf(stderr, "input-script: frame %d: @%s shown at %.0f,%.0f is game pixel %.0f,%.0f\n", number,
+                            s.spec.c_str(), e.tfinger.x, e.tfinger.y, gx, gy);
+                    e.tfinger.x = gx;
+                    e.tfinger.y = gy;
+                }
             }
         } else if (e.type == SDL_EVENT_MOUSE_WHEEL) {
             e.wheel.windowID = id;

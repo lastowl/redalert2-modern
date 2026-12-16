@@ -11,8 +11,8 @@
 //     else 0, for the touch host's hold on a team button (platform/sdl/touch.cpp): the bar's buttons
 //     (tab.cpp FUN_006CFD40, gamemd.exe's button of a command; Team01..Team03 commands
 //     DAT_00B0CC20..DAT_00B0CD28) while the bar is open (TabClass::ThumbActive), as the RA2 hook.
-//   ra2_native_command: the touch toolbar's Clear, Stop, Scatter, All and Base (platform/sdl/host.cpp):
-//     a command of AllCommands by unique name, or Unselect_All.
+//   ra2_native_command: the touch toolbar's Stop, Scatter and Base (platform/sdl/host.cpp):
+//     a command of AllCommands by unique name.
 //   ra2_native_save_settings: RA2MD.INI saved as the main menu's Exit Game does
 //     (GameOptionsClass::Save_Settings).
 //   yr_native_main_loop / yr_native_play_over (fixups.json, conquer.cpp's game loop): the host's
@@ -83,6 +83,59 @@ extern "C" int ra2_native_team_button_at(int x, int y)
 		}
 	}
 	return 0;
+}
+
+// Lane P108: the touch host's command-bar snap (platform/sdl/host.cpp touch_snap), as the RA2 game's
+// (ra2/glue/tab_native.inc, zoom_native.inc).
+//   ra2_native_command_bar_buttons: the rectangles (X, Y, Width, Height, game pixels) of the bar's buttons a
+//     click can reach now: the commands' buttons (FUN_006CFD40, TabClass::Get_Button) in the gadget list (shown
+//     while the bar is open; a greyed one is listed too, so a tap beside it is not sent to its neighbour) and the
+//     thumb shown (ButtonA, the close thumb, on the open bar; ButtonB, the open thumb, on the closed one).
+//   ra2_native_object_at: would a click at this game pixel take a techno (Tactical::Get_Selectable_Object,
+//     the click's own pick; terrain objects do not count)? Its RTTI + 1, else 0 (also outside the view).
+struct CommandBarStatics {   // tab.cpp
+	static ShapeButtonClass Buttons[25];
+	static ShapeButtonClass ButtonA;
+	static ShapeButtonClass ButtonB;
+};
+extern Rect TacticalRect;   // the view rectangle (DSurface::ViewBounds)
+static bool Bar_In_Gadget_List(GadgetClass const * gadget)
+{
+	for (GadgetClass * g = GScreenClass::Buttons; g != NULL; g = (GadgetClass *)g->Get_Next()) {
+		if (g == gadget) return true;
+	}
+	return false;
+}
+extern "C" int ra2_native_command_bar_buttons(int * rects, int max)
+{
+	ShapeButtonClass * found[12];
+	int count = 0;
+	if (Map.ThumbActive) {
+		for (int command = 0; command < 11; command++) {
+			ShapeButtonClass * button = FUN_006CFD40(command);
+			bool twice = false;
+			for (int k = 0; k < count; k++) twice = twice || found[k] == button;
+			if (button != NULL && !twice && Bar_In_Gadget_List(button)) found[count++] = button;
+		}
+	}
+	ShapeButtonClass * thumb = Map.ThumbActive ? &CommandBarStatics::ButtonA : &CommandBarStatics::ButtonB;
+	if (Bar_In_Gadget_List(thumb)) found[count++] = thumb;
+	int n = 0;
+	for (; n < count && n < max; n++) {
+		rects[4 * n + 0] = found[n]->X;
+		rects[4 * n + 1] = found[n]->Y;
+		rects[4 * n + 2] = found[n]->Width;
+		rects[4 * n + 3] = found[n]->Height;
+	}
+	return n;
+}
+extern "C" int ra2_native_object_at(int x, int y)
+{
+	Tactical * tactical = TacticalMap;
+	Rect const & view = TacticalRect;
+	if (tactical == NULL || x < view.X || y < view.Y || x >= view.X + view.Width || y >= view.Y + view.Height) return 0;
+	ObjectClass * object = tactical->Get_Selectable_Object(Point2D(x - view.X, y - view.Y));
+	return object != NULL && object->Is_Techno() ? object->What_Am_I() + 1 : 0;
 }
 
 // Test scaffolding (lane N3): an input script's point "@cmd=<command>" is the middle of the command
@@ -264,16 +317,11 @@ extern "C" int ra2_native_hide_game_cursor(void)
 }
 
 // ra2_native_command: the touch toolbar's commands, as the RA2 hook (ra2/glue/mainloop_native.inc):
-// a keyboard command by its unique name (AllCommands, Execute with key 0) or "Unselect"
-// (Unselect_All). On the game's thread; nothing while input is locked (IgnoreInput).
+// a keyboard command by its unique name (AllCommands, Execute with key 0). On the game's thread; nothing while input is locked (IgnoreInput).
 extern "C" int ra2_native_command(const char * name)
 {
 	if (!name) return 0;
 	if (IgnoreInput) return 1;
-	if (!strcmp(name, "Unselect")) {
-		Unselect_All();
-		return 1;
-	}
 	for (int i = 0; i < AllCommands.Count(); ++i) {
 		CommandClass const * command = AllCommands[i];
 		if (command && !strcmp(command->Get_Unique_Name(), name)) {

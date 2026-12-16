@@ -535,6 +535,8 @@ set(rb_main_cases
   "touch-attack-move-oneshot|touch_input.py|--case,attack-move-oneshot,--log,@W@.log"
   "touch-modern|touch_input.py|--case,modern,--log,@W@.log"
   "touch-team-hold|touch_input.py|--case,team-hold,--log,@W@.log"
+  "touch-bar-snap|touch_input.py|--case,bar-snap,--log,@W@.log"
+  "touch-bar-snap-zoom|touch_input.py|--case,bar-snap-zoom,--log,@W@.log"
   "touch-second-classic|touch_input.py|--case,second-classic,--log,@W@.log"
   "touch-second-modern|touch_input.py|--case,second-modern,--log,@W@.log"
   "touch-cross-classic|touch_input.py|--case,cross-classic,--log,@W@.log"

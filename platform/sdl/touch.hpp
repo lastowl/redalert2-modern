@@ -11,7 +11,7 @@
 //   hold ~400 ms on a command-bar team button          right click, then left click: the team
 //                               becomes the selection (the bar's right click disbands the team and
 //                               its click on an empty team assigns the selection; lane Y15)
-//   Select mode, one-finger drag over the map   left button held at once: a selection box
+//   tap or team-button hold just off a command-bar button   moved onto that button (lane P108)
 //   two-finger tap              right click (forgiving: a one-finger tap's click waits
 //                               100 ms for a second finger; Scout1274)
 // No SDL here: platform/sdl/host.cpp converts SDL's finger events.
@@ -27,15 +27,15 @@ struct Output {
     void (*wheel)(int notches, float x, float y);         // + up, - down (120 each)
     void (*zoom)(float scale, float wx, float wy);        // a pinch's step about its middle (window points; lane C16)
     int (*team_button)(float x, float y);                 // the command-bar team button (1-3) there, else 0 (lane Y15)
+    // A tap's point (the click and the team-button hold) moved onto the command-bar button it was
+    // meant for; false: left as it is (lane P108; the host's touch_snap).
+    bool (*snap)(float *x, float *y);
 };
 
 // Pinch zoom (lane C16): two fingers whose span changes become a pinch while this is on (the
 // host's Zoom gestures, in play): it zooms only, never pans or clicks. Each finger's window point
 // (points) is given beside its game pixel so the span does not follow the zoom it makes.
 void set_pinch(bool on);
-// Select mode (the toolbar's Select): a one-finger drag over the map is the selection box at once,
-// with no hold first; taps, holds, sidebar swipes, two-finger pans and pinches are unchanged.
-void set_select(bool on);
 // The hold's time (Enhancements > Long press time; 400 ms by default): a finger held still this
 // long is a hold (the selection box after a drag, a right click when released, a cameo's right click).
 void set_hold_ms(int ms);

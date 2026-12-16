@@ -136,6 +136,7 @@ void skip_button_create(void *, void (*)()) {}
 void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 void skip_button_show(bool) {}
 void keys_button_create(void *, void (*)()) {}
+void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 void keys_button_show(bool) {}
 void keys_button_set(bool) {}
 void keys_button_place(Rect) {}
