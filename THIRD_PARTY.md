@@ -91,9 +91,10 @@ run time as it reads `game.exe`.
 - `vendor/libarchive`: **libarchive** 3.8.11 (libarchive/libarchive), the library's C sources (`libarchive/*.c`,
   `*.h`) and `COPYING` from the release `libarchive-3.8.11.tar.xz` (SHA-256 in `PIN`), unchanged; no tests,
   tools or docs. BSD-2-Clause (a few files also UC Regents 3-clause, public domain, or CC0/OpenSSL/Apache-2.0, as
-  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac and iOS into the app's host code
+  `COPYING` lists): GPL-compatible. Only the reading part is built, on the Mac, iOS and Linux into the app's host code
   (CMakeLists.txt `ra2_libarchive_sources`: the read core and the RAR, RAR5 and zip readers; no writer, disk
-  writer or external-program filter) with the port's `platform/sdl/libarchive/config.h` (zlib only); mod import
+  writer or external-program filter) with the port's `platform/sdl/libarchive/config.h` (zlib only; Linux:
+  `platform/sdl/libarchive/linux/config.h`, from libarchive's own configure on Linux with the same options); mod import
   reads `.rar` (RAR4 and RAR5) with it (`platform/sdl/mod_import.cpp`). `tools/update_libarchive_vendor.sh`
   re-vendors it and writes `PIN` from the release tarball. The release signature was not checked (its key was
   not at hand).

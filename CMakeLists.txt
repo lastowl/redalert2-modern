@@ -122,13 +122,19 @@ elseif(WIN32)
 elseif(RA2_LINUX)
   list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
 endif()
-# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac and iOS: mod import reads .rar (RAR4 and RAR5)
+# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac, iOS and Linux: mod import reads .rar (RAR4 and RAR5)
 # with it, and a .zip its own reader cannot (platform/sdl/mod_import.cpp). Only what reading those needs is built:
 # the read core (archive, entry, string, open by file name), the RAR, RAR5 and zip readers and what they call (PPMd
 # for RAR4 and zip, BLAKE2 for RAR5's checksums, CRC-32, zip's decryption hooks; deflate is the system's zlib). No
 # writer, disk reader or writer, other format, stream filter or external-program filter. Compiled into the host's
-# own sources, so each engine that carries the host carries it; its config.h is platform/sdl/libarchive/config.h.
-if(APPLE)
+# own sources, so each engine that carries the host carries it; its config.h is platform/sdl/libarchive/config.h
+# (Linux: platform/sdl/libarchive/linux/config.h, the same options configured on Linux; zlib is linked there by
+# cmake/linux.cmake).
+if(APPLE OR RA2_LINUX)
+  set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive")
+  if(RA2_LINUX)
+    set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/linux")
+  endif()
   set(ra2_libarchive_sources
     archive_acl.c archive_check_magic.c archive_entry.c archive_entry_sparse.c archive_entry_xattr.c archive_rb.c
     archive_read.c archive_read_add_passphrase.c archive_read_open_filename.c archive_string.c
@@ -139,7 +145,7 @@ if(APPLE)
   list(TRANSFORM ra2_libarchive_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive/")
   set_source_files_properties(${ra2_libarchive_sources} PROPERTIES
     COMPILE_DEFINITIONS "HAVE_CONFIG_H;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive;${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
+    INCLUDE_DIRECTORIES "${ra2_libarchive_config};${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
     COMPILE_OPTIONS "-w")
   list(APPEND ra2_host_sources ${ra2_libarchive_sources})
   set_source_files_properties(platform/sdl/mod_import.cpp PROPERTIES
@@ -331,9 +337,9 @@ set_tests_properties(commander-select PROPERTIES LABELS "ra2-quick;static")
 # Lane P75: place_legal aims by the footprint YR's step server reports (Allied 4's 2x2 robot control centre never placed).
 add_test(NAME commander-place COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/commander_place.py")
 set_tests_properties(commander-place PROPERTIES LABELS "ra2-quick;static")
-# Mod import (platform/sdl/mod_import.cpp, Mac): a .zip and a RAR4 and RAR5 .rar put in a Mods folder come out
-# as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first test).
-if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+# Mod import (platform/sdl/mod_import.cpp, Mac and Linux): a .zip and a RAR4 and RAR5 .rar put in a Mods folder come
+# out as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first test).
+if((APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR RA2_LINUX)
   add_executable(mod-import-check EXCLUDE_FROM_ALL tests/mod_import_check.cpp platform/sdl/mod_import.cpp
                  ${ra2_libarchive_sources})
   target_link_libraries(mod-import-check PRIVATE z)
