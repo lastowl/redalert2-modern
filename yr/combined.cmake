@@ -235,6 +235,13 @@ add_test(NAME one-game-toggle-slide COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_
          --binary $<TARGET_FILE:ra2yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-toggle-slide")
 set_tests_properties(one-game-toggle-slide PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 700)
+# ctest one-game-mod-restart (lane C16): the Mod settings page's in-process restart (iOS's; RA2_NATIVE_TEST_ENGINE_RESTART=1
+# here): a synthetic mod and a map pack (a .zip inside) added and chosen through the page's test hooks, Yuri's Revenge
+# ended at its main menu and started again in the same process with them (yr/tests/yr_mod_restart.py).
+add_test(NAME one-game-mod-restart COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_mod_restart.py"
+         --binary $<TARGET_FILE:ra2yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-mod-restart")
+set_tests_properties(one-game-mod-restart PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
 
 endif()
 
