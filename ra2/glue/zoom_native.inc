@@ -25,6 +25,7 @@ extern "C" int ra2_enh_zoom_gestures(void);
 extern "C" void ra2_enh_set_render_scale(int);
 extern "C" void ra2_enh_set_dialog_screen(int);
 extern "C" void ra2_enh_set_dialog_box(int, int);
+extern "C" int ra2_enh_large_dialogs(void);
 extern "C" void ra2_enh_loading(void);
 extern "C" int ra2_enh_sidebar_height(int screen_height);
 bool Allocate_Surfaces(const Rect & hidden_rect, const Rect & composite_rect, const Rect & tile_rect, const Rect & sidebar_rect, bool hidden_first);   // init.h
@@ -337,6 +338,12 @@ static void dialog_box(int w, int h, int * bw, int * bh)
 	static const int sizes[3][2] = {{1024, 768}, {800, 600}, {640, 480}};
 	*bw = w;
 	*bh = h;
+	// In-game menu size, Larger (lane A3, phones): the smallest layout, shown as large as the window holds (host.cpp).
+	if (ra2_enh_large_dialogs() && w >= 640 && h >= 480 && (w > 640 || h > 480)) {
+		*bw = 640;
+		*bh = 480;
+		return;
+	}
 	int back_w = w == 640 ? 640 - 168 : w == 800 ? 800 - 168 : 1024 - 168;    // BKGDSM, BKGDMD, BKGDLG
 	int back_h = w == 640 ? 480 - 32 : w == 800 ? 600 - 32 : 768 - 32;
 	if (w - 168 <= back_w && h - 32 <= back_h) return;

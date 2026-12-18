@@ -109,7 +109,9 @@ void flush_tap(Output const &out, uint64_t ms, const char *why)
     fprintf(stderr, "touch: tap (held %llu ms, click %llu ms after the lift: %s)\n",
             (unsigned long long)(up_ms - down_ms), (unsigned long long)(ms - up_ms), why);
     float x = x0, y = y0;
-    if (out.snap && out.snap(&x, &y))   // just off a command-bar button: onto it (lane P108)
+    if (out.menu_snap && out.menu_snap(&x, &y))   // just off a menu's control: onto it (lane A3)
+        fprintf(stderr, "touch: tap at %.0f,%.0f snapped to the menu control at %.0f,%.0f\n", x0, y0, x, y);
+    else if (out.snap && out.snap(&x, &y))   // just off a command-bar button: onto it (lane P108)
         fprintf(stderr, "touch: tap at %.0f,%.0f snapped to the command bar button at %.0f,%.0f\n", x0, y0, x, y);
     click(out, 0, x, y);
     state = State::idle;
@@ -458,6 +460,7 @@ void tick(uint64_t ms, Output const &out)
     }
     if (state == State::tap_wait && ms - up_ms >= kTapWaitMs) flush_tap(out, ms, "no second finger");
     if (state != State::pending || ms - down_ms < kHoldMs) return;
+    if (out.held) out.held();
     float hx = x0, hy = y0;
     if (out.team_button && out.snap && !out.team_button(hx, hy)) out.snap(&hx, &hy);   // lane P108
     if (int team = out.team_button ? out.team_button(hx, hy) : 0) {

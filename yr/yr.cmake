@@ -13,7 +13,7 @@ set(RA2_NATIVE_YR_GEN "${CMAKE_CURRENT_BINARY_DIR}/gen-yr")
 # and the glue's assembler labels take the Windows build's copies (yr_coff.py, ra2_windows_coff_sources); the link is
 # the Windows build's shape (lld, --allow-multiple-definition, no weaken_duplicates.py).
 set(ra2_yr_linux OFF)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(RA2_LINUX)   # (Android too, lane A1: the same ELF build on bionic)
   set(ra2_yr_linux ON)
 endif()
 # llvm-mingw's headers: RA2_LLVM_MINGW (as build.sh and ra2/tools/ra2_probe.py find it), else an extracted release under
@@ -140,7 +140,7 @@ elseif(ra2_yr_linux)
   # compiler's driver, --cxx) and the SDL3 given in --system-libs (the system's libSDL3.so unless CMakeLists.txt names
   # another).
   set(ra2_yr_obj_args --target linux "--nm=${CMAKE_NM}")
-  set(ra2_yr_sys_args --target linux "--nm=${CMAKE_NM}" "--cxx=${CMAKE_CXX_COMPILER}")
+  set(ra2_yr_sys_args --target linux "--nm=${CMAKE_NM}" "--cxx=${CMAKE_CXX_COMPILER}" ${RA2_LINUX_CLOSURE_ARGS})
   if(NOT RA2_NATIVE_CLOSURE_SYSTEM_LIBS)
     set(RA2_NATIVE_CLOSURE_SYSTEM_LIBS "$<TARGET_FILE:SDL3::SDL3>")
   endif()
@@ -197,8 +197,16 @@ add_custom_command(
   DEPENDS yr_units_objs yr_data_obj ra2_port yr_host_objs ${RA2_NATIVE_CLOSURE_SYSTEM_DEPS} "${CMAKE_CURRENT_SOURCE_DIR}/tools/link_closure.py"
           $<TARGET_FILE:ra2_port> $<TARGET_OBJECTS:yr_host_objs> $<TARGET_OBJECTS:yr_units_objs> $<TARGET_OBJECTS:yr_data_obj>
   COMMAND_EXPAND_LISTS VERBATIM)
+if(RA2_ANDROID)
+  # Android (lane A1): a library SDL's activity loads, as ra2-native (ra2/ra2.cmake); in the two-game app only the
+  # engine's step (yr/combined.cmake builds libmain.so there).
+  add_library(yr-native SHARED $<TARGET_OBJECTS:yr_host_objs> $<TARGET_OBJECTS:yr_units_objs> $<TARGET_OBJECTS:yr_data_obj>
+              "${RA2_NATIVE_YR_GEN}/link_closure.c")
+  set_target_properties(yr-native PROPERTIES OUTPUT_NAME yr-native)
+else()
 add_executable(yr-native $<TARGET_OBJECTS:yr_host_objs> $<TARGET_OBJECTS:yr_units_objs> $<TARGET_OBJECTS:yr_data_obj>
                "${RA2_NATIVE_YR_GEN}/link_closure.c")
+endif()
 target_link_libraries(yr-native PRIVATE SDL3::SDL3 ra2_port ${ra2_host_frameworks})
 target_compile_definitions(yr-native PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
 if(WIN32)

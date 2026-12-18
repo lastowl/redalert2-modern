@@ -11,6 +11,8 @@
 #   ./build.sh windows-one            both games for Windows:                    build/windows-one/RA2/RA2.exe
 #   ./build.sh linux                  Red Alert 2 for Linux (x86_64):            build/linux/ra2-native
 #   ./build.sh linux-one              both games for Linux (x86_64):             build/linux-one/ra2yr-native
+#   ./build.sh android                both games for Android (arm64):            build/android-one/RA2YR.apk
+#   ./build.sh android --ra2          Red Alert 2 for Android (arm64):           build/android/RA2.apk
 #   ./build.sh all                    mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn
 #
 # Each configures its own build folder (Release), builds the game, packages it and prints the result's path.
@@ -32,6 +34,11 @@
 # The Linux target (lane L1) builds on x86_64 Linux: clang, lld, CMake 3.24+, Ninja, Python 3 and the distribution's
 # SDL3 (with its CMake package) installed, and llvm-mingw's Linux release (llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64)
 # extracted as above for its Win32 headers.
+#
+# The Android target (lane A1; docs/ANDROID.md) builds on the Mac: the Android SDK (ANDROID_HOME, default
+# ~/Library/Android/sdk) with an NDK (ANDROID_NDK_HOME, default the newest under the SDK's ndk/), a JDK 17 or later
+# (JAVA_HOME, default Android Studio's) and Gradle 9 (RA2_GRADLE, default gradle on PATH or toolchains/gradle-*/);
+# Gradle fetches the Android Gradle Plugin from Google's Maven repository on its first run.
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 cd "$root"
@@ -275,6 +282,69 @@ build_linux_one() {
   echo "Built: $b/ra2yr-native (ra2-engine.so, yr-engine.so beside it)"
 }
 
+# Android (lane A1): the game built with CMake and the NDK as libmain.so (the Linux build's sources on bionic, arm64),
+# then the app around it with Gradle (android/: SDL's Java activity, read from the SDL source).
+build_android() {
+  common_checks
+  local one=1
+  if [[ "${1:-}" == --ra2 ]]; then one=0; shift; fi
+  local sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+  [[ -d "$sdk" ]] || die "no Android SDK at $sdk (install Android Studio, or set ANDROID_HOME)"
+  local ndk="${ANDROID_NDK_HOME:-}"
+  if [[ -z "$ndk" ]]; then ndk=$(ls -d "$sdk"/ndk/* 2>/dev/null | sort -V | tail -1 || true); fi
+  [[ -f "$ndk/build/cmake/android.toolchain.cmake" ]] || die "no Android NDK (install one with Android Studio's SDK Manager, or set ANDROID_NDK_HOME)"
+  local java="${JAVA_HOME:-}"
+  for j in "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home" "/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
+    [[ -n "$java" || ! -x "$j/bin/java" ]] || java="$j"
+  done
+  [[ -n "$java" ]] || die "no JDK: set JAVA_HOME (Android Studio's own, Contents/jbr/Contents/Home, will do)"
+  local gradle="${RA2_GRADLE:-}"
+  if [[ -z "$gradle" ]]; then
+    if command -v gradle >/dev/null 2>&1; then gradle=gradle
+    else gradle=$(ls -d toolchains/gradle-9*/bin/gradle 2>/dev/null | sort -V | tail -1 || true); fi
+  fi
+  [[ -n "$gradle" ]] || die "no Gradle 9: put it on PATH, set RA2_GRADLE, or extract gradle-9.x-bin.zip (services.gradle.org) under toolchains/"
+  local mingw; mingw=$(llvm_mingw)
+  local sdl; sdl=$(sdl_source)
+  local b api="${RA2_ANDROID_API:-28}" name target
+  local -a game_args=()
+  if [[ $one == 1 ]]; then
+    # Both games (lane A1, as linux-one): the thin host libmain.so with the launcher, the engines libra2-engine.so and
+    # libyr-engine.so it loads, and the one libSDL3.so the three share.
+    b="${RA2_BUILD_DIR:-build/android-one}" name=RA2YR target=ra2yr-native
+    game_args=(-DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON)
+  else
+    b="${RA2_BUILD_DIR:-build/android}" name=RA2 target=ra2-native
+  fi
+  RA2_LLVM_MINGW="$mingw" cmake -S . -B "$b" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="android-$api" -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release \
+        -DRA2_SDL_SOURCE="$sdl" -DRA2_LLVM_MINGW="$mingw" ${game_args[@]+"${game_args[@]}"} "$@"
+  RA2_LLVM_MINGW="$mingw" cmake --build "$b" --target "$target"
+  # The app's libraries: the game (its debug information left out; its symbols kept, for crash reports) and the
+  # NDK's libc++. The launcher icon from packaging/icon (no image in android/).
+  local tc; tc=$(ls -d "$ndk"/toolchains/llvm/prebuilt/* | head -1)
+  local libs="$b/apk-libs/arm64-v8a" res="$b/apk-res"
+  rm -rf "$libs"
+  mkdir -p "$libs"
+  "$tc/bin/llvm-strip" --strip-debug -o "$libs/libmain.so" "$b/libmain.so"
+  if [[ $one == 1 ]]; then
+    "$tc/bin/llvm-strip" --strip-debug -o "$libs/libra2-engine.so" "$b/libra2-engine.so"
+    "$tc/bin/llvm-strip" --strip-debug -o "$libs/libyr-engine.so" "$b/libyr-engine.so"
+    "$tc/bin/llvm-strip" --strip-unneeded -o "$libs/libSDL3.so" "$b/sdl3/libSDL3.so"
+  fi
+  "$tc/bin/llvm-strip" --strip-unneeded -o "$libs/libc++_shared.so" "$tc/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+  local d
+  for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+    mkdir -p "$res/mipmap-${d%%:*}"
+    sips -z "${d##*:}" "${d##*:}" packaging/icon/ra2-ios.png --out "$res/mipmap-${d%%:*}/ic_launcher.png" >/dev/null
+  done
+  local version; version=$(sed -n 's/^project(redalert2_modern VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+  (cd android && JAVA_HOME="$java" ANDROID_HOME="$sdk" "$gradle" --quiet assembleRelease \
+      "-Pra2.nativeLibs=$root/$b/apk-libs" "-Pra2.res=$root/$b/apk-res" "-Pra2.sdlSource=$sdl" "-Pra2.versionName=$version")
+  cp android/app/build/outputs/apk/release/app-release.apk "$b/$name.apk"
+  echo "Built: $b/$name.apk"
+}
+
 what="${1:-}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$what" in
@@ -285,6 +355,7 @@ case "$what" in
   windows-one) build_windows_one "$@" ;;
   linux) build_linux "$@" ;;
   linux-one) build_linux_one "$@" ;;
+  android) build_android "$@" ;;
   all) build_mac; build_mac_one; build_ios simulator; build_windows; build_yr_windows; build_windows_one ;;
   ios) build_ios "$@" ;;
   *) sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64 ;;

@@ -58,6 +58,12 @@ target_compile_options(ra2_port PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_D
 # libc++, libgcc_s) and zlib, which it finds itself: SDL3 (SDL3::SDL3 is an alias of the installed libSDL3.so, or of
 # the static library a source build, RA2_SDL_SOURCE, makes, as the iOS build links it).
 set(RA2_LINUX_SYSTEM_LIBS "$<TARGET_FILE:SDL3::SDL3>")
+# Android (lane A1): tools/link_closure.py reads bionic's and the NDK's libraries for the API level built, through the
+# NDK's clang with the build's own target and sysroot.
+set(RA2_LINUX_CLOSURE_ARGS "")
+if(RA2_ANDROID)
+  set(RA2_LINUX_CLOSURE_ARGS --android "--driver-arg=--target=${CMAKE_CXX_COMPILER_TARGET}" "--driver-arg=--sysroot=${CMAKE_SYSROOT}")
+endif()
 # zlib: the host's mod import (the Mac's -lz).
 find_package(ZLIB REQUIRED)
 

@@ -268,11 +268,13 @@ void RB_Note_Game_Over(void)
 
 void RB_Map_Zoom_Frame(void);   // glue/zoom_native.inc: in play; a pending zoom applied
 void RB_Map_Zoom_End(void);     // the game is over: the whole picture again
+void RB_Touch_Sidebar_Frame(void);   // glue/tab_native.inc: the touch command strip's commands (lane A3)
 bool RB_Main_Loop_Seam(void)
 {
 	RB_Map_Zoom_Frame();
 	bool over = Main_Loop();
 	if (over) RB_Map_Zoom_End();
+	RB_Touch_Sidebar_Frame();
 	RB_Checkpoint();
 	RB_Frame_Floor();
 	RB_Last_Frame_Ns = ra2port_monotonic_ns();

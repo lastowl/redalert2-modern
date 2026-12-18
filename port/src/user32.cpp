@@ -2198,6 +2198,37 @@ extern "C" HWND ra2port_window_at(POINT p, bool enabled_only)
     return main_hwnd;
 }
 
+// Touch (lane A3, phones: the menus' buttons are a few millimetres tall): the controls a tap may be moved onto in the
+// dialog on top, in screen pixels (x, y, width, height each): visible and enabled, not what ra2port_window_at passes
+// clicks through (static text without SS_NOTIFY, group boxes), not a progress bar, and not one covering a quarter of
+// the dialog or more (a panel, not a target). The count (at most max).
+extern "C" int ra2port_dialog_targets(int *out, int max)
+{
+    for (auto it = dialog_windows.rbegin(); it != dialog_windows.rend(); ++it) {
+        Window *d = win(*it);
+        if (!d || !d->visible) continue;
+        POINT o = screen_origin(*it);
+        long area = (long)(d->rect.right - d->rect.left) * (d->rect.bottom - d->rect.top);
+        int n = 0;
+        for (HWND c : d->children) {
+            Window *cw = win(c);
+            if (!cw || !cw->visible || !cw->enabled || n >= max) continue;
+            if (!strcasecmp(cw->cls.c_str(), "Static") && !(cw->style & 0x100)) continue;
+            if (!strcasecmp(cw->cls.c_str(), "Button") && (cw->style & 0xF) == 7) continue;
+            if (!strcasecmp(cw->cls.c_str(), "msctls_progress32")) continue;
+            int w = cw->rect.right - cw->rect.left, h = cw->rect.bottom - cw->rect.top;
+            if (w <= 1 || h <= 1 || (long)w * h * 4 >= area) continue;
+            out[4 * n + 0] = o.x + cw->rect.left;
+            out[4 * n + 1] = o.y + cw->rect.top;
+            out[4 * n + 2] = w;
+            out[4 * n + 3] = h;
+            ++n;
+        }
+        return n;
+    }
+    return 0;
+}
+
 // Scripted input (platform/sdl/host.cpp): the time the k-th dialog (1-based)
 // was shown, in the port's millisecond clock, and that clock's now; -1 while
 // fewer have been shown (Scout1119, M14).

@@ -170,6 +170,10 @@ target_link_options(ra2-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias
 set_property(TARGET ra2-engine APPEND PROPERTY LINK_DEPENDS "${ra2_engine_ra2_alias_list}")
 endif()
 set_target_properties(ra2-engine PROPERTIES PREFIX "" SUFFIX ".so")
+if(RA2_ANDROID)
+  # Android (lane A1): the app's libraries, which Android packages only by the lib*.so name.
+  set_target_properties(ra2-engine PROPERTIES PREFIX "lib")
+endif()
 add_dependencies(ra2-engine ra2-native)
 
 # Yuri's Revenge: yr-native's objects (weakened and their initialisers deferred by its PRE_LINK).
@@ -185,10 +189,22 @@ target_link_options(yr-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias_
 set_property(TARGET yr-engine APPEND PROPERTY LINK_DEPENDS "${RA2_NATIVE_YR_GEN}/alias_list.txt")
 endif()
 set_target_properties(yr-engine PROPERTIES PREFIX "" SUFFIX ".so")
+if(RA2_ANDROID)
+  set_target_properties(yr-engine PROPERTIES PREFIX "lib")
+endif()
 add_dependencies(yr-engine yr-native)
 
 # The thin host: the process, SDL, the window and the swap; the engines beside it.
+if(RA2_ANDROID)
+  # Android (lane A1): the thin host is the app's libmain.so, which SDL's activity loads and calls SDL_main in.
+  # The launcher imports the game files there, as on iOS (host_android.cpp: the folder picker, the app's folders).
+  add_library(ra2yr-native SHARED "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp"
+              "${CMAKE_CURRENT_SOURCE_DIR}/platform/android/host_android.cpp")
+  set_target_properties(ra2yr-native PROPERTIES OUTPUT_NAME main)
+  target_link_libraries(ra2yr-native PRIVATE log android)
+else()
 add_executable(ra2yr-native "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp")
+endif()
 target_link_libraries(ra2yr-native PRIVATE SDL3::SDL3)
 ra2_thin_host_launcher(ra2yr-native)
 if(ra2_yr_linux)

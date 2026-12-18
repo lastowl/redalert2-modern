@@ -93,8 +93,8 @@ std::vector<unsigned char> enhancements_dialog()
     };
     item(0x694, 0x82, kTitle, 318, 1, 108, 10, "");                    // the title box
     item(0x7F7E, 0x82, kHeading, 10, 10, 298, 10, "");
-    for (int i = 0; i < 11; ++i) {                  // up to eleven rows (lane C16: Mod); unused ones are hidden
-        int y = 32 + 21 * i;                        // an open list (four values) covers the next rows until closed
+    for (int i = 0; i < 13; ++i) {                  // up to thirteen rows (lane C16: Mod; A3: In-game menu size, Phone sidebar); unused ones are hidden
+        int y = 32 + 18 * i;                        // an open list (four values) covers the next rows until closed (21 apart for eleven)
         item(0x7F20 + i, 0x82, kLabel, 25, y, 120, 10, "");
         item(0x7F10 + i, 0x85, kDropdown, 150, y - 2, 120, 74, "");
     }

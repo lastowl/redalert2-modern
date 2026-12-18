@@ -68,8 +68,9 @@ bool pick_import_folder(void *native_window, void (*done)(void *user, const char
 // The part of the window the game may draw in and take touches from, in window
 // points (Scout1248). iOS: the whole window (lane C13: the safe-area insets and
 // reserved regions the Simulator reports are not the iPhone Duo's, which has no
-// cutout or home indicator; they are logged, not used). False where the whole
-// window is usable without asking (macOS, Windows).
+// cutout or home indicator; they are logged, not used). Android (lane A3): the window
+// less the camera cut-out and, at the sides, the rounded corners, in its pixels (native_window
+// is the SDL_Window there). False where the whole window is usable without asking (macOS, Windows).
 struct Rect { double x, y, w, h; };
 bool usable_rect(void *native_window, Rect *out);
 // Audio-session interruptions (iOS: a call, Siri, another app's audio session):
@@ -107,6 +108,12 @@ void keys_button_set(bool on);
 // The Keys button's place in window points (lane C12; the host decides it clear of the menu's
 // art: host.cpp keys_rect). Narrower than the full capsule, it shows its symbol alone.
 void keys_button_place(Rect r);
+// A short vibration that confirms a touch gesture (lane A2): Haptic::hold when a held finger becomes a hold (a right
+// click, or the pointer armed for one), Haptic::button for a touch control's button. iOS: UIImpactFeedbackGenerator;
+// Android: the activity's view (performHapticFeedback, which follows the system's touch feedback setting). Nothing
+// where there is no such motor (the Mac, Windows, Linux).
+enum class Haptic { hold, button };
+void haptic(Haptic kind);
 // A window point (points) lies on one of the toolbar's controls (the "…" button, a shown
 // item, the Skip or Keys button): a finger that lands there is the control's, never the game's
 // (lane C8). False where there is no system toolbar.

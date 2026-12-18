@@ -20,8 +20,9 @@
 // POSIX branch needs nothing from the port.
 #ifndef RA2_DIALECT_LINUX_HPP
 #define RA2_DIALECT_LINUX_HPP
-#if !defined(__linux__) || !defined(__x86_64__)
-#error "platform/linux/dialect_linux.hpp is for the x86_64 Linux build"
+// Android (lane A1) reads it too: arm64 on bionic, where the x86_64 intrinsics below are never read.
+#if !defined(__linux__) || !(defined(__x86_64__) || (defined(__ANDROID__) && defined(__aarch64__)))
+#error "platform/linux/dialect_linux.hpp is for the x86_64 Linux and arm64 Android builds"
 #endif
 
 // glibc's <sys/cdefs.h> gives its C++ inline wrappers (string.h's memchr, ... at -O2) GNU inline
@@ -29,6 +30,22 @@
 // does __GNUC__ (which the dialect fakes as 4.2): without it __extern_always_inline is never defined
 // and the <string.h>/<stdlib.h> overloads do not parse. (Was -D__GNUC_GNU_INLINE__=1, lane L2.)
 #define __GNUC_GNU_INLINE__ 1
+
+#if defined(__ANDROID__)
+// Bionic's <limits.h> ends in #include_next <limits.h>, which finds mingw's after the C library's (-idirafter) and
+// with it corecrt.h's 32-bit size_t and intptr_t. glibc's never reads it (its include_next is GCC's only): marked as
+// read, as on Linux the C library's and clang's limits are the ones the units see.
+#define _INC_LIMITS 1
+// The NDK's libc++ (newer than Linux's 21) specialises __libcpp_is_integral for wchar_t and unsigned short both,
+// one type in the units (-fno-wchar, prelude.hpp). Read here first with its wchar_t line switched off; its include
+// guard keeps it so, and is_integral itself is clang's builtin either way.
+#include <__config>
+#pragma push_macro("_LIBCPP_HAS_WIDE_CHARACTERS")
+#undef _LIBCPP_HAS_WIDE_CHARACTERS
+#define _LIBCPP_HAS_WIDE_CHARACTERS 0
+#include <__type_traits/is_integral.h>
+#pragma pop_macro("_LIBCPP_HAS_WIDE_CHARACTERS")
+#endif
 
 // clang's MS builtins of 64-bit operands take int64_t, a long on LP64 Linux (a long long on Darwin
 // and Windows), and mingw's x86_64 declarations of them in psdk_inc/intrin-impl.h (unsigned __int64,

@@ -190,6 +190,8 @@ def main():
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     ap.add_argument('--sysroot', default='', help='Windows: the mingw-w64 sysroot')
     ap.add_argument('--cxx', default='clang++', help="Linux: the build's C++ compiler (its driver finds the system libraries)")
+    ap.add_argument('--android', action='store_true', help="Linux: Android's bionic, the NDK's libraries (lane A1)")
+    ap.add_argument('--driver-arg', action='append', default=[], help="Linux: an argument for CXX's driver (Android: its target, sysroot)")
     a = ap.parse_args()
     if a.target == 'windows':
         link_closure.NM, link_closure.PREFIX = a.nm, '_'
@@ -204,7 +206,7 @@ def main():
     if a.target == 'windows':
         system = link_closure.windows_system_exports(a.sysroot, a.system_libs)
     elif a.target == 'linux':
-        system = link_closure.linux_system_exports(a.cxx, [l for l in a.system_libs if l])
+        system = link_closure.linux_system_exports(a.cxx, [l for l in a.system_libs if l], a.driver_arg, a.android)
     else:
         system = link_closure.system_exports(a.sdk, frameworks=a.frameworks, libs=a.system_libs)
     link_closure.DATA_FROM = RDATA[0]

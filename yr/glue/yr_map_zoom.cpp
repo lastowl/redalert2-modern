@@ -52,6 +52,7 @@ extern "C" __attribute__((weak)) int ra2_enh_zoom_gestures(void) { return 0; }
 extern "C" __attribute__((weak)) void ra2_enh_set_render_scale(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_screen(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_box(int, int) {}
+extern "C" __attribute__((weak)) int ra2_enh_large_dialogs(void) { return 0; }
 extern "C" __attribute__((weak)) void ra2_enh_loading(void) {}
 extern GameOptionsClass Options;
 bool Yr_Sidebar_Remake(int screen_height);   // glue/yr_interface_size.cpp (lane N19)
@@ -450,6 +451,12 @@ void Yr_Dialog_Screen(bool on)
         int back_w = w == 640 ? 640 - 168 : w == 800 ? 800 - 168 : 1024 - 168;
         int back_h = w == 640 ? 480 - 32 : w == 800 ? 600 - 32 : 768 - 32;
         bool apart = w - 168 > back_w || h - 32 > back_h;
+        // In-game menu size, Larger (lane A3, phones): the smallest layout, shown as large as the window holds (host.cpp).
+        if (ra2_enh_large_dialogs() && w >= 640 && h >= 480 && (w > 640 || h > 480)) {
+            apart = false;
+            bw = 640;
+            bh = 480;
+        }
         for (int i = 0; apart && i < 3; ++i) {
             if (w >= sizes[i][0] && h >= sizes[i][1]) {
                 bw = sizes[i][0];

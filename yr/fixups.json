@@ -2046,6 +2046,12 @@
    "old": "\t\tdelete SystemParticles[0];\n\t\tObjectsToDelete.Delete(SystemParticles[0]);\n\t\tSystemParticles.Delete(SystemParticles[0]);",
    "new": "\t\tParticleClass * particle = SystemParticles[0];   // NATIVE: one particle per pass (gamemd.exe re-read [0] after the delete)\n\t\tSystemParticles.Delete(particle);\n\t\tObjectsToDelete.Delete(particle);\n\t\tdelete particle;",
    "why": "Bug fix (original bug, gamemd.exe 0x0062E070 has it): ~ParticleSystemClass deleted SystemParticles[0], whose ~ParticleClass already takes it off this system's list (Detach_This_From_All -> ParticleSystemClass::Detach), then dropped the new SystemParticles[0] from ObjectsToDelete and the list without deleting it. Every second particle of a system destroyed while it still had particles (Clear_Scenario's Delete_All_Objects when a game is loaded or a scenario is cleared) was leaked, still in Particles with System pointing at the freed system; anything that later reaches particle->System (a mod's particle code, or the leaked particle's own deletion) reads freed memory. Now each particle is taken off the lists and deleted once, with its system still alive."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (VisibleRect.Width != Options.ShellWidth && VisibleRect.Height != Options.ShellHeight) {\n",
+   "new": "\t\tif (VisibleRect.Width != Options.ShellWidth || VisibleRect.Height != Options.ShellHeight) {   /* NATIVE (lane A3) */\n",
+   "why": "Bug fix (original quirk, gamemd.exe 0x006842F0 has it): Toggle_Display_Mode going back to the menus switched to the shell's 800x600 only when both the width and the height differed (&&). The original's modes never shared a side with 800x600, but a phone plays at a width by 600 (lane A3, Android: 1200x600 on a Xiaomi Mi 9, 1376x600 at 21:9), so after a game the menus stayed at the play size with their controls laid out for 800x600 at the left and the backdrop missing. Either side differing switches back (||)."
   }
 ]
 }

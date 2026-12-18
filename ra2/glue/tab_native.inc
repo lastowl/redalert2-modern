@@ -58,3 +58,92 @@ extern "C" int ra2_native_command_bar_buttons(int * rects, int max)
 	}
 	return n;
 }
+
+// Lane A3 (the touch command strip, platform/sdl/host.cpp; Yuri's Revenge's twin in yr/glue/yr_app_hooks.cpp): large
+// buttons for the sidebar's tabs, Repair, Sell, Power and the cameo column's paging on a phone. NOT original code. The
+// host reads the state and queues commands; they run at the frame seam (glue/mainloop_native.inc RB_Main_Loop_Seam), as
+// the sidebar's own clicks (SidebarClass::AI 0x0067DC90) and the keyboard commands do them. Power has no button or key
+// in the original: DisplayClass::Power_Mode_Control(-1).
+// state: [0] active tab, [1] tabs with cameos (bits), [2] tabs lit in their flash (bits), [3] repair on, [4] sell on,
+// [5] power on, [6] the column pages up, [7] down.
+static int rb_touch_sidebar_queue[8];
+static int rb_touch_sidebar_queued = 0;
+extern "C" int ra2_native_sidebar_state(int * s)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
+	int tab = Map.ActiveTabIndex;
+	s[0] = tab;
+	s[1] = s[2] = 0;
+	for (int i = 0; i < 4; i++) {
+		if (Map.Column[i].BuildableCount > 0) s[1] |= 1 << i;
+		if (SidebarClass::TabButton[i].Is_Flashing() && SidebarClass::TabButton[i].Is_Flash_On()) s[2] |= 1 << i;
+	}
+	s[3] = Map.IsRepairMode;
+	s[4] = Map.IsSellMode;
+	s[5] = Map.IsPowerMode;
+	bool valid = tab >= 0 && tab < 4;
+	s[6] = valid && Map.Column[tab].TopIndex > 0;
+	s[7] = valid && Map.Column[tab].BuildableCount > Map.Column[tab].TopIndex * 2 + Map.Get_Doubled_Row_Count();
+	return 1;
+}
+extern "C" void ra2_native_sidebar_command(int command)
+{
+	if (rb_touch_sidebar_queued < 8) rb_touch_sidebar_queue[rb_touch_sidebar_queued++] = command;
+}
+void RB_Touch_Sidebar_Frame(void)
+{
+	int n = rb_touch_sidebar_queued;
+	rb_touch_sidebar_queued = 0;
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return;
+	for (int k = 0; k < n; k++) {
+		int command = rb_touch_sidebar_queue[k];
+		if (command >= 0 && command < 4) {
+			if (Map.Column[command].BuildableCount > 0) Map.Select_Tab(command);
+		} else if (command == 4) {
+			Map.Repair_Mode_Control(-1);
+		} else if (command == 5) {
+			Map.Sell_Mode_Control(-1);
+		} else if (command == 6) {
+			Map.Power_Mode_Control(-1);
+		} else if (command == 7 || command == 8) {
+			Map.Page(command == 7, -1);
+		}
+		fprintf(stderr, "touch sidebar: command %d (tab %d, repair %d, sell %d, power %d)\n", command, Map.ActiveTabIndex,
+			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);
+	}
+}
+
+// Lane A3 (the touch sidebar, platform/sdl/host.cpp panel layout; Yuri's Revenge's twin in yr/glue/yr_app_hooks.cpp):
+// the tab row's bounds, the Repair button, the Sell button, then the visible cameo slots' buttons, in game pixels.
+// Returns the slots written, -1 out of play.
+extern "C" int ra2_native_sidebar_layout(int * r, int max_slots)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return -1;
+	int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
+	for (int i = 0; i < 4; i++) {
+		ShapeButtonClass const & b = SidebarClass::TabButton[i];
+		if (b.X < x0) x0 = b.X;
+		if (b.Y < y0) y0 = b.Y;
+		if (b.X + b.Width > x1) x1 = b.X + b.Width;
+		if (b.Y + b.Height > y1) y1 = b.Y + b.Height;
+	}
+	r[0] = x0; r[1] = y0; r[2] = x1 - x0; r[3] = y1 - y0;
+	ShapeButtonClass const * pieces[2] = { &SidebarClass::Upgrade, &SidebarClass::Repair };   // 101 Repair, 102 Sell
+	for (int i = 0; i < 2; i++) {
+		r[4 + 4 * i] = pieces[i]->X;
+		r[5 + 4 * i] = pieces[i]->Y;
+		r[6 + 4 * i] = pieces[i]->Width;
+		r[7 + 4 * i] = pieces[i]->Height;
+	}
+	int tab = Map.ActiveTabIndex >= 0 && Map.ActiveTabIndex < 4 ? Map.ActiveTabIndex : 0;
+	int n = Map.Get_Doubled_Row_Count();
+	if (n > max_slots) n = max_slots;
+	for (int s = 0; s < n; s++) {
+		GadgetClass const & b = SidebarClass::StripClass::SelectButton[tab * 60 + s];
+		r[12 + 4 * s] = b.X;
+		r[13 + 4 * s] = b.Y;
+		r[14 + 4 * s] = b.Width;
+		r[15 + 4 * s] = b.Height;
+	}
+	return n;
+}

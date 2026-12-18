@@ -35,11 +35,14 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-#define LAUNCHER_IMPORTS 1      // iOS: the game files are imported into the app (no folder kept)
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
+#define LAUNCHER_IMPORTS 1      // iOS and Android (lane A1): the game files are imported into the app (no folder kept)
 #include "host_os.hpp"
 #else
 #define LAUNCHER_IMPORTS 0
+#endif
+#ifdef __ANDROID__
+#include "../android/host_android.hpp"   // Import Mods (lane A3)
 #endif
 
 namespace launcher {
@@ -100,9 +103,27 @@ void import_picked(void *user, const char *path)
     Pick *p = (Pick *)user;
     if (path && *path) {
         p->path = path;
+        // Android (host_android.cpp): the picker's copy of the folder, in the app's own files, is moved in and removed
+        // (as app_mode.hpp's import).
+        std::string staged = hostos::settings_dir() + "/ImportSource";
+        bool own_copy = staged == path;
         p->error = gamefiles::import_game_files(path, hostos::settings_dir(), game_data_dir(), ra2build::Game::ra2, true,
-                                                hostos::exclude_from_backup);
+                                                hostos::exclude_from_backup, own_copy);
+        if (own_copy) {
+            gamefiles::remove_tree(staged);
+            p->path = "the chosen folder";
+        }
     }
+    SDL_SetAtomicInt(&p->done, 1);
+}
+#endif
+
+#ifdef __ANDROID__
+// Import Mods (lane A3): the archives are copied by the activity; the game unpacks them at its start.
+void mods_picked(void *user, const char *path)
+{
+    Pick *p = (Pick *)user;
+    p->path = path ? path : "";
     SDL_SetAtomicInt(&p->done, 1);
 }
 #endif
@@ -205,6 +226,7 @@ private:
     std::string dump_prefix_;
     static int dumps_;
     bool picking_ = false;
+    bool mods_pick_ = false;    // Android: the pick is Import Mods' (lane A3)
     Pick pick_;
     int result_ = -2;       // -2 running, -1 quit, else the game
     std::unique_ptr<launcher_text::Renderer> text_;
@@ -379,7 +401,11 @@ private:
 #if LAUNCHER_IMPORTS
         folder_note_ = "Choose the folder with the game in the picker. Copying takes a minute or two.";
         folder_tone_ = dim;
+#ifdef __ANDROID__
+        void *native = window_;     // (the activity's picker needs no window)
+#else
         void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#endif
         if (!native || !hostos::pick_import_folder(native, import_picked, &pick_)) {
             picking_ = false;
             folder_note_ = "The folder picker could not be shown.";
@@ -393,6 +419,14 @@ private:
     void finish_pick()
     {
         picking_ = false;
+        if (mods_pick_) {
+            mods_pick_ = false;
+            fprintf(stderr, "launcher: mods %s\n", pick_.path.empty() ? "not imported (cancelled, or none was a .zip or .rar)" : "copied into Mods");
+            if (pick_.path.empty()) return;
+            folder_note_ = "Mods copied. Choose one in Options, Enhancements, Mod once the game has started.";
+            folder_tone_ = good;
+            return;
+        }
         std::string chosen = pick_.path;
         fprintf(stderr, "launcher: folder chosen: %s\n", chosen.empty() ? "(cancelled)" : chosen.c_str());
         if (chosen.empty()) return;
@@ -460,6 +494,18 @@ private:
             result_ = game;
         } else if (id == "change" || id == "import") {
             change_folder();
+#ifdef __ANDROID__
+        } else if (id == "mods") {
+            SDL_SetAtomicInt(&pick_.done, 0);
+            pick_.path.clear();
+            pick_.error.clear();
+            picking_ = mods_pick_ = true;
+            if (!android_host::pick_mod_archives(mods_picked, &pick_)) {
+                picking_ = mods_pick_ = false;
+                folder_note_ = "The file picker could not be shown.";
+                folder_tone_ = bad;
+            }
+#endif
         } else if (id == "recheck") {
             folder_note_.clear();
             check();
@@ -849,15 +895,31 @@ private:
         SDL_GetWindowSize(window_, &window_w, &window_h);
         density_ = window_w > 0 ? (float)full_w / (float)window_w : 1;
         if (density_ < 0.5f) density_ = 1;
+#ifdef __ANDROID__
+        // SDL's window size is in pixels on Android: points are its density-independent pixels (lane A1).
+        if (float scale = SDL_GetWindowDisplayScale(window_); scale > 0) density_ *= scale;
+#endif
         float W = (float)full_w, H = (float)full_h;
         // The safe area (a phone's camera cut-out and rounded corners), in pixels.
         float ax = 0, ay = 0, aw = W, ah = H;
+#ifdef __ANDROID__
+        // Android (lane A3): the game's own edges (hostos::usable_rect, in the window's pixels, which SDL's window
+        // coordinates are there; not SDL's safe area, which also takes the back gesture's strips at both sides).
+        hostos::Rect usable;
+        if (hostos::usable_rect(window_, &usable) && usable.w > 0 && usable.h > 0) {
+            float px = window_w > 0 ? W / (float)window_w : 1;
+            ax = (float)usable.x * px, ay = (float)usable.y * px, aw = (float)usable.w * px, ah = (float)usable.h * px;
+            if (aw > W - ax) aw = W - ax;
+            if (ah > H - ay) ah = H - ay;
+        }
+#else
         SDL_Rect safe;
         if (SDL_GetWindowSafeArea(window_, &safe) && safe.w > 0 && safe.h > 0) {
             ax = safe.x * density_, ay = safe.y * density_, aw = safe.w * density_, ah = safe.h * density_;
             if (aw > W - ax) aw = W - ax;
             if (ah > H - ay) ah = H - ay;
         }
+#endif
         float right_inset = W - (ax + aw);
         // The page's em: 14 points in an 800x600 window, between 10 and 18 points.
         float em_pt = fminf(aw / density_ / 57.0f, ah / density_ / 40.0f);
@@ -903,8 +965,12 @@ private:
 
         float sbh = small_button_height();
         if (first_run) {
+#ifdef __ANDROID__
+            std::string note = "Import the game folder you copied to this device or a USB drive.";
+#else
             std::string note = LAUNCHER_IMPORTS ? "Import the game folder you copied to Files."
                                                 : "Choose the folder of your installed Red Alert 2.";
+#endif
             float size = 0.85f * em;
             std::vector<std::string> lines = wrap(Font::ui, size, note, cw - 0.9f * size);
             float nh = lines.size() * size * 1.35f;
@@ -930,7 +996,15 @@ private:
             y += lines.size() * size * 1.3f + gap;
         }
 #if LAUNCHER_IMPORTS
+#ifdef __ANDROID__
+        // Import Mods beside it (lane A3): Android keeps other apps and a computer out of the app's Mods folder.
+        {
+            float iw = small_button("import", x, y, "Import Game Files\xE2\x80\xA6", !picking_, first_run);
+            if (!first_run) small_button("mods", x + iw + 0.5f * em, y, "Import Mods\xE2\x80\xA6", !picking_);
+        }
+#else
         small_button("import", x, y, "Import Game Files\xE2\x80\xA6", !picking_, first_run);
+#endif
 #else
         float bx = x;
         bx += small_button("change", bx, y, first_run ? "Choose Folder\xE2\x80\xA6" : "Change\xE2\x80\xA6", !picking_, first_run) + 0.5f * em;

@@ -60,6 +60,11 @@
 #include <fcntl.h>
 #include <link.h>
 #include <sys/mman.h>
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#include <android/dlext.h>
+#include <sys/syscall.h>
+#endif
 #else
 #if !RA2_NATIVE_ONE_EXECUTABLE
 #include <copyfile.h>
@@ -114,6 +119,10 @@ std::string settings_path()
 #ifdef _WIN32
     const char *appdata = getenv("APPDATA");     // host_win.cpp settings_dir: %APPDATA%\RA2Native
     return std::string(appdata ? appdata : ".") + "\\RA2Native\\settings";
+#elif defined(__ANDROID__)
+    // host_android.cpp settings_dir: the app's internal files, RA2Native (lane A1).
+    const char *internal = SDL_GetAndroidInternalStoragePath();
+    return std::string(internal && *internal ? internal : ".") + "/RA2Native/settings";
 #elif defined(__linux__)
     // host_linux.cpp settings_dir: $XDG_CONFIG_HOME/RA2Native (an absolute one), else ~/.config/RA2Native.
     const char *config = getenv("XDG_CONFIG_HOME");
@@ -211,7 +220,15 @@ std::string executable_dir()
     size_t slash = path.find_last_of("/\\");
     return slash == std::string::npos ? "." : path.substr(0, slash);
 #endif
-#if defined(__linux__)
+#if defined(__ANDROID__)
+    // Android (lane A1): the app's native library folder, where this libmain.so and the engines are (the app's
+    // libraries are extracted there: android/app/build.gradle, useLegacyPackaging).
+    Dl_info info = {};
+    if (!dladdr((const void *)&executable_dir, &info) || !info.dli_fname) return ".";
+    std::string path = info.dli_fname;
+    size_t slash = path.rfind('/');
+    return slash == std::string::npos ? "." : path.substr(0, slash);
+#elif defined(__linux__)
     char buf[PATH_MAX];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0) return ".";
@@ -237,6 +254,8 @@ bool launched_as_app()
     return GetConsoleWindow() == nullptr;
 #elif RA2_NATIVE_ONE_EXECUTABLE && defined(__APPLE__) && TARGET_OS_IPHONE
     return true;
+#elif defined(__ANDROID__)
+    return true;    // always the app (lane A1)
 #elif defined(__linux__)
     return false;   // no app bundle to tell by on Linux: --launcher or RA2_NATIVE_LAUNCHER=1 shows the launcher
 #else
@@ -354,6 +373,85 @@ bool copy_engine(std::string const &from, int out)
 // the kernel has no memfd_create (ENOSYS): a private 0700 folder from mkdtemp, the copy made
 // there with O_EXCL | O_NOFOLLOW, both removed once loaded. RTLD_LOCAL: the two engines never see
 // each other's names.
+#ifdef __ANDROID__
+// Android (lane A1): the engines are the app's libraries libra2-engine.so and libyr-engine.so, in its native library
+// folder. Each start loads a fresh copy as on Linux (an anonymous memory file), given to the loader as a descriptor
+// (android_dlopen_ext): the app's linker namespace would refuse the /proc/self/fd path. bionic's memfd_create
+// wrapper is API 30's: the system call itself is older.
+bool load_engine(std::string const &dir, int game, int serial, Engine &out)
+{
+    std::string engine = dir + "/" + (game == RA2_ENGINE_YR ? "libyr-engine.so" : "libra2-engine.so");
+    std::string name = std::string("ra2yr-") + game_key(game) + "-" + std::to_string(serial) + ".so";
+    int fd = (int)syscall(__NR_memfd_create, name.c_str(), MFD_CLOEXEC);
+    if (fd < 0) {
+        fprintf(stderr, "one-game: no memory file for a copy of %s: %s\n", engine.c_str(), strerror(errno));
+        return false;
+    }
+    if (!copy_engine(engine, fd)) {
+        fprintf(stderr, "one-game: cannot copy %s: %s\n", engine.c_str(), strerror(errno));
+        close(fd);
+        return false;
+    }
+    android_dlextinfo ext = {};
+    ext.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+    ext.library_fd = fd;
+    void *handle = android_dlopen_ext(name.c_str(), RTLD_NOW | RTLD_LOCAL, &ext);
+    if (!handle) {
+        fprintf(stderr, "one-game: %s: %s\n", engine.c_str(), dlerror());
+        close(fd);
+        return false;
+    }
+    auto entry = (ra2_engine_main_fn)dlsym(handle, "ra2_engine_main");
+    Dl_info info = {};
+    if (!entry || !dladdr((const void *)entry, &info)) {
+        fprintf(stderr, "one-game: %s has no ra2_engine_main\n", engine.c_str());
+        return false;
+    }
+    out.handle = handle;
+    out.main = entry;
+    out.base = info.dli_fbase;
+    return true;
+}
+
+// The ended engine's exit handlers, as dlclose would run them (Linux's below; bionic has no dlinfo link map: the
+// engine's dynamic section is found among the loaded images by its load address).
+void finalize_engine(Engine const &e)
+{
+    struct Found { const void *base; ElfW(Addr) bias; const ElfW(Dyn) *dynamic; } found = {e.base, 0, nullptr};
+    dl_iterate_phdr([](struct dl_phdr_info *info, size_t, void *data) {
+        Found *f = (Found *)data;
+        for (int i = 0; i < info->dlpi_phnum; ++i) {
+            const ElfW(Phdr) &ph = info->dlpi_phdr[i];
+            if (ph.p_type == PT_LOAD && ph.p_offset == 0 && (const void *)(info->dlpi_addr + ph.p_vaddr) == f->base) {
+                for (int j = 0; j < info->dlpi_phnum; ++j)
+                    if (info->dlpi_phdr[j].p_type == PT_DYNAMIC)
+                        f->dynamic = (const ElfW(Dyn) *)(info->dlpi_addr + info->dlpi_phdr[j].p_vaddr);
+                f->bias = info->dlpi_addr;
+                return 1;
+            }
+        }
+        return 0;
+    }, &found);
+    if (!found.dynamic) {
+        fprintf(stderr, "one-game: the ended engine's image was not found: its exit handlers not run\n");
+        return;
+    }
+    ElfW(Addr) fini_array = 0, fini = 0;
+    size_t fini_array_size = 0;
+    for (const ElfW(Dyn) *d = found.dynamic; d->d_tag != DT_NULL; ++d) {
+        if (d->d_tag == DT_FINI_ARRAY) fini_array = d->d_un.d_ptr;
+        else if (d->d_tag == DT_FINI_ARRAYSZ) fini_array_size = d->d_un.d_val;
+        else if (d->d_tag == DT_FINI) fini = d->d_un.d_ptr;
+    }
+    typedef void (*Finaliser)(void);
+    if (fini_array && fini_array_size) {
+        Finaliser *list = (Finaliser *)(found.bias + fini_array);
+        for (size_t i = fini_array_size / sizeof(Finaliser); i-- > 0;)
+            if (list[i]) list[i]();
+    }
+    if (fini) ((Finaliser)(found.bias + fini))();
+}
+#else
 bool load_engine(std::string const &dir, int game, int serial, Engine &out)
 {
     (void)serial;
@@ -435,6 +533,7 @@ void finalize_engine(Engine const &e)
     }
     if (fini) ((Finaliser)(base + fini))();
 }
+#endif  // __ANDROID__
 #elif !RA2_NATIVE_ONE_EXECUTABLE
 // A fresh image of the bundle: dyld maps a file once per process, so each start copies it.
 bool load_engine(std::string const &dir, int game, int serial, Engine &out)
@@ -617,6 +716,11 @@ int main(int argc, char **argv)
     SDL_SetMainReady();
     delete_stale_copies();
 #endif
+#ifdef __ANDROID__
+    // Landscape only (lane A3): without the hint SDL picks the orientation from the window's size, and a start behind
+    // the lock screen (an upright window) locked the app upright, over the manifest's landscape.
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -661,8 +765,8 @@ int main(int argc, char **argv)
         return 0;
     }
     bool first = true;
-#if RA2_NATIVE_ONE_EXECUTABLE && defined(__APPLE__) && TARGET_OS_IPHONE
-    bool return_to_launcher = true;
+#if (RA2_NATIVE_ONE_EXECUTABLE && defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
+    bool return_to_launcher = true;     // (an app does not end itself on iOS or Android)
 #else
     const char *launcher_return = getenv("RA2_NATIVE_LAUNCHER_RETURN");
     bool return_to_launcher = launcher_return && !strcmp(launcher_return, "1");

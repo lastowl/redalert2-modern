@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backups (Android 11 and earlier): the settings, saves and mods; not the imported game files (GameData, about
+     1 GB a game), which the player can import again (host_android.cpp, as iOS's exclude_from_backup). -->
+<full-backup-content>
+    <exclude domain="file" path="RA2Native/GameData/" />
+    <exclude domain="file" path="RA2Native/ImportSource/" />
+</full-backup-content>
