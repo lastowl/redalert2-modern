@@ -2180,8 +2180,10 @@ void Relative_Orders(int frame)
 } // namespace
 
 extern "C" int yr_primary_lock_count(void);   // dsurface.cpp (yr/fixups.json, issue 16)
+void yr_damage_log_frame(void);   // yr_damage_log.cpp: RA2_NATIVE_DAMAGE_LOG
 void yr_native_harness_frame(int frame)
 {
+	yr_damage_log_frame();
 	// RA2_NATIVE_TEST_LOCK_LOG=1 (issue 16): the screen surface's lock count once a second (60 frames).
 	static const bool lock_log = getenv("RA2_NATIVE_TEST_LOCK_LOG") != NULL;
 	if (lock_log && frame % 60 == 0) fprintf(stderr, "harness-lock frame %d primary_locked=%d\n", frame, yr_primary_lock_count());

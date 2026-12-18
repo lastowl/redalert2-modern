@@ -1088,6 +1088,10 @@ int main(int argc, char **argv)
                 gw = pairs[pairs.size() - 2];
                 gh = pairs.back();
             }
+            // The automatic pick, remembered as "res_auto" (not the player's: kept and saved as res_auto, the
+            // player's pick matched it at the next start and was taken for automatic, so every other start went
+            // back to the sharpest mode: iPad (3), 2026-12-18, 1104x720 kept, then 2320x1512 again).
+            int auto_w = gw, auto_h = gh;
             std::string writes = ra2port::write_dir() ? ra2port::write_dir() : app::game_write_dir();
             int iw = 0, ih = 0;
             app::read_ini_resolution(writes, iw, ih);
@@ -1104,7 +1108,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "app: usable %.0fx%.0f points (window %dx%d, %d pixel rows): %s screen, play %dx%d\n", r.w, r.h, ww, wh,
                     rows, app::large_screen(r.w, r.h) ? "large" : "phone-sized", gw, gh);
             app::set_ini_resolution(writes, folder, gw, gh);
-            snprintf(current, sizeof current, "%dx%d", gw, gh);
+            snprintf(current, sizeof current, "%dx%d", auto_w, auto_h);
             app_settings.values["res_auto"] = current;
             app_settings.save();
             if (!pairs.empty()) ra2port_set_display_modes(pairs.data(), (int)pairs.size() / 2);
@@ -1145,6 +1149,10 @@ int main(int argc, char **argv)
         // file turns it off, as RA2_NATIVE_LAN=0 does for a test run: a Finder-launched app has no
         // environment of its own (packaging/README.md). lan=1, the old switch, changes nothing.
         if (app_settings.get("lan") == "0" && !getenv("RA2_NATIVE_LAN")) setenv("RA2_NATIVE_LAN", "0", 1);
+        // damage_log=1 (or 2) in the settings file turns on RA2_NATIVE_DAMAGE_LOG (yr/glue/yr_damage_log.cpp) on a
+        // device, where the app has no environment of its own: every hit that lowers strength is logged.
+        if (!app_settings.get("damage_log").empty() && app_settings.get("damage_log") != "0" && !getenv("RA2_NATIVE_DAMAGE_LOG"))
+            setenv("RA2_NATIVE_DAMAGE_LOG", app_settings.get("damage_log").c_str(), 1);
         // Saves are always written in the original game's format (lane C20, storage.cpp); the
         // settings file's old save_format switch (lane C17) is no longer read.
     }

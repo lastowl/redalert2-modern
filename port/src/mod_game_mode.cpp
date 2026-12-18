@@ -565,6 +565,37 @@ extern "C" bool ra2port_mod_map(int index, char *file, int file_size, char *desc
     return true;
 }
 
+// The running mod's campaign list (lane C16): the battle INI its CnCNet client offers single player missions from
+// (ClientDefinitions.ini [Settings] BattleFSFileName=, below INI/; else INI/SPMaps.ini), as a game path
+// ("INI\SPMaps.ini"), for Init_Campaigns (yr/glue/yr_mod_campaign.cpp). Red Resurrection's client starts its
+// campaigns from it (a [Battles] list in BATTLEMD.INI's form: header entries with an empty Scenario=, then each
+// mission); its mapsmd03.mix blanks the game's own campaign maps. false: no mod, no client (mod.ini [Game Modes]
+// Client=no) or no such file.
+extern "C" bool ra2port_mod_battle_ini(char *path, int path_size)
+{
+    const char *root = ra2port::mod_dir();
+    if (!root || !path || path_size <= 0) return false;
+    Ini mod;
+    std::string mi = mod_file_in(root, "mod.ini");
+    if (!mi.empty()) mod.load(mi);
+    std::string client = mod.get("Game Modes", "Client");
+    if (!client.empty() && !truthy(client)) return false;
+    Ini defs;
+    std::string d = mod_file_in(root, "Resources/ClientDefinitions.ini");
+    if (!d.empty()) defs.load(d);
+    std::vector<std::string> tries;
+    std::string named = defs.get("Settings", "BattleFSFileName");
+    if (!named.empty()) tries.push_back(join_path("INI", named));
+    tries.push_back("INI/SPMaps.ini");
+    for (std::string rel : tries) {
+        if (mod_file_in(root, rel).empty()) continue;
+        for (char &c : rel) if (c == '/') c = '\\';
+        snprintf(path, (size_t)path_size, "%s", rel.c_str());
+        return true;
+    }
+    return false;
+}
+
 namespace ra2port {
 
 void set_game_mode_choice(const std::string &mode, const std::string &options)
