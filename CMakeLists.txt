@@ -122,13 +122,19 @@ elseif(WIN32)
 elseif(RA2_LINUX)
   list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
 endif()
-# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac and iOS: mod import reads .rar (RAR4 and RAR5)
+# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac, iOS and Linux: mod import reads .rar (RAR4 and RAR5)
 # with it, and a .zip its own reader cannot (platform/sdl/mod_import.cpp). Only what reading those needs is built:
 # the read core (archive, entry, string, open by file name), the RAR, RAR5 and zip readers and what they call (PPMd
 # for RAR4 and zip, BLAKE2 for RAR5's checksums, CRC-32, zip's decryption hooks; deflate is the system's zlib). No
 # writer, disk reader or writer, other format, stream filter or external-program filter. Compiled into the host's
-# own sources, so each engine that carries the host carries it; its config.h is platform/sdl/libarchive/config.h.
-if(APPLE)
+# own sources, so each engine that carries the host carries it; its config.h is platform/sdl/libarchive/config.h
+# (Linux: platform/sdl/libarchive/linux/config.h, the same options configured on Linux; zlib is linked there by
+# cmake/linux.cmake).
+if(APPLE OR RA2_LINUX)
+  set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive")
+  if(RA2_LINUX)
+    set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/linux")
+  endif()
   set(ra2_libarchive_sources
     archive_acl.c archive_check_magic.c archive_entry.c archive_entry_sparse.c archive_entry_xattr.c archive_rb.c
     archive_read.c archive_read_add_passphrase.c archive_read_open_filename.c archive_string.c
@@ -139,62 +145,7 @@ if(APPLE)
   list(TRANSFORM ra2_libarchive_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive/")
   set_source_files_properties(${ra2_libarchive_sources} PROPERTIES
     COMPILE_DEFINITIONS "HAVE_CONFIG_H;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive;${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
-    COMPILE_OPTIONS "-w")
-  list(APPEND ra2_host_sources ${ra2_libarchive_sources})
-  set_source_files_properties(platform/sdl/mod_import.cpp PROPERTIES
-    COMPILE_DEFINITIONS "RA2_HAVE_LIBARCHIVE=1;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive")
-endif()
-# libarchive (vendor/libarchive, BSD-2-Clause) on the Mac and iOS: mod import reads .rar (RAR4 and RAR5) and .7z
-# with it (platform/sdl/mod_import.cpp). Compiled into the host's own sources, so each engine that carries the host
-# carries it (the link-closure tools see no new undefined names); its config.h is platform/sdl/libarchive/config.h
-# (zlib only, the system's).
-if(APPLE)
-  set(ra2_libarchive_sources
-    archive_acl.c archive_check_magic.c archive_cmdline.c archive_crc32.c archive_cryptor.c archive_digest.c
-    archive_entry.c archive_entry_copy_stat.c archive_entry_link_resolver.c archive_entry_sparse.c
-    archive_entry_stat.c archive_entry_strmode.c archive_entry_xattr.c archive_hmac.c archive_match.c
-    archive_options.c archive_pack_dev.c archive_parse_date.c archive_pathmatch.c archive_ppmd8.c archive_ppmd7.c
-    archive_random.c archive_rb.c archive_read.c archive_read_add_passphrase.c archive_read_append_filter.c
-    archive_read_data_into_fd.c archive_read_disk_entry_from_file.c archive_read_disk_posix.c
-    archive_read_disk_set_standard_lookup.c archive_read_extract.c archive_read_extract2.c archive_read_open_fd.c
-    archive_read_open_file.c archive_read_open_filename.c archive_read_open_memory.c archive_read_set_format.c
-    archive_read_set_options.c archive_read_support_filter_all.c archive_read_support_filter_by_code.c
-    archive_read_support_filter_bzip2.c archive_read_support_filter_compress.c archive_read_support_filter_gzip.c
-    archive_read_support_filter_grzip.c archive_read_support_filter_lrzip.c archive_read_support_filter_lz4.c
-    archive_read_support_filter_lzop.c archive_read_support_filter_none.c archive_read_support_filter_program.c
-    archive_read_support_filter_rpm.c archive_read_support_filter_uu.c archive_read_support_filter_xz.c
-    archive_read_support_filter_zstd.c archive_read_support_format_7zip.c archive_read_support_format_all.c
-    archive_read_support_format_ar.c archive_read_support_format_by_code.c archive_read_support_format_cab.c
-    archive_read_support_format_cpio.c archive_read_support_format_empty.c archive_read_support_format_iso9660.c
-    archive_read_support_format_lha.c archive_read_support_format_mtree.c archive_read_support_format_rar.c
-    archive_read_support_format_rar5.c archive_read_support_format_raw.c archive_read_support_format_tar.c
-    archive_read_support_format_warc.c archive_read_support_format_xar.c archive_read_support_format_zip.c
-    archive_string.c archive_string_sprintf.c archive_time.c archive_umask.c archive_util.c
-    archive_version_details.c archive_virtual.c archive_write.c archive_write_disk_posix.c
-    archive_write_disk_set_standard_lookup.c archive_write_open_fd.c archive_write_open_file.c
-    archive_write_open_filename.c archive_write_open_memory.c archive_write_add_filter.c
-    archive_write_add_filter_b64encode.c archive_write_add_filter_by_name.c archive_write_add_filter_bzip2.c
-    archive_write_add_filter_compress.c archive_write_add_filter_grzip.c archive_write_add_filter_gzip.c
-    archive_write_add_filter_lrzip.c archive_write_add_filter_lz4.c archive_write_add_filter_lzop.c
-    archive_write_add_filter_none.c archive_write_add_filter_program.c archive_write_add_filter_uuencode.c
-    archive_write_add_filter_xz.c archive_write_add_filter_zstd.c archive_write_set_format.c
-    archive_write_set_format_7zip.c archive_write_set_format_ar.c archive_write_set_format_by_name.c
-    archive_write_set_format_cpio.c archive_write_set_format_cpio_binary.c archive_write_set_format_cpio_newc.c
-    archive_write_set_format_cpio_odc.c archive_write_set_format_filter_by_ext.c archive_write_set_format_gnutar.c
-    archive_write_set_format_iso9660.c archive_write_set_format_mtree.c archive_write_set_format_pax.c
-    archive_write_set_format_raw.c archive_write_set_format_shar.c archive_write_set_format_ustar.c
-    archive_write_set_format_v7tar.c archive_write_set_format_warc.c archive_write_set_format_xar.c
-    archive_write_set_format_zip.c archive_write_set_options.c archive_write_set_passphrase.c filter_fork_posix.c
-    xxhash.c
-  )
-  # RAR5 checksums: libarchive adds its BLAKE2 reference code when no libb2 (ARCHIVE_BLAKE2).
-  list(APPEND ra2_libarchive_sources archive_blake2sp_ref.c archive_blake2s_ref.c)
-  list(TRANSFORM ra2_libarchive_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive/")
-  set_source_files_properties(${ra2_libarchive_sources} PROPERTIES
-    COMPILE_DEFINITIONS "HAVE_CONFIG_H;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive;${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
+    INCLUDE_DIRECTORIES "${ra2_libarchive_config};${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
     COMPILE_OPTIONS "-w")
   list(APPEND ra2_host_sources ${ra2_libarchive_sources})
   set_source_files_properties(platform/sdl/mod_import.cpp PROPERTIES
@@ -386,9 +337,9 @@ set_tests_properties(commander-select PROPERTIES LABELS "ra2-quick;static")
 # Lane P75: place_legal aims by the footprint YR's step server reports (Allied 4's 2x2 robot control centre never placed).
 add_test(NAME commander-place COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/commander_place.py")
 set_tests_properties(commander-place PROPERTIES LABELS "ra2-quick;static")
-# Mod import (platform/sdl/mod_import.cpp, Mac): a .zip and a RAR4 and RAR5 .rar put in a Mods folder come out
-# as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first test).
-if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+# Mod import (platform/sdl/mod_import.cpp, Mac and Linux): a .zip and a RAR4 and RAR5 .rar put in a Mods folder come
+# out as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first test).
+if((APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR RA2_LINUX)
   add_executable(mod-import-check EXCLUDE_FROM_ALL tests/mod_import_check.cpp platform/sdl/mod_import.cpp
                  ${ra2_libarchive_sources})
   target_link_libraries(mod-import-check PRIVATE z)

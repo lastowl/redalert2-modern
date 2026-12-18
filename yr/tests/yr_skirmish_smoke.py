@@ -64,6 +64,10 @@ def main():
         return 77
     shutil.rmtree(a.work, ignore_errors=True)
     os.makedirs(os.path.join(a.work, 'w'))
+    # The script's clicks are at 800x600 positions: the game runs at 800x600 whatever the install's
+    # RA2MD.INI says (a 1024x768 install missed them: the Linux known issues, docs/linux-port-notes.md).
+    with open(os.path.join(a.work, 'w', 'RA2MD.INI'), 'w') as f:
+        f.write('[Video]\nScreenWidth=800\nScreenHeight=600\n')
     os.makedirs(os.path.join(a.work, 'shots'))
     script = os.path.join(a.work, 'smoke.script')
     with open(script, 'w') as f:

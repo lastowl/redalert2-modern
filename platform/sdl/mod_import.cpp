@@ -29,7 +29,9 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <locale.h>
-#include <xlocale.h>
+#ifdef __APPLE__
+#include <xlocale.h>   // newlocale and uselocale (glibc has them in locale.h)
+#endif
 #endif
 #if defined(__linux__)
 #include <unistd.h>   // rmdir (the Mac's headers bring it in)
@@ -59,8 +61,6 @@ std::string trim(std::string s)
     while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
     return s.substr(a, b - a);
 }
-void remove_tree(const std::string &path);
-void remove_tree_fwd(const std::string &path) { remove_tree(path); }
 uint32_t rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 uint16_t rd16(const unsigned char *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
@@ -174,109 +174,6 @@ bool unzip(const std::string &zip, const std::string &folder)
 }
 #endif
 
-#ifdef RA2_HAVE_LIBARCHIVE
-// Unpacks a .rar (or a self-extracting .exe that is a RAR or zip) with libarchive, by unzip's rules: names
-// that stay inside folder, Finder's __MACOSX/ left out, one top folder stripped, plain files and folders
-// only (links skipped). Two passes: the names first (for the top folder), then the data.
-bool unpack_libarchive(const std::string &path, const std::string &folder)
-{
-    auto open = [&]() -> struct archive * {
-        struct archive *a = archive_read_new();
-        archive_read_support_format_rar(a);
-        archive_read_support_format_rar5(a);
-        archive_read_support_format_zip(a);
-        if (archive_read_open_filename(a, path.c_str(), 65536) != ARCHIVE_OK) { archive_read_free(a); return nullptr; }
-        return a;
-    };
-    auto entry_name = [](struct archive_entry *e) {
-        const char *n = archive_entry_pathname_utf8(e);
-        if (!n) n = archive_entry_pathname(e);
-        std::string name = n ? n : "";
-        for (char &c : name) if (c == '\\') c = '/';
-        return name;
-    };
-    struct archive *a = open();
-    if (!a) return false;
-    std::vector<std::string> names;
-    struct archive_entry *e;
-    int r;
-    while ((r = archive_read_next_header(a, &e)) == ARCHIVE_OK) {
-        std::string name = entry_name(e);
-        if (name.compare(0, 9, "__MACOSX/") == 0) continue;
-        if (!safe_name(name)) { archive_read_free(a); return false; }
-        names.push_back(name);
-    }
-    archive_read_free(a);
-    if (r != ARCHIVE_EOF || names.empty()) return false;
-    std::string top;
-    bool one_top = true;
-    for (const std::string &n : names) {
-        size_t slash = n.find('/');
-        std::string first = slash == std::string::npos ? std::string() : n.substr(0, slash + 1);
-        if (first.empty() || (!top.empty() && first != top)) { one_top = false; break; }
-        top = first;
-    }
-    if (!make_dirs(folder) || !(a = open())) return false;
-    bool ok = true;
-    while (ok && (r = archive_read_next_header(a, &e)) == ARCHIVE_OK) {
-        std::string name = entry_name(e);
-        if (name.compare(0, 9, "__MACOSX/") == 0 || !safe_name(name)) continue;
-        if (one_top) name = name.substr(top.size());
-        while (!name.empty() && name.back() == '/') name.pop_back();
-        if (name.empty()) continue;
-        std::string out = folder + "/" + name;
-        mode_t type = archive_entry_filetype(e);
-        if (type == AE_IFDIR) { ok = make_dirs(out); continue; }
-        if (type != AE_IFREG) continue;                                        // links and devices: not a mod's
-        if (!make_dirs(out.substr(0, out.find_last_of('/')))) { ok = false; break; }
-        FILE *o = fopen(out.c_str(), "wb");
-        if (!o) { ok = false; break; }
-        const void *block;
-        size_t size;
-        la_int64_t offset;
-        while ((r = archive_read_data_block(a, &block, &size, &offset)) == ARCHIVE_OK) {
-            if (fseeko(o, offset, SEEK_SET) != 0 || fwrite(block, 1, size, o) != size) { ok = false; break; }
-        }
-        if (r != ARCHIVE_EOF) ok = false;
-        fclose(o);
-    }
-    if (ok && r != ARCHIVE_EOF) ok = false;
-    if (!ok) fprintf(stderr, "mods: %s: %s\n", path.c_str(), archive_error_string(a) ? archive_error_string(a) : "unreadable");
-    archive_read_free(a);
-    return ok;
-}
-#endif
-
-// Unpacks a mod or map-pack archive: our own reader for a .zip, libarchive (where built) for the rest and for
-// a .zip or .exe our reader cannot read.
-bool unpack(const std::string &path, const std::string &folder)
-{
-#ifdef __APPLE__
-    size_t len = path.size();
-    bool zip = len > 4 && (!strcasecmp(path.c_str() + len - 4, ".zip") || !strcasecmp(path.c_str() + len - 4, ".exe"));
-    if (zip && unzip(path, folder)) return true;
-#endif
-#ifdef RA2_HAVE_LIBARCHIVE
-    remove_tree_fwd(folder);
-    return unpack_libarchive(path, folder);
-#else
-    (void)path; (void)folder;
-    return false;
-#endif
-}
-
-bool archive_name(const char *name)
-{
-    size_t len = strlen(name);
-    if (name[0] == '.' || len < 5) return false;
-    const char *ext = name + len - 4;
-    if (!strcasecmp(ext, ".zip")) return true;
-#ifdef RA2_HAVE_LIBARCHIVE
-    if (!strcasecmp(ext, ".rar")) return true;
-#endif
-    return false;
-}
-
 void remove_tree(const std::string &path)
 {
     if (DIR *d = opendir(path.c_str())) {
@@ -371,6 +268,7 @@ bool unpack_libarchive_here(const std::string &path, const std::string &folder)
 bool unpack_libarchive(const std::string &path, const std::string &folder)
 {
     locale_t utf8 = newlocale(LC_CTYPE_MASK, "UTF-8", (locale_t)0);
+    if (!utf8) utf8 = newlocale(LC_CTYPE_MASK, "C.UTF-8", (locale_t)0);   // glibc's name (it has no bare "UTF-8")
     locale_t was = utf8 ? uselocale(utf8) : (locale_t)0;
     bool ok = unpack_libarchive_here(path, folder);
     if (utf8) {
@@ -381,13 +279,14 @@ bool unpack_libarchive(const std::string &path, const std::string &folder)
 }
 #endif
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__linux__)
 // Unpacks a mod's archive into folder: our own reader for a .zip, libarchive (where built) for a .rar and
 // for a .zip our reader cannot read (ZIP64, another method).
 bool unpack(const std::string &path, const std::string &folder)
 {
     size_t len = path.size();
-    if (len > 4 && !strcasecmp(path.c_str() + len - 4, ".zip") && unzip(path, folder)) return true;
+    bool zip = len > 4 && (!strcasecmp(path.c_str() + len - 4, ".zip") || !strcasecmp(path.c_str() + len - 4, ".exe"));
+    if (zip && unzip(path, folder)) return true;                       // a self-extracting .exe is often a zip
 #ifdef RA2_HAVE_LIBARCHIVE
     remove_tree(folder);
     return unpack_libarchive(path, folder);

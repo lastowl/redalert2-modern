@@ -16,9 +16,7 @@
 // original's left click; on the radar the buttons swap. Classic keeps the touch tap across player-controlled houses (lane
 // C18: Allied mission 2's Tanya).
 //
-// Touch only, Classic (issue 15; platform/sdl/enhancements.cpp, each off by default and in the Original preset): Tap
-// deploys selection: a plain tap on a selected unit of a group that can deploy deploys the selection, as the toolbar's
-// Deploy (the DeployObject command; the original moves the group there; a lone unit's tap already deploys it). Clear
+// Touch only, Classic (issue 15; platform/sdl/enhancements.cpp, off by default and in the Original preset): Clear
 // selection after order: a plain tap whose action is an order to the selection (move, attack, enter, deploy and the
 // like; not a selection, a box, a placement or another mode) leaves nothing selected once Mouse_Left_Release has given it.
 // ---------------------------------------------------------------------------------------------
@@ -30,9 +28,7 @@ extern "C" long long ra2port_now_ms(void);
 extern "C" int ra2_enh_queue_five(void);
 extern "C" int ra2_enh_modern_controls(void);
 extern "C" int ra2_host_touch_click(void);
-extern "C" int ra2_enh_tap_deploy(void);
 extern "C" int ra2_enh_tap_clear(void);
-extern "C" int ra2_native_command(const char * name);    // glue/mainloop_native.inc: a command by unique name
 ObjectClass * Best_Selected_Object(Cell const * cell, ObjectClass const * object);   // init.cpp, RA2 0x0051A690
 
 namespace {
@@ -111,25 +107,6 @@ bool Plain_Tap(void)
 	return ra2_host_touch_click() && !In_Mode() && !Held(kCtrl) && !Held(kAlt) && !Held(kShift);
 }
 
-// The object deploys with the toolbar's Deploy (Command_Deploy's test, uicmnds.cpp): a vehicle or a soldier of the
-// player's that can deploy now; a transport only with passengers (its deploy unloads them).
-bool Tap_Can_Deploy(ObjectClass * object)
-{
-	if (object == NULL || !object->Is_Techno()) return false;
-	RTTIType rtti = object->Fetch_RTTI();
-	if (rtti != RTTI_UNIT && rtti != RTTI_INFANTRY) return false;
-	HouseClass * house = object->Owner_HouseClass();
-	if (house == NULL || !house->Is_Player_Control()) return false;
-	if (!object->Can_Player_Move() && !object->Can_Player_Fire()) return false;
-	TechnoClass * techno = (TechnoClass *)object;
-	if (!techno->Can_Attack_Now() || !techno->Can_Deploy_Now()) return false;
-	if (rtti == RTTI_UNIT) {
-		UnitClass * unit = (UnitClass *)object;
-		if (unit->Class->DeploysInto == NULL && !unit->Class->IsSimpleDeployer && techno->Cargo.How_Many() == 0) return false;
-	}
-	return true;
-}
-
 // The actions that order the selection (Mouse_Left_Release's Active_Click), not selections, modes or refusals.
 bool Is_Order(ActionType action)
 {
@@ -166,15 +143,6 @@ ActionType RB_Modern_Left_Up(ObjectClass * & object, ActionType action, bool ban
 	type_select = NULL;
 	tap_clear_due = false;
 	if (band || ra2_enh_modern_controls() || !ra2_host_touch_click()) return RB_Modern_Left_Action(object, action, band);
-	if (ra2_enh_tap_deploy() && Plain_Tap() && object != NULL && object->IsSelected && CurrentObject.Count() > 1
-		&& Tap_Can_Deploy(object)) {
-		int count = CurrentObject.Count();
-		bool run = ra2_native_command("DeployObject") != 0;
-		fprintf(stderr, "controls: tap on a selected %s that can deploy: the selection of %d deploys (%s; the original's action %d)\n",
-			object->Class_Of()->Name(), count, run ? "DeployObject" : "no deploy command", (int)action);
-		tap_clear_due = ra2_enh_tap_clear() != 0;
-		return ACTION_NONE;
-	}
 	ActionType result = RB_Modern_Left_Action(object, action, band);
 	if (ra2_enh_tap_clear() && !In_Mode() && CurrentObject.Count() > 0 && Is_Order(result)) tap_clear_due = true;
 	return result;

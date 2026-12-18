@@ -294,17 +294,12 @@ bool RB_Main_Loop_Seam(void)
 }
 
 // The touch toolbar's commands (platform/sdl/host.cpp queue_command): a keyboard command run by its
-// unique name (AllCommands, as Keyboard_Process runs a hotkey's: Execute, here with key 0), or
-// "Unselect" (Unselect_All, as DisplayClass::Mouse_Right_Release with nothing to cancel). Called from
+// unique name (AllCommands, as Keyboard_Process runs a hotkey's: Execute, here with key 0). Called from
 // the host's frame on the game's thread; a locked mission (IgnoreInput) takes it and does nothing.
 extern "C" int ra2_native_command(const char * name)
 {
 	if (!name) return 0;
 	if (IgnoreInput) return 1;
-	if (!strcmp(name, "Unselect")) {
-		Unselect_All();
-		return 1;
-	}
 	for (int i = 0; i < AllCommands.Count(); ++i) {
 		CommandClass const * command = AllCommands[i];
 		if (command && !strcmp(command->Get_Unique_Name(), name)) {

@@ -7,7 +7,7 @@ touch layer with scripted input (not a ctest: it needs the Simulator; yr/README.
   import the game files from the installation (RA2_NATIVE_IMPORT, the app's own import filter and
   checks; the first run only) -> main menu -> Single Player -> Skirmish -> Start Game (taps) -> a
   few minutes of play: a swipe over the map (the touch layer's pan, ra2_native_scroll_map), a
-  hold-and-drag selection box, the toolbar's Deploy, taps on the sidebar and the map;
+  hold-and-drag selection box, Deploy (the D key), taps on the sidebar and the map;
   then (--score) a second start: a lost short game (the construction yard sold) -> the Skirmish
   Score screen -> Continue -> Back -> Back -> the main menu.
 
@@ -103,9 +103,10 @@ def play_script(play_w, play_ms, team_hold=False):
         # (lane Y15) A hold on the command bar's Team 1 (@team=1: the host's point of the button) sets
         # the team to the box's selection.
         lines += ['%s tdown @team=1' % at(g, 28000), '%s tup @team=1' % at(g, 28900)]
-    # The toolbar's Deploy (the MCV deploys), Guard, A-Move on and off.
-    lines += ['%s toolbar 4' % at(g, 29500 if team_hold else 28000)]
-    lines += ['%s toolbar 5' % at(g, 36000)]
+    # Deploy (the D key: the MCV deploys; the toolbar's Deploy item is gone, lane P108), the toolbar's
+    # Guard (item 4), A-Move on and off.
+    lines += ['%s key D' % at(g, 29500 if team_hold else 28000)]
+    lines += ['%s toolbar 4' % at(g, 36000)]
     lines += ['%s toolbar 3' % at(g, 38000), '%s toolbar 3' % at(g, 40000)]
     # Then build: every 60 s H, a tap on the sidebar's first icon (production starts: a power
     # plant once the construction yard stands), 55 s later a tap on it again (the finished
@@ -135,7 +136,7 @@ def score_script(play_w):
     for k in range(1, 9):
         lines += ['%s tmove %d %d' % (at(g, t + 500 + 60 * k), 15 + (play_w - 215) * k // 8, 15 + 525 * k // 8)]
     lines += ['%s tup %d 540' % (at(g, t + 1200), play_w - 200)]
-    lines += ['%s toolbar 4' % at(g, 20500)]                     # Deploy
+    lines += ['%s key D' % at(g, 20500)]                         # Deploy (the D key; lane P108)
     lines += ['%s key H' % at(g, 28000)]
     lines += tap(at(g, 29000), play_w - 64, 180)                   # the sidebar's Sell
     lines += tap(at(g, 30000), (play_w - 168) // 2, 284)            # the construction yard

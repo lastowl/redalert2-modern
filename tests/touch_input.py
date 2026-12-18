@@ -33,6 +33,11 @@ new position (host.cpp kPointerSeenMs).
   second-modern   The same taps with Controls: Modern.
   team-hold       (lane Y15) a hold on the command bar's Team 1 sets the team to the selection (a
                   team that has members: the bar's click only selects it), a tap on it selects it.
+  bar-snap        (lane P108) team-hold's touches made 4 to 10 rows above Team 1, over the map (the bar's
+                  buttons are 52x32 game pixels side by side along its 32 rows; the zone reaches half a
+                  button's height above them): each is moved onto Team 1, with the same result; then a
+                  tap 25 rows above it and one on the map stay where they are.
+  bar-snap-zoom   The same with Map zoom 1.5x and Game interface size 1.25x.
   cross-classic   Allied mission 2 from the original's own save at its start (ALL02S.sav in the
                   data folder; skipped without it), Controls: Classic: Tanya there is the Germans',
                   a house of her own under the player's control (C18, the user's Duo report: "it
@@ -107,6 +112,20 @@ SCRIPTS['team-hold'] = ['100 tdown @MTNK', '100 tup @MTNK',
                         '300 tdown @team=1', '350 tup @team=1',
                         '400 tdown 300 300 1', '400 tdown 360 320 2', '401 tup 300 300 1', '401 tup 360 320 2',
                         '480 tdown @team=1', '480 tup @team=1']
+# Lane P108: the same touches just above Team 1 (@shown:team=1/dx,dy: game pixels from the button's middle as
+# the screen shows them, taken through the window as a finger there: 1024x768, its rows 736-767, middle 751);
+# then taps that must not move (25 rows above it, the map). bar-snap-zoom: the same with the map zoomed
+# 1.5x and Game interface size 1.25x (the bar keeps the base scale; the touches above it land in the view).
+SCRIPTS['bar-snap'] = ['100 tdown @MTNK', '100 tup @MTNK',
+                       '150 tdown @shown:team=1/0,-25', '150 tup @shown:team=1/0,-25',
+                       '220 tdown @MTNK:1', '220 tup @MTNK:1',
+                       '300 tdown @shown:team=1/-20,-23', '350 tup @shown:team=1/-20,-23',
+                       '400 tdown 300 300 1', '400 tdown 360 320 2', '401 tup 300 300 1', '401 tup 360 320 2',
+                       '480 tdown @shown:team=1/20,-19', '480 tup @shown:team=1/20,-19',
+                       '510 tdown @shown:team=1/0,-40', '510 tup @shown:team=1/0,-40',
+                       '530 tdown 500 300', '530 tup 500 300']
+SCRIPTS['bar-snap-zoom'] = SCRIPTS['bar-snap']
+SNAPPED = re.compile(r'^touch: (tap|hold) at -?\d+,-?\d+ snapped to the command bar button at (-?\d+),(-?\d+)$', re.M)
 # Allied mission 2's start (C18): '@E1' is the player's first GI, '@TANY' Tanya (the Germans').
 SCRIPTS['cross-classic'] = ['20 tdown @E1', '20 tup @E1', '60 tdown @TANY', '60 tup @TANY',
                             '100 tdown @E1:1', '100 tup @E1:1', '140 tdown @TANY', '140 tup @TANY']
@@ -126,6 +145,8 @@ ENV = {'attack-move': {'RA2_NATIVE_ENHANCEMENTS': 'oneshot=off'},   # A-Move sti
        'cross-classic': {'RA2_NATIVE_ENHANCEMENTS': 'controls=classic'},
        'cross-modern': {'RA2_NATIVE_ENHANCEMENTS': 'controls=modern'},
        'cross-mouse': {'RA2_NATIVE_ENHANCEMENTS': 'controls=classic'}}
+FRAMES['bar-snap'] = FRAMES['bar-snap-zoom'] = FRAMES['team-hold']   # lane P108
+ENV['bar-snap-zoom'] = {'RA2_NATIVE_ENHANCEMENTS': 'mapzoom=1.5,uisize=1.25'}
 TANK = re.compile(r' MTNK\*:m(\d+)@([-\d]+),([-\d]+)(?::p(-?\d+))?')
 
 
@@ -321,10 +342,18 @@ def main():
             problems += modern_problems(st)
         elif a.case.startswith('second-'):
             problems += second_problems(st)
-        elif a.case == 'team-hold':
+        elif a.case in ('team-hold', 'bar-snap', 'bar-snap-zoom'):
             t = tanks(last)
             if 'touch: hold on team button 1' not in out:
                 problems.append('the hold on Team 1 did not set the team (no "touch: hold on team button 1")')
+            snaps = SNAPPED.findall(out)
+            if a.case.startswith('bar-snap'):
+                print('snapped: %s' % snaps)
+                if [x[0] for x in snaps] != ['tap', 'hold', 'tap'] or len(set(x[1:] for x in snaps)) != 1:
+                    problems.append('snapped %s: not the tap, the hold and the tap above Team 1 onto one button '
+                                    '(the far taps must not snap)' % snaps)
+            elif snaps:
+                problems.append('touches on Team 1 itself were moved: %s' % snaps)
             if last[0] != 1 or len(t) < 2 or [x[0] for x in t[:2]] != [False, True]:
                 problems.append('Team 1 tapped selects %d objects, tanks %s: not the second tank alone' % (last[0], t[:2]))
         elif a.case == 'two-finger':

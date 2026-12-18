@@ -57,7 +57,6 @@ float team_x = 0, team_y = 0;
 // (issue 15: the two-finger tap not recognised reliably). A deliberate pinch moves far more.
 constexpr float kPinchPoints = 24.0f, kPinchShare = 0.10f;
 bool pinch_on = false;
-bool select_on = false;   // Select mode (set_select)
 float next_wx = 0, next_wy = 0;
 float w1x = 0, w1y = 0, w2x = 0, w2y = 0, span0 = 0, span_last = 0;
 float span() { return hypotf(w2x - w1x, w2y - w1y); }
@@ -114,7 +113,10 @@ void flush_tap(Output const &out, uint64_t ms, const char *why)
     if (state != State::tap_wait) return;
     fprintf(stderr, "touch: tap (held %llu ms, click %llu ms after the lift: %s)\n",
             (unsigned long long)(up_ms - down_ms), (unsigned long long)(ms - up_ms), why);
-    click(out, 0, x0, y0);
+    float x = x0, y = y0;
+    if (out.snap && out.snap(&x, &y))   // just off a command-bar button: onto it (lane P108)
+        fprintf(stderr, "touch: tap at %.0f,%.0f snapped to the command bar button at %.0f,%.0f\n", x0, y0, x, y);
+    click(out, 0, x, y);
     state = State::idle;
 }
 void start_two(uint64_t id, float x, float y, uint64_t ms)
@@ -154,7 +156,6 @@ void set_screen(int width, int height, int sidebar)
 
 bool active() { return fingers > 0; }
 void set_pinch(bool on) { pinch_on = on; }
-void set_select(bool on) { select_on = on; }
 void set_hold_ms(int ms)
 {
     uint64_t v = ms >= 100 && ms <= 1000 ? (uint64_t)ms : 400;
@@ -328,22 +329,6 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     switch (state) {
     case State::pending:
         if (hypotf(x - x0, y - y0) <= kSlop) return;
-        if (select_on && !over_sidebar(x0)) {
-            // Select mode: the drag is the selection box from where the finger came down.
-            fprintf(stderr, "touch: selection box (Select mode)\n");
-            float px = x0, py = y0;
-            edge(px, py);
-            out.move(px, py);
-            out.button(0, true, px, py);
-            state = State::box;
-            px = x;
-            py = y;
-            edge(px, py);
-            out.move(px, py);
-            last_x = x;
-            last_y = y;
-            return;
-        }
         state = over_sidebar(x0) ? State::wheel : State::pan;
         dx = x - x0;
         dy = y - y0;
@@ -484,16 +469,20 @@ void tick(uint64_t ms, Output const &out)
     }
     if (state == State::tap_wait && ms - up_ms >= kTapWaitMs) flush_tap(out, ms, "no second finger");
     if (state != State::pending || ms - down_ms < hold_ms) return;
-    if (int team = out.team_button ? out.team_button(x0, y0) : 0) {
+    float hx = x0, hy = y0;
+    if (out.team_button && out.snap && !out.team_button(hx, hy)) out.snap(&hx, &hy);   // lane P108
+    if (int team = out.team_button ? out.team_button(hx, hy) : 0) {
         // Held on a command-bar team button (lane Y15): the team becomes the selection. Both
         // games' bar (TabClass::AI) disbands a team on a right click and gives an empty team the
         // selection on a click; a held Ctrl is not read there, so touch has no other way to
         // set a team that already has members.
+        if (hx != x0 || hy != y0)
+            fprintf(stderr, "touch: hold at %.0f,%.0f snapped to the command bar button at %.0f,%.0f\n", x0, y0, hx, hy);
         fprintf(stderr, "touch: hold on team button %d: right click, then click (set the team)\n", team);
-        click(out, 1, x0, y0);
+        click(out, 1, hx, hy);
         team_click_ms = ms ? ms : 1;
-        team_x = x0;
-        team_y = y0;
+        team_x = hx;
+        team_y = hy;
         state = State::done;
         return;
     }

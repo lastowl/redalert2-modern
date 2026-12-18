@@ -86,13 +86,9 @@ const std::vector<Row> &rows()
         {"controls", "Controls", "Modern: left click selects, right click orders, right drag scrolls.",
          {"classic", "modern"}, {"Classic", "Modern"}, true},
         // Touch only (issue 15, a tester on the iPhone Duo): shown on a touch host (touch_only), each off by
-        // default and in the Original preset (One-shot orders, below, starts on). Tap deploys selection: a tap on a unit of a group that can
-        // deploy deploys the group, as the toolbar's Deploy (the original moves the group there; a lone
-        // unit already deploys on its tap). Clear selection after order: a tap that orders the selection
+        // default and in the Original preset (One-shot orders, below, starts on). Clear selection after order: a tap that orders the selection
         // leaves nothing selected, so the next tap selects afresh (ra2/glue/controls_native.inc,
         // yr/glue/yr_enhancements.cpp). Long press time: the touch hold (platform/sdl/touch.cpp).
-        {"tapdeploy", "Tap deploys selection", "A tap on a selected unit that can deploy deploys the whole selection.",
-         {"off", "on"}, {"Off", "On"}, true},
         {"tapclear", "Clear selection after order", "After a tap orders the selection (move, attack, enter), it is unselected.",
          {"off", "on"}, {"Off", "On"}, true},
         {"holdtime", "Long press time", "How long a finger is held for the selection box, a right click or a cameo's.",
@@ -122,7 +118,7 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
     static const std::map<std::string, std::string> original = {{"vsync", "off"}, {"scaling", "sharp"}, {"uisize", "1"}, {"mapzoom", "1"},
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
-                                                                         {"zoomgestures", "off"}, {"tapdeploy", "off"},
+                                                                         {"zoomgestures", "off"},
                                                                          {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
@@ -231,8 +227,8 @@ void load()
     fprintf(stderr, "enhancements: vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, hd vehicles %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str());
-    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, tap deploys selection %s, clear selection after order %s, long press %s ms\n",
-            current["oneshot"].c_str(), current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
 }
 
 bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_host_touch(); }
@@ -242,7 +238,7 @@ bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_
 bool touch_only(const Row &r)
 {
     std::string key = r.key;
-    return key == "tapdeploy" || key == "tapclear" || key == "holdtime" || key == "oneshot";
+    return key == "tapclear" || key == "holdtime" || key == "oneshot";
 }
 // The rows the page shows, in order (the page's row i is shown()[i]; the Mod row follows them).
 const std::vector<const Row *> &shown()
@@ -877,8 +873,8 @@ static void ra2_enh_accept_page(void)
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), full ? "on" : "off");
     // Its own prefix: tests read the last line starting "enhancements: accepted" (yr/tests/yr_controls.py).
-    fprintf(stderr, "enhancements: touch settings: accepted one-shot orders %s, tap deploys selection %s, clear selection after order %s, long press %s ms\n",
-            current["oneshot"].c_str(), current["tapdeploy"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    fprintf(stderr, "enhancements: touch settings: accepted one-shot orders %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
     if (mod_row() && mods_host.apply) close_options = mods_host.apply(mod, packs_edit, mods_edit);
 }
 
@@ -1022,14 +1018,8 @@ int ra2_enh_modern_controls(void)
     load();
     return current["controls"] == "modern";
 }
-// Tap deploys selection and Clear selection after order (issue 15; touch only): the map's left release
-// asks at each touch tap (ra2/glue/controls_native.inc, yr/glue/yr_enhancements.cpp). Off by default
-// and in the Original preset.
-int ra2_enh_tap_deploy(void)
-{
-    load();
-    return current["tapdeploy"] == "on";
-}
+// Clear selection after order (issue 15; touch only): the map's left release asks at each touch tap
+// (ra2/glue/controls_native.inc, yr/glue/yr_enhancements.cpp). Off by default and in the Original preset.
 int ra2_enh_tap_clear(void)
 {
     load();

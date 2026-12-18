@@ -279,7 +279,7 @@ What it took:
 Simulator route (`yr/tests/ios_sim_skirmish.py`, not a ctest: "RA2 Duo Validation" only, booted
 and shut down by the script): the first start imports the files (`RA2_NATIVE_IMPORT`), then taps
 through the menus to a skirmish and plays with the touch gestures (swipe pan, hold-and-drag box,
-the toolbar's Deploy, Guard and A-Move, taps on sidebar icons and the map); `--score` adds a
+Deploy (the D key), the toolbar's Guard and A-Move, taps on sidebar icons and the map); `--score` adds a
 second start that loses a short game and goes through the Skirmish Score screen back to the main
 menu. Window dumps are the pictures (`simctl io screenshot` shows black for the game's Metal layer).
 Results (2026-11-16, Duo Simulator, 872x600, sound on, about 62 frames a second, 101-106 MB): the

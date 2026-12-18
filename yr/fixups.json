@@ -2124,6 +2124,162 @@
    "old": "\t\tFindClose(handle);\n\t}\n}\n\n// FUNCTION: GAMEMD 0x0069A1F0",
    "new": "\t\tFindClose(handle);\n\t}\n\n\tvoid Yr_Mod_Add_Maps(DynamicVectorClass<MultiMission *> & scenarios);   // NATIVE (lane C16): glue/yr_game_mode.cpp\n\tYr_Mod_Add_Maps(Scenarios);\n}\n\n// FUNCTION: GAMEMD 0x0069A1F0",
    "why": "Native addition (lane C16, mod maps; not original behaviour): Read_Scenario_Descriptions 0x00699980 also lists the running mod's CnCNet client maps (its maps list's [MultiMaps], e.g. Red Resurrection's INI/MPMaps.ini and Maps/Standard/*.map, which its client hands the game one at a time as spawnmap.ini), in place of the game's own list when the mod has one (as its client offers only its maps); port/src/mod_game_mode.cpp ra2port_mod_map. Without a client list it drops a listed map that cannot be read (a mod's maps MIX replacing the stock one whose MISSIONSMD.PKT still names it), which otherwise stopped the skirmish with \"unable to read scenario\". Unchanged without a mod."
+  },
+  {
+   "file": "src/wave.cpp",
+   "old": "unsigned int zoff = DepthBuffer->Get_Buffer_Offset(",
+   "new": "uintptr_t zoff = DepthBuffer->Get_Buffer_Offset(",
+   "why": "P64: the laser wave's draw (WaveClass::Draw_Laser, Options.DetailLevel 2) keeps the depth buffer's address (ZBuffer::Get_Buffer_Offset) in an unsigned int, as the sonic wave's did (the fixups above) and as Red Alert 2's fixup already corrects; natively the address is cut to 32 bits and the first read faults (iPad, 2026-12-18: SIGSEGV in WaveClass::Draw_Laser+0x2bc, ldrh through the truncated address, in a Red Resurrection skirmish)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "int __fastcall FUN_005E9B20(HWND dialog, int id, int index)",
+   "new": "intptr_t __fastcall FUN_005E9B20(HWND dialog, int id, int index)",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "int data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);",
+   "new": "intptr_t data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "int data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, selected, 0);",
+   "new": "intptr_t data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, selected, 0);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "void __fastcall Select_Combo_By_Data(HWND dialog, int id, int data)",
+   "new": "void __fastcall Select_Combo_By_Data(HWND dialog, int id, intptr_t data)",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "Select_Combo_By_Data(dialog, id, (int)node);",
+   "new": "Select_Combo_By_Data(dialog, id, (intptr_t)node);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "Select_Combo_By_Data(dialog, other, (int)LobbyClosedEntry);",
+   "new": "Select_Combo_By_Data(dialog, other, (intptr_t)LobbyClosedEntry);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/gdlgsupp.cpp",
+   "old": "int __fastcall FUN_005E9B20(HWND dialog, int slot, int arg);",
+   "new": "intptr_t __fastcall FUN_005E9B20(HWND dialog, int slot, int arg);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "\tstrcpy(ext, \".VQA\");\n\tif (CCFileClass(buffer).Is_Available()) {",
+   "new": "\tstrcpy(ext, \".VQA\");\n\tif (sizeof(void *) > 4 && CCFileClass(buffer).Is_Available()) {   /* NATIVE (P64): the VQA player keeps pointers in 32 bits */\n\t\tfprintf(stderr, \"movie: %s skipped: VQA movies are not played natively (no .BIK of that name)\\n\", buffer);\n\t\treturn(false);\n\t}\n\tif (sizeof(void *) == 4 && CCFileClass(buffer).Is_Available()) {",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data and the mods in use (Mental Omega, Red Resurrection) ship Bink only (2026-12-18 scan of their MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/grphmenu.cpp",
+   "old": "if (CCFileClass(vqa).Is_Available(false)) {",
+   "new": "if (sizeof(void *) == 4 && CCFileClass(vqa).Is_Available(false)) {   /* NATIVE (P64): no VQA natively; the .BIK, then the .PCX below */",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data and the mods in use (Mental Omega, Red Resurrection) ship Bink only (2026-12-18 scan of their MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/object.cpp",
+   "old": "\t\tStrength = oldstrength - damage;\n",
+   "new": "\t\tStrength = oldstrength - damage;\n\t\tif (yr_damage_log_on()) yr_damage_log(this, oldstrength, damage, distance, warhead, source, killer, forced);   /* NATIVE: RA2_NATIVE_DAMAGE_LOG */\n",
+   "why": "Diagnostics (off by default): RA2_NATIVE_DAMAGE_LOG=1 logs every hit that lowers an object's strength, with its warhead, source and, for a sourceless hit, the calling code (yr/glue/yr_damage_log.cpp), to find damage with no visible attacker (iPad, Red Resurrection with Ares, 2026-12-18)."
+  },
+  {
+   "file": "src/object.cpp",
+   "old": "// FUNCTION: GAMEMD 0x005F5390\n",
+   "new": "bool yr_damage_log_on(void);   // NATIVE: yr/glue/yr_damage_log.cpp (RA2_NATIVE_DAMAGE_LOG)\nvoid yr_damage_log(ObjectClass * victim, int oldstrength, int damage, int distance, WarheadTypeClass const * warhead, TechnoClass * source, HouseClass * killer, bool forced);\n// FUNCTION: GAMEMD 0x005F5390\n",
+   "why": "Declares the damage log's hooks for ObjectClass::Take_Damage (the row above)."
+  },
+  {
+   "file": "src/init.cpp",
+   "old": "\t\t\tFUN_0046CE10(ini);\n\t\t\tdelete ini;\n\t\t}\n\t}\n}\n",
+   "new": "\t\t\tFUN_0046CE10(ini);\n\t\t\tdelete ini;\n\t\t}\n\t}\n\n\tvoid Yr_Mod_Campaigns(void);   // NATIVE (lane C16): glue/yr_mod_campaign.cpp\n\tYr_Mod_Campaigns();\n}\n",
+   "why": "Native addition (lane C16, mod campaigns; not original behaviour): Init_Campaigns 0x0052CB90 ends by taking the running mod's CnCNet client battle list (ClientDefinitions.ini BattleFSFileName=, else INI/SPMaps.ini; port/src/mod_game_mode.cpp ra2port_mod_battle_ini) when none of the game's own campaigns can be played: Red Resurrection's empty mapsmd03.mix blanks the stock campaign maps and its client starts its campaigns from SPMaps.ini, so New Campaign started ALL01UMD.MAP, could not read it and went back to the main menu. The list is read by the game's Read_Battle_INI in [Battles] order (headers take their campaign's first mission; missions without a readable map are left out) and the campaign menu lists it (Ares's CampaignList, else the game's own list). A mod without such a list, or whose own campaigns can be played (Mental Omega's BATTLEMO.INI), keeps the game's campaigns, one whose map cannot be read completed from the client's list when that has its section (Mental Omega's SFATAL) or else left out (picked, it stopped at \"unable to read scenario\"); a campaign without a title (Mental Omega's ALLEND, SOVEND, EPSEND, FOEEND have no Description=) is titled from the client's list, the map's MISSIONMD.INI UIName= or the map's name. Unchanged without a mod."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (Scen->IsEndOfGame) {\n\t\t\tif (Scen->Campaign != CAMPAIGN_NONE) {\n",
+   "new": "\t\tint Yr_Mod_Campaign_Next(void);   // NATIVE (lane C16): glue/yr_mod_campaign.cpp\n\t\tint mod_next = Yr_Mod_Campaign_Next();\n\t\tif (Scen->IsEndOfGame || mod_next < 0) {\n\t\t\tif (Scen->Campaign != CAMPAIGN_NONE) {\n",
+   "why": "Native addition (lane C16, mod campaigns; not original behaviour): Do_Win 0x00685670 after a won mission of a mod's client battle list (the row above): the next mission is the map's own NextScenario= (AltNextScenario= with global flag 1, as Map_Select_Advance chooses) when the game can read it, else the next mission of the campaign in the list's [Battles] order (glue/yr_mod_campaign.cpp Yr_Mod_Campaign_Next). After the campaign's last mission it ends as an EndOfGame= map: the final movie, the credits, the main menu. 0 for any other game: the original's path."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (!skip) {\n\t\t\tif (Scen->IsNoMapSel) {\n",
+   "new": "\t\tif (!skip && mod_next == 0) {\n\t\t\tif (Scen->IsNoMapSel) {\n",
+   "why": "The row above: a mod campaign's next mission is set already, so the game's map selection (MAPSELMD.INI's stages, which know none of the mod's maps and stopped at MSG:UnableMapSelect with an empty scenario name) is not run for it."
+  },
+  {
+   "file": "src/movie.cpp",
+   "old": "Session.Messages.Add_Message(NULL, 0, ((wchar_t **)data)[5], 0, (TextPrintType)0x4046, ((int *)data)[1], false);",
+   "new": "Session.Messages.Add_Message(NULL, 0, ((SubTitle *)data)->Get_Caption(), 0, (TextPrintType)0x4046, (int)((SubTitle *)data)->Get_Display_Duration(), false);",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): Ingame_Movie_Subtitle read the SubTitle's caption as its sixth 32-bit word (gamemd.exe's offset 20); natively that is byte 40, past the 32-byte SubTitle (mCaption at 24): a wild text pointer when an in-radar campaign movie shows a subtitle (subtitlemd.txt present). Read by name, as Red Alert 2's rebuild does."
+  },
+  {
+   "file": "src/ipxmgr.cpp",
+   "old": "*(IPXAddressRaw *)((char *)LobbyChannel + 0x4c) = *(IPXAddressRaw *)address;",
+   "new": "LobbyChannel->Address = *address;   /* NATIVE (P64): by name, not gamemd.exe's offset 0x4C */",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): Set_Lobby_Address wrote the lobby channel's address at gamemd.exe's offset 0x4C; natively Address is at 88 and 76-87 hold NumSendAck/LastSeqID/LastReadID, so every LAN game start (Session::Create_Connections) overwrote those counters and never set the address. By name, as Red Alert 2's rebuild does."
+  },
+  {
+   "file": "src/radar.cpp",
+   "old": "int side = *(int *)((char *)Scen + 0x34b8);",
+   "new": "int side = Scen->PlayerSideIndex;   /* NATIVE (P64): by name, not gamemd.exe's offset 0x34B8 */",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): RadarClass::Init_For_House read the player's side at gamemd.exe's ScenarioClass offset 0x34B8; natively that is four map flags (IsNoMapSel..IsTiberiumDeathToVisceroid) and PlayerSideIndex is at 0x34C0, so the radar's height and the briefing/options button rectangles followed the map flags."
+  },
+  {
+   "file": "src/movie.cpp",
+   "old": "#include \"movie.h\"\n",
+   "new": "#include \"movie.h\"\n#include \"subtitle.h\"   /* NATIVE (P64): Ingame_Movie_Subtitle reads SubTitle by name */\n",
+   "why": "For the Ingame_Movie_Subtitle row (P64): SubTitle's Get_Caption/Get_Display_Duration."
+  },
+  {
+   "file": "src/radar.cpp",
+   "old": "#include \"always.h\"\n#include \"multiplayer.h\"\n",
+   "new": "#include \"always.h\"\n#include \"multiplayer.h\"\n#include \"scenario.h\"   /* NATIVE (P64): Init_For_House reads Scen->PlayerSideIndex by name (the file's own include is near its end) */\n",
+   "why": "For the RadarClass::Init_For_House row (P64): ScenarioClass's layout before its use."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "return(FUN_005D8C90(index) ? true : false);",
+   "new": "return(MultiplayerTeam::IsTeamIncluded(index));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): MultiplayerBattleTeam::IsTeamIncluded called FUN_005D8C90(int), a free function aliased to the member MultiplayerTeam::IsTeamIncluded(int) (gamemd.exe jumps to the base with this in ECX). Natively the alias passes the index as this; it only worked because x1 happened to still hold the index. Call the base member."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "return(FUN_005D8CB0(player) ? true : false);",
+   "new": "return(MultiplayerTeam::SetPlayerTeam(player));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): MultiplayerBattleTeam::SetPlayerTeam called FUN_005D8CB0(int), aliased to the member MultiplayerTeam::SetPlayerTeam(int): natively this would be the player index (a crash on the first member read). Call the base member."
+  },
+  {
+   "file": "src/mpobserver.cpp",
+   "old": "return(FUN_005D8C90(index));",
+   "new": "return(MultiplayerTeam::IsTeamIncluded(index));   /* NATIVE (P64): the base member, not the free-function alias */",
+   "why": "P64 (2026-12-18 ABI audit): as movies.cpp's MultiplayerBattleTeam::IsTeamIncluded row."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "extern void __stdcall FUN_0063AB00(int x, int y);",
+   "new": "extern void __stdcall FUN_0063AB00(Point2D xy);   /* NATIVE (P64): planmgr.cpp's signature */",
+   "why": "P64 (2026-12-18 ABI audit): scroll.cpp declared FUN_0063AB00(int, int); its definition (planmgr.cpp) and the alias take a Point2D. On arm64 the Point2D arrives packed in one register, so Y was always 0 and a right-button-up in planning mode never cleared the selected node."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "FUN_0063AB00(pos.X, pos.Y);",
+   "new": "FUN_0063AB00(pos);",
+   "why": "P64 (2026-12-18 ABI audit): the scroll.cpp FUN_0063AB00 row: pass the Point2D."
+  },
+  {
+   "file": "hdr/lcw.h",
+   "old": "extern \"C\" {\nint __cdecl LCW_Comp(void const * source, void * dest, int length);\n}",
+   "new": "int __cdecl LCW_Comp(void const * source, void * dest, int length);   /* NATIVE (P64): C++ linkage, as yr/glue/yr_asm.cpp defines it */",
+   "why": "P64 (2026-12-18 ABI audit): lcw.h declared LCW_Comp extern \"C\" outside MSVC, but the native build defines it in C++ (yr/glue/yr_asm.cpp), so LCWPipe::Put (and LCWStraw, cell.cpp) linked to a link-closure trap (_LCW_Comp) that aborts. Reached by OverlayClass::Write_INI and MapClass::Write_Binary (Write_Scenario_INI, Debug_Map)."
   }
  ]
 }
