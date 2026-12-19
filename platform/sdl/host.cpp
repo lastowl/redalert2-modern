@@ -187,6 +187,8 @@ struct NativePanel {
     bool bar_open = false;
     int bar_buttons = -1;       // the command bar's buttons listed when laid out (open or closed changes it)
     size_t first_region = 0;    // the panel's regions (drawn sharp) from here
+    int cell_region[16];        // the bar's cells' regions (index into regions, -1 none)
+    int handle_region = -1;
 };
 NativePanel np;
 bool native_laid = false;
@@ -733,8 +735,9 @@ void layout_native_bar(double bar_h, double right, Add add)
     np.handle = hostos::Rect{x0 + pad, y0 + pad, ch, ch};
     if (thumb >= 0) {
         const int *b = r + 4 * thumb;
+        np.handle_region = (int)regions.size();
         regions.push_back(Region{(double)b[0], (double)b[1], (double)b[2], (double)b[3], np.handle.x, np.handle.y, np.handle.w, np.handle.h, 1});
-    }
+    } else np.handle_region = -1;
     double x = np.handle.x + np.handle.w;
     np.divider[0] = hostos::Rect{x, y0 + pad, div, ch};
     x += div;
@@ -744,7 +747,9 @@ void layout_native_bar(double bar_h, double right, Add add)
         const int *b = r + 4 * order[j];
         double sw = b[2] - kBarCut[0] - kBarCut[2], sh = b[3] - kBarCut[1] - kBarCut[3];
         np.game_cells[j] = hostos::Rect{x, y0 + pad, cw, ch};
+        np.cell_region[j] = -1;
         if (sw > 0 && sh > 0) {
+            np.cell_region[j] = (int)regions.size();
             c = SDL_min(cw * 0.86 / sw, ch * 0.8 / sh);
             double dw = sw * c, dh = sh * c;
             regions.push_back(Region{(double)b[0] + kBarCut[0], (double)b[1] + kBarCut[1], sw, sh, x + (cw - dw) / 2, y0 + pad + (ch - dh) / 2, dw, dh, 2});
@@ -760,6 +765,36 @@ void layout_native_bar(double bar_h, double right, Add add)
     (void)add;
     log_layout("host: layout: native touch bar: %d of the bar's buttons (the first %dx%d), icons at %.2f points a pixel, cells %.0fx%.0f, %s\n", ng,
                ng ? r[4 * order[0] + 2] : 0, ng ? r[4 * order[0] + 3] : 0, c / k, cw, ch, np.bar_open ? "open" : "closed");
+}
+bool region_to_game(float wx, float wy, float *gx, float *gy);   // below
+bool touch_snap(float *x, float *y);                              // below
+// RA2_NATIVE_BAR_CHECK=1 (tests: native-touch-bar-taps): each of Native touch's bar cells, at its centre and near its
+// four corners, taken through region_to_game and the touch snap as a tap there is, must land on that cell's button of
+// the game's bar (the user's Mi 9: taps went to the wrong buttons). One line a cell, "ok" or "WRONG".
+void native_bar_check()
+{
+    const char *e = SDL_getenv("RA2_NATIVE_BAR_CHECK");
+    if (!e || *e != '1' || !np.bar_open) return;
+    int r[4 * 16];
+    int n = ra2_native_command_bar_buttons(r, 16), order[16], ng = 0;
+    for (int i = 0; i < n - 1; ++i) order[ng++] = i;
+    std::sort(order, order + ng, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
+    for (int j = 0; j < np.game_count && j < ng; ++j) {
+        const hostos::Rect &c = np.game_cells[j];
+        const int *b = r + 4 * order[j];
+        const float fx[5] = {0.5f, 0.08f, 0.92f, 0.08f, 0.92f}, fy[5] = {0.5f, 0.08f, 0.08f, 0.92f, 0.92f};
+        bool ok = true;
+        float cx = 0, cy = 0;
+        for (int k = 0; k < 5; ++k) {
+            float gx = 0, gy = 0;
+            region_to_game((float)(c.x + c.w * fx[k]), (float)(c.y + c.h * fy[k]), &gx, &gy);
+            touch_snap(&gx, &gy);
+            if (k == 0) cx = gx, cy = gy;
+            if (gx < b[0] || gx >= b[0] + b[2] || gy < b[1] || gy >= b[1] + b[3]) ok = false;
+        }
+        fprintf(stderr, "host: native bar check: cell %d at %.0f,%.0f -> %.0f,%.0f, button %d,%d %dx%d: %s\n", j, c.x + c.w / 2,
+                c.y + c.h / 2, cx, cy, b[0], b[1], b[2], b[3], ok ? "ok" : "WRONG");
+    }
 }
 void update_layout()
 {
@@ -895,6 +930,7 @@ void update_layout()
         }
     }
     if (system_toolbar) hostos::keys_button_place(keys_rect());
+    if (native_laid) native_bar_check();
 }
 // Window points to game pixels and back through the regions (split or zoom layout); a point
 // outside every region (a letterbox bar) is taken at the nearest region's edge.
@@ -903,6 +939,36 @@ bool region_to_game(float wx, float wy, float *gx, float *gy)
     if (regions.empty()) return false;
     const Region *best = nullptr;
     double best_d = 0;
+    // Native touch's bar: a point in a cell (the icon or the plate around it) is that cell's button, wherever in the
+    // cell (the icon's region is smaller than the cell: the nearest-edge rule below could pick a neighbour or, with
+    // Glass, the map under the bar); elsewhere on the bar (the handle's well, the dividers) the nearest button.
+    if (native_laid && wx >= np.bar.x && wx < np.bar.x + np.bar.w && wy >= np.bar.y && wy < np.bar.y + np.bar.h) {
+        auto in = [&](const hostos::Rect &c) { return wx >= c.x && wx < c.x + c.w && wy >= c.y && wy < c.y + c.h; };
+        int pick = -1;
+        if (np.handle_region >= 0 && in(np.handle)) pick = np.handle_region;
+        for (int j = 0; j < np.game_count && pick < 0; ++j)
+            if (np.cell_region[j] >= 0 && in(np.game_cells[j])) pick = np.cell_region[j];
+        double near = 0;   // not in a cell: the nearest cell's button (never the map under a Glass bar)
+        if (pick < 0 && (np.game_count == 0 || wx < np.divider[1].x + np.divider[1].w / 2)) {   // not past the game's buttons
+            int nb = -1;
+            for (int j = -1; j < np.game_count; ++j) {
+                const hostos::Rect &c = j < 0 ? np.handle : np.game_cells[j];
+                int ri = j < 0 ? np.handle_region : np.cell_region[j];
+                if (ri < 0) continue;
+                double cx = SDL_clamp((double)wx, c.x, c.x + c.w), cy = SDL_clamp((double)wy, c.y, c.y + c.h);
+                double d = (cx - wx) * (cx - wx) + (cy - wy) * (cy - wy);
+                if (nb < 0 || d < near) { nb = ri; near = d; }
+            }
+            pick = nb;
+        }
+        if (pick >= 0 && pick < (int)regions.size()) {
+            const Region &r = regions[pick];
+            double cx = SDL_clamp((double)wx, r.dx, r.dx + r.dw - 0.01), cy = SDL_clamp((double)wy, r.dy, r.dy + r.dh - 0.01);
+            *gx = (float)(r.sx + (cx - r.dx) * r.sw / r.dw + 1e-4);
+            *gy = (float)(r.sy + (cy - r.dy) * r.sh / r.dh + 1e-4);
+            return true;
+        }
+    }
     // A point inside regions that overlap (Native touch's glass bar over the map) is the later one's (drawn on top).
     for (auto it = regions.rbegin(); it != regions.rend(); ++it)
         if (wx >= it->dx && wx < it->dx + it->dw && wy >= it->dy && wy < it->dy + it->dh) { best = &*it; break; }
@@ -1579,10 +1645,16 @@ extern "C" __attribute__((weak)) int ra2_native_object_at(int, int) { return 0; 
 bool touch_snap(float *x, float *y)
 {
     if (ra2port_menu_shown() || !ra2_enh_game_in_play() || *x >= pic_w - kSidebarWidth) return false;
+    // Native touch: the bar's buttons are shown apart from the map, each in a cell that takes the whole cell's taps
+    // (region_to_game); the zones measured through game_to_window would be the packed cells' crops, not where the
+    // buttons are shown, and moved taps onto the wrong button (the user's Mi 9).
+    if (native_laid) return false;
     constexpr int kMaxButtons = 16;
     int r[4 * kMaxButtons];
     int n = ra2_native_command_bar_buttons(r, kMaxButtons);
     if (n <= 0) return false;
+    for (int i = 0; i < n; ++i)   // on a button (game pixels): the game's
+        if (*x >= r[4 * i] && *x < r[4 * i] + r[4 * i + 2] && *y >= r[4 * i + 1] && *y < r[4 * i + 1] + r[4 * i + 3]) return false;
     float tx = 0, ty = 0;
     game_to_window(*x, *y, &tx, &ty);
     struct Box { float x0, y0, x1, y1; } box[kMaxButtons];
