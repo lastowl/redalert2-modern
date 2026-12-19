@@ -2041,20 +2041,23 @@ void snapshot_battlefield()
         full[2] = SDL_max(1, pic_w - kSidebarWidth);
         full[3] = pic_h;
     }
-    // Softened: reduced to a quarter in two halvings (linear), enlarged when drawn.
-    int w2 = SDL_max(1, full[2] / 2), h2 = SDL_max(1, full[3] / 2), w = SDL_max(1, full[2] / 4), h = SDL_max(1, full[3] / 4);
-    static SDL_Texture *half = nullptr;
-    static int half_w = 0, half_h = 0;
-    if (half && (half_w != w2 || half_h != h2)) {
-        SDL_DestroyTexture(half);
-        half = nullptr;
-    }
-    if (!half) {
-        half = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, w2, h2);
-        if (!half) return;
-        SDL_SetTextureScaleMode(half, SDL_SCALEMODE_LINEAR);
-        half_w = w2;
-        half_h = h2;
+    // Softened: reduced to an eighth in three halvings (linear), enlarged when drawn.
+    static SDL_Texture *steps[2] = {nullptr, nullptr};
+    static int step_w[2] = {0, 0}, step_h[2] = {0, 0};
+    int w = SDL_max(1, full[2] / 8), h = SDL_max(1, full[3] / 8);
+    for (int i = 0; i < 2; ++i) {
+        int sw = SDL_max(1, full[2] >> (i + 1)), sh = SDL_max(1, full[3] >> (i + 1));
+        if (steps[i] && (step_w[i] != sw || step_h[i] != sh)) {
+            SDL_DestroyTexture(steps[i]);
+            steps[i] = nullptr;
+        }
+        if (!steps[i]) {
+            steps[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, sw, sh);
+            if (!steps[i]) return;
+            SDL_SetTextureScaleMode(steps[i], SDL_SCALEMODE_LINEAR);
+            step_w[i] = sw;
+            step_h[i] = sh;
+        }
     }
     if (battle_back && (battle_w != w || battle_h != h)) {
         SDL_DestroyTexture(battle_back);
@@ -2071,11 +2074,13 @@ void snapshot_battlefield()
     SDL_ScaleMode mode_before = SDL_SCALEMODE_NEAREST;
     SDL_GetTextureScaleMode(texture, &mode_before);
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-    SDL_SetRenderTarget(renderer, half);
+    SDL_SetRenderTarget(renderer, steps[0]);
     SDL_FRect src = {(float)full[0], (float)full[1], (float)full[2], (float)full[3]};
     SDL_RenderTexture(renderer, texture, &src, nullptr);
+    SDL_SetRenderTarget(renderer, steps[1]);
+    SDL_RenderTexture(renderer, steps[0], nullptr, nullptr);
     SDL_SetRenderTarget(renderer, battle_back);
-    SDL_RenderTexture(renderer, half, nullptr, nullptr);
+    SDL_RenderTexture(renderer, steps[1], nullptr, nullptr);
     SDL_SetRenderTarget(renderer, old);
     SDL_SetTextureScaleMode(texture, mode_before);
     battle_ok = true;
@@ -2122,7 +2127,7 @@ bool fill_menu_bands(float density)
                           (float)(ch * density)};
         SDL_RenderTexture(renderer, battle_back, nullptr, &back);
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 200);
         SDL_RenderFillRect(renderer, &whole);
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
         SDL_RenderTexture(renderer, texture, &src, &panel);
