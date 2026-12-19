@@ -30,6 +30,8 @@ struct Output {
     // A tap's point (the click and the team-button hold) moved onto the command-bar button it was
     // meant for; false: left as it is (lane P108; the host's touch_snap).
     bool (*snap)(float *x, float *y);
+    // A held finger became a hold (lane A2: the host's haptic); may be null.
+    void (*held)();
 };
 
 // Pinch zoom (lane C16): two fingers whose span changes become a pinch while this is on (the

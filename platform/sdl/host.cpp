@@ -1466,8 +1466,25 @@ bool touch_snap(float *x, float *y)
     *y = (float)(b[1] + b[3] / 2);
     return true;
 }
+// A hold recognised (lane A2): a short vibration where the device has one (hostos::haptic). RA2_NATIVE_HAPTICS=0 turns
+// it off (the system's own touch feedback setting also does, on iOS and Android).
+bool haptics_on()
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("RA2_NATIVE_HAPTICS");
+        on = !(e && *e == '0');
+    }
+    return on == 1;
+}
+void touch_held()
+{
+    if (!haptics_on()) return;
+    fprintf(stderr, "touch: haptic (hold)\n");
+    hostos::haptic(hostos::Haptic::hold);
+}
 const touch::Output touch_out = {touch_move, touch_button, touch_pan_logged, touch_wheel_logged, touch_zoom,
-                                 touch_team_button, touch_snap};
+                                 touch_team_button, touch_snap, touch_held};
 // An input script's point (test scaffolding): "@team=N" is the middle of command-bar team button N
 // (found through the same hook; lane Y15), anything else the port's and the game's resolvers.
 int script_resolve_point(const char *spec, int *x, int *y)
@@ -1498,6 +1515,7 @@ void press_toggle(int i);
 // touched: the input script's and RA2_NATIVE_TOOLBAR_TAPS' taps on one do nothing.
 void toolbar_tapped(int i)
 {
+    if (haptics_on()) hostos::haptic(hostos::Haptic::button);
     if (i <= kStripBase && i > kStripBase - kStripItems) {
         int item = kStripBase - i;
         if (controls != Controls::play) {

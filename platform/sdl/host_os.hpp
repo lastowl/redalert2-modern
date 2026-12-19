@@ -107,6 +107,12 @@ void keys_button_set(bool on);
 // The Keys button's place in window points (lane C12; the host decides it clear of the menu's
 // art: host.cpp keys_rect). Narrower than the full capsule, it shows its symbol alone.
 void keys_button_place(Rect r);
+// A short vibration that confirms a touch gesture (lane A2): Haptic::hold when a held finger becomes a hold (a right
+// click, or the pointer armed for one), Haptic::button for a touch control's button. iOS: UIImpactFeedbackGenerator;
+// Android: the activity's view (performHapticFeedback, which follows the system's touch feedback setting). Nothing
+// where there is no such motor (the Mac, Windows, Linux).
+enum class Haptic { hold, button };
+void haptic(Haptic kind);
 // A window point (points) lies on one of the toolbar's controls (the "…" button, a shown
 // item, the Skip or Keys button): a finger that lands there is the control's, never the game's
 // (lane C8). False where there is no system toolbar.

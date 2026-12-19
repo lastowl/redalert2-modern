@@ -458,6 +458,7 @@ void tick(uint64_t ms, Output const &out)
     }
     if (state == State::tap_wait && ms - up_ms >= kTapWaitMs) flush_tap(out, ms, "no second finger");
     if (state != State::pending || ms - down_ms < kHoldMs) return;
+    if (out.held) out.held();
     float hx = x0, hy = y0;
     if (out.team_button && out.snap && !out.team_button(hx, hy)) out.snap(&hx, &hy);   // lane P108
     if (int team = out.team_button ? out.team_button(hx, hy) : 0) {
