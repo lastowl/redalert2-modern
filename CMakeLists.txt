@@ -113,7 +113,14 @@ endif()
 # The SDL host (platform/sdl): window, input, touch, the app's setup and the Enhancements page, in its game mode
 # (RA2_NATIVE_GAME: the players' app mode, which asks for the user's game folder on first start).
 set(ra2_host_sources platform/sdl/main.cpp platform/sdl/host.cpp platform/sdl/touch.cpp platform/sdl/enhancements.cpp
-    platform/sdl/mod_import.cpp)
+    platform/sdl/mod_import.cpp platform/sdl/native_text.cpp platform/sdl/native_fonts.c)
+# Native touch's text (lane A3, platform/sdl/native_text.cpp): the launcher's Oxanium fonts (SIL OFL 1.1) and
+# stb_truetype.h from vendor/launcher-assets (unmodified, pinned in its PIN), the fonts built in with #embed.
+set_source_files_properties(platform/sdl/native_text.cpp PROPERTIES
+  COMPILE_OPTIONS "-isystem;${CMAKE_CURRENT_SOURCE_DIR}/vendor/launcher-assets")
+set_source_files_properties(platform/sdl/native_fonts.c PROPERTIES
+  COMPILE_OPTIONS "--embed-dir=${CMAKE_CURRENT_SOURCE_DIR}/vendor/launcher-assets"
+  OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/vendor/launcher-assets/Oxanium-Bold.ttf;${CMAKE_CURRENT_SOURCE_DIR}/vendor/launcher-assets/Oxanium-SemiBold.ttf")
 if(APPLE)
   list(APPEND ra2_host_sources platform/sdl/host_apple.mm)
   set_source_files_properties(platform/sdl/host_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

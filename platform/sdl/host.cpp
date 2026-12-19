@@ -11,6 +11,7 @@
 #include <strings.h>
 #include <unistd.h>
 #include <algorithm>
+#include "native_text.hpp"
 #include <string>
 #include <vector>
 #include <atomic>
@@ -156,7 +157,10 @@ int zoom_generation = -1;
 double map_zoom = 1.0;
 // The picture's regions while split or zoomed (each a rectangle of game pixels shown at a
 // rectangle of window points); none: the whole picture at one scale.
-struct Region { double sx, sy, sw, sh; double dx, dy, dw, dh; };
+struct Region {
+    double sx, sy, sw, sh; double dx, dy, dw, dh;
+    int style = 0;   // Native touch's bar: 1 not drawn (taps only: the thumb under our handle), 2 added onto the bar (its icons' black falls away)
+};
 std::vector<Region> regions;
 bool layout_dirty = true;
 bool menu_fill_on = false;        // the Menu fill enhancement (fill_menu_bands)
@@ -178,18 +182,20 @@ hostos::Rect panel_buttons[3];   // POWER, UP, DOWN (strip items 6, 7, 8)
 // larger for fingers (its own buttons as they are).
 struct NativePanel {
     hostos::Rect panel, credits, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5];
-    int cells_shown = 0;
+    hostos::Rect handle, game_cells[16], divider[2];
+    int cells_shown = 0, game_count = 0;
     bool bar_open = false;
     int bar_buttons = -1;       // the command bar's buttons listed when laid out (open or closed changes it)
     size_t first_region = 0;    // the panel's regions (drawn sharp) from here
 };
 NativePanel np;
 bool native_laid = false;
-int native_info[8];
+int native_info[12];
 extern "C" __attribute__((weak)) int ra2_native_sidebar_info(int *) { return 0; }
 extern "C" int ra2_native_command_bar_buttons(int *, int);   // below (the games' glue)
 extern "C" void ra2_enh_set_cameo_rows(int rows);   // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
+extern "C" int ra2_enh_native_style(void);   // platform/sdl/enhancements.cpp
 double units_per_point();   // below: window units per point
 
 // The touch controls (Scout1248): on where the screen is touched (iOS; Linux from its first touch,
@@ -660,7 +666,7 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     double y = Y + m, iw = W - 2 * m;
     np.credits = hostos::Rect{X + m, y, iw, 24 * k};
     y += 24 * k + m;
-    int info[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int info[12] = {0};
     bool have = ra2_native_sidebar_info(info) && info[2] > 0 && info[3] > 0;
     info[0] += pic_w - kSidebarWidth;   // the radar's place is the sidebar's own (RadarClass: 140x108 at most)
     // The radar's well: the panel's width, a little over half as tall; the radar's picture fitted in it, its aspect kept.
@@ -689,8 +695,6 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     cw = cell_w;
     ra2_enh_set_cameo_rows(rows);
     int shown = SDL_min(slots, rows * 2);
-    np.first_region = regions.size();
-    if (have) np.first_region = regions.size() - 1;
     for (int s = 0; s < shown && s < 24; ++s) {
         const int *b = lay + 12 + 4 * s;
         np.cells[s] = hostos::Rect{cx + (s % 2) * (cw + m), y + (s / 2) * (ch + m), cw, ch};
@@ -701,42 +705,59 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     log_layout("host: layout: native touch sidebar %.0f,%.0f %.0fx%.0f: radar %d,%d %dx%d at %.0fx%.0f, %d cameo rows (%d of %d slots), cells %.0fx%.0f\n",
                X, Y, W, H, info[0], info[1], info[2], info[3], iw, radar_h, rows, shown, slots, cw, ch);
 }
-// Native touch's command bar (lane A3): a row bar_h tall at the bottom left, our art, holding the game's command bar
-// buttons (each a region of the picture: its own art and its own clicks, the thumb included) packed side by side,
-// sharp, and after them the touch controls (toggle_rect). Closed by its thumb, the thumb alone is there and the
-// touch controls are not shown.
+// Native touch's command bar (lane A3): one continuous bar bar_h tall along the bottom left, our art, in one row of
+// cells the same size: the handle at its left end (over the game's thumb, which takes its taps), the game's command
+// buttons (each a region of the picture, its frame cut off and its icon added onto the bar so the icon's black falls
+// away: its own art and its own clicks), a thin divider, then the touch controls (toggle_rect: Fire, Move, Add, Keys,
+// Esc) drawn as icons in the same weight. Closed by the handle, the handle alone is there.
+// The game's command buttons are 49x24 (Yuri's Revenge) or 54x26 (Red Alert 2) pictures with a frame of lines at the
+// top and bottom; kBarCut is what is cut away (left, top, right, bottom game pixels) to leave the icon.
+constexpr int kBarCut[4] = {2, 6, 2, 5};
 template <typename Add>
 void layout_native_bar(double bar_h, double right, Add add)
 {
-    const double k = units_per_point(), g = 4 * k;
+    const double k = units_per_point(), pad = 4 * k, div = 9 * k;
     int r[4 * 16];
     int n = ra2_native_command_bar_buttons(r, 16);
     np.bar_buttons = n;
     np.bar_open = n > 1;
-    int order[16];
-    for (int i = 0; i < n; ++i) order[i] = i;
-    std::sort(order, order + n, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
-    double x0 = usable.x, y0 = usable.y + usable.h - bar_h, max_h = 1, total_w = 0;
-    for (int i = 0; i < n; ++i) {
-        max_h = SDL_max(max_h, (double)r[4 * i + 3]);
-        total_w += r[4 * i + 2];
+    // The thumb is listed last; the commands' buttons left to right.
+    int thumb = n - 1, order[16], ng = 0;
+    for (int i = 0; i < n - 1; ++i) order[ng++] = i;
+    std::sort(order, order + ng, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
+    const double x0 = usable.x, y0 = usable.y + usable.h - bar_h, ch = bar_h - 2 * pad;
+    const int cells = ng + 5;
+    double cw = np.bar_open ? SDL_min(64 * k, (right - x0 - pad - ch - 2 * div - pad) / cells) : 0;
+    np.handle = hostos::Rect{x0 + pad, y0 + pad, ch, ch};
+    if (thumb >= 0) {
+        const int *b = r + 4 * thumb;
+        regions.push_back(Region{(double)b[0], (double)b[1], (double)b[2], (double)b[3], np.handle.x, np.handle.y, np.handle.w, np.handle.h, 1});
     }
-    const double min_ext = np.bar_open ? 5 * 52 * k + 6 * g : 0;
-    double c = (bar_h - 2 * g) / max_h;
-    if (total_w * c + (n + 1) * g + min_ext > right - x0) c = SDL_max(0.5, (right - x0 - min_ext - (n + 1) * g) / SDL_max(1.0, total_w));
-    np.first_region = regions.size();
-    double x = x0 + g;
-    for (int j = 0; j < n; ++j) {
+    double x = np.handle.x + np.handle.w;
+    np.divider[0] = hostos::Rect{x, y0 + pad, div, ch};
+    x += div;
+    double c = 0;
+    np.game_count = 0;
+    for (int j = 0; j < ng && np.bar_open; ++j) {
         const int *b = r + 4 * order[j];
-        add(b[0], b[1], b[2], b[3], x, y0 + (bar_h - b[3] * c) / 2, b[2] * c, b[3] * c);
-        x += b[2] * c + g;
+        double sw = b[2] - kBarCut[0] - kBarCut[2], sh = b[3] - kBarCut[1] - kBarCut[3];
+        np.game_cells[j] = hostos::Rect{x, y0 + pad, cw, ch};
+        if (sw > 0 && sh > 0) {
+            c = SDL_min(cw * 0.86 / sw, ch * 0.8 / sh);
+            double dw = sw * c, dh = sh * c;
+            regions.push_back(Region{(double)b[0] + kBarCut[0], (double)b[1] + kBarCut[1], sw, sh, x + (cw - dw) / 2, y0 + pad + (ch - dh) / 2, dw, dh, 2});
+        }
+        np.game_count = j + 1;
+        x += cw;
     }
-    np.bar = hostos::Rect{x0, y0, right - x0, bar_h};
+    np.divider[1] = hostos::Rect{x, y0 + pad, div, ch};
+    x += div;
+    for (int i = 0; i < 5; ++i) np.ext_buttons[i] = np.bar_open ? hostos::Rect{x + i * cw, y0 + pad, cw, ch} : hostos::Rect{0, 0, 0, 0};
+    np.bar = np.bar_open ? hostos::Rect{x0, y0, right - x0, bar_h} : hostos::Rect{x0, y0, ch + 2 * pad, bar_h};
     np.ext = np.bar;
-    double bh = bar_h - 2 * g, bw = SDL_min(64 * k, (right - x - 5 * g) / 5);
-    for (int i = 0; i < 5; ++i)
-        np.ext_buttons[i] = np.bar_open && bw > 20 * k ? hostos::Rect{x + i * (bw + g), y0 + g, bw, bh} : hostos::Rect{0, 0, 0, 0};
-    log_layout("host: layout: native touch bar: %d of the bar's buttons at %.2f points a pixel, touch buttons %.0fx%.0f\n", n, c / k, bw, bh);
+    (void)add;
+    log_layout("host: layout: native touch bar: %d of the bar's buttons (the first %dx%d), icons at %.2f points a pixel, cells %.0fx%.0f, %s\n", ng,
+               ng ? r[4 * order[0] + 2] : 0, ng ? r[4 * order[0] + 3] : 0, c / k, cw, ch, np.bar_open ? "open" : "closed");
 }
 void update_layout()
 {
@@ -858,10 +879,9 @@ void update_layout()
         }
         if (panel) {
             if (native_on) {
+                np.first_region = regions.size();   // the bar's and the panel's regions: drawn sharp
                 layout_native_bar(bar_h, usable.x + usable.w - panel_w, add);
-                size_t bar_first = np.first_region;
                 layout_native(panel_layout, panel_slots, panel_w, add);
-                np.first_region = SDL_min(np.first_region, bar_first);
             }
             else layout_panel(panel_layout, panel_slots, panel_w, add);
         } else {
@@ -992,7 +1012,11 @@ hostos::Rect keys_rect()
 // usable part's left edge in play; the floating Skip button at its top right, Keys at its top
 // left (keys_rect; never shown with the toolbar).
 // The Keys controls are not shown with touch_auto (lane L13: no on-screen keyboard to raise).
-bool keys_hidden(int i) { return touch_auto && (i == kKeysToggle || i == kKeysButton); }
+// Nor the floating Keys button in play with Native touch (lane A3: its bar has Keys; the in-game menus have no field).
+bool keys_hidden(int i)
+{
+    return (touch_auto && (i == kKeysToggle || i == kKeysButton)) || (i == kKeysButton && ra2_enh_phone_bar() == 3 && ra2_enh_game_in_play());
+}
 hostos::Rect toggle_rect(int i)
 {
     const double k = units_per_point();
@@ -1016,7 +1040,7 @@ extern "C" __attribute__((weak)) void ra2_native_sidebar_command(int) {}
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
 constexpr int kStripItems = 9, kStripBase = -10;
 const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN"};
-int strip_state[8];
+int strip_state[12];
 bool strip_shown()
 {
     return touch_ui && !system_toolbar && controls == Controls::play && pic_w > 0 && ra2_enh_phone_bar() == 1 &&
@@ -2391,130 +2415,414 @@ void present(const void *pixels, int width, int height, int pitch, int bits)
 
 // The touch controls over the picture (Scout1248): the toggles, and while the device
 // is folded a note in place of the game.
-// Native touch's art (lane A3): drawn here, square, at the screen's own resolution. The side's colour (Allied steel
-// blue, Soviet red, Yuri purple; native_info[7]) for the frame, wells darker, plates lighter, one-pixel bevels.
-void native_colour(float m, Uint8 alpha = 255)
+// Native touch's art (lane A3, the user 2026-12-19: "more modern"): drawn here at the screen's own resolution, nothing
+// from the game's files. Dark graphite panels with thin light and dark edges and small rounded corners; the side's
+// colour (Allied blue, Soviet red, Yuri purple; native_info[7]) only as the accent (the active tab, toggles that are on,
+// the credits' sign, the icons' glow). Text in Oxanium (native_text.cpp, each string made once). Shapes are a few
+// hundred vertices a frame in a handful of SDL_RenderGeometry calls. Two styles (native_style): 0 solid graphite,
+// 1 glass (the bar over the map see-through, a cooler sheen).
+namespace nt {
+int style()
 {
-    static const float sides[3][3] = {{62, 86, 120}, {124, 42, 36}, {92, 52, 122}};
-    int side = native_info[7] >= 0 && native_info[7] < 3 ? native_info[7] : 0;
-    auto c = [&](int i) { float v = sides[side][i] * m; return (Uint8)(v > 255 ? 255 : v < 0 ? 0 : v); };
-    SDL_SetRenderDrawColor(renderer, c(0), c(1), c(2), alpha);
+    static int s = -1;
+    if (s < 0) {
+        const char *e = SDL_getenv("RA2_NATIVE_TOUCH_STYLE");
+        s = e && *e == '1' ? 1 : ra2_enh_native_style();
+    }
+    return s;
 }
+std::vector<SDL_Vertex> batch;
+SDL_FColor fc(SDL_Color c) { return SDL_FColor{c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f}; }
+SDL_Color mix(SDL_Color a, SDL_Color b, float t)
+{
+    t = SDL_clamp(t, 0.f, 1.f);
+    return SDL_Color{(Uint8)(a.r + (b.r - a.r) * t), (Uint8)(a.g + (b.g - a.g) * t), (Uint8)(a.b + (b.b - a.b) * t), (Uint8)(a.a + (b.a - a.a) * t)};
+}
+SDL_Color alpha(SDL_Color c, int a) { return SDL_Color{c.r, c.g, c.b, (Uint8)SDL_clamp(a, 0, 255)}; }
+void flush()
+{
+    if (!batch.empty()) SDL_RenderGeometry(renderer, nullptr, batch.data(), (int)batch.size(), nullptr, 0);
+    batch.clear();
+}
+void tri(SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor ca, SDL_FColor cb, SDL_FColor cc)
+{
+    batch.push_back(SDL_Vertex{a, ca, {0, 0}});
+    batch.push_back(SDL_Vertex{b, cb, {0, 0}});
+    batch.push_back(SDL_Vertex{c, cc, {0, 0}});
+}
+// A rounded rectangle's outline, clockwise from the top left corner's arc (4 points a corner).
+int contour(const SDL_FRect &r, float rad, SDL_FPoint *out)
+{
+    rad = SDL_max(0.f, SDL_min(rad, SDL_min(r.w, r.h) / 2));
+    const float cx[4] = {r.x + rad, r.x + r.w - rad, r.x + r.w - rad, r.x + rad};
+    const float cy[4] = {r.y + rad, r.y + rad, r.y + r.h - rad, r.y + r.h - rad};
+    int n = 0;
+    for (int c = 0; c < 4; ++c)
+        for (int i = 0; i < 4; ++i) {
+            float a = (float)(SDL_PI_D * (1 + c * 0.5 + i / 6.0));
+            out[n++] = SDL_FPoint{cx[c] + rad * SDL_cosf(a), cy[c] + rad * SDL_sinf(a)};
+        }
+    return n;
+}
+// Filled, top colour to bottom colour.
+void fill(const SDL_FRect &r, float rad, SDL_Color top, SDL_Color bottom)
+{
+    if (r.w <= 0 || r.h <= 0) return;
+    SDL_FPoint p[16];
+    int n = contour(r, rad, p);
+    auto col = [&](float y) { return fc(mix(top, bottom, (y - r.y) / r.h)); };
+    SDL_FPoint c = {r.x + r.w / 2, r.y + r.h / 2};
+    for (int i = 0; i < n; ++i) tri(c, p[i], p[(i + 1) % n], col(c.y), col(p[i].y), col(p[(i + 1) % n].y));
+}
+// An edge w wide inside r's outline, top colour to bottom colour (light above and dark below: raised; the other way:
+// sunk).
+void ring(const SDL_FRect &r, float rad, float w, SDL_Color top, SDL_Color bottom)
+{
+    if (r.w <= 2 * w || r.h <= 2 * w) return;
+    SDL_FPoint o[16], in[16];
+    int n = contour(r, rad, o);
+    contour(SDL_FRect{r.x + w, r.y + w, r.w - 2 * w, r.h - 2 * w}, SDL_max(0.f, rad - w), in);
+    auto col = [&](float y) { return fc(mix(top, bottom, (y - r.y) / r.h)); };
+    for (int i = 0; i < n; ++i) {
+        int j = (i + 1) % n;
+        tri(o[i], o[j], in[j], col(o[i].y), col(o[j].y), col(in[j].y));
+        tri(o[i], in[j], in[i], col(o[i].y), col(in[j].y), col(in[i].y));
+    }
+}
+void line(SDL_FPoint a, SDL_FPoint b, float w, SDL_Color c)
+{
+    float dx = b.x - a.x, dy = b.y - a.y, l = SDL_sqrtf(dx * dx + dy * dy);
+    if (l <= 0) return;
+    float nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    SDL_FColor f = fc(c);
+    SDL_FPoint p0 = {a.x + nx, a.y + ny}, p1 = {b.x + nx, b.y + ny}, p2 = {b.x - nx, b.y - ny}, p3 = {a.x - nx, a.y - ny};
+    tri(p0, p1, p2, f, f, f);
+    tri(p0, p2, p3, f, f, f);
+}
+void disc(SDL_FPoint c, float r, SDL_Color col)
+{
+    SDL_FColor f = fc(col);
+    const int seg = 10;
+    for (int i = 0; i < seg; ++i) {
+        float a0 = (float)(2 * SDL_PI_D * i / seg), a1 = (float)(2 * SDL_PI_D * (i + 1) / seg);
+        tri(c, SDL_FPoint{c.x + r * SDL_cosf(a0), c.y + r * SDL_sinf(a0)}, SDL_FPoint{c.x + r * SDL_cosf(a1), c.y + r * SDL_sinf(a1)}, f, f, f);
+    }
+}
+void rect(const SDL_FRect &r, SDL_Color c) { fill(r, 0, c, c); }
+
+// The icons (unit coordinates, -1 to 1, y down), stroked in the weight of the game's own command-bar icons: a soft
+// glow under a bright line. Fire (a crosshair), Move (four arrows), Add (a plus on a selection's corners), Keys (a
+// keyboard), Esc (the menu's three lines), Repair (a wrench), Sell (a dollar), Power (a bolt), the bar's handle (a
+// chevron, pointing where it moves the bar).
+enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar };
+struct Pen {
+    SDL_FPoint o;
+    float s, w;
+    SDL_Color c;
+    SDL_FPoint at(float x, float y) const { return SDL_FPoint{o.x + x * s, o.y + y * s}; }
+    void seg(float x0, float y0, float x1, float y1) const
+    {
+        line(at(x0, y0), at(x1, y1), w, c);
+        disc(at(x0, y0), w / 2, c);
+        disc(at(x1, y1), w / 2, c);
+    }
+    void poly(const float *xy, int n, bool closed) const
+    {
+        for (int i = 0; i + 1 < n; ++i) seg(xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3]);
+        if (closed) seg(xy[2 * n - 2], xy[2 * n - 1], xy[0], xy[1]);
+    }
+    void arc(float cx, float cy, float r, float a0, float a1) const   // degrees
+    {
+        int steps = SDL_max(4, (int)(SDL_fabsf(a1 - a0) / 15));
+        for (int i = 0; i < steps; ++i) {
+            float t0 = (float)((a0 + (a1 - a0) * i / steps) * SDL_PI_D / 180), t1 = (float)((a0 + (a1 - a0) * (i + 1) / steps) * SDL_PI_D / 180);
+            seg(cx + r * SDL_cosf(t0), cy + r * SDL_sinf(t0), cx + r * SDL_cosf(t1), cy + r * SDL_sinf(t1));
+        }
+    }
+    void dot(float x, float y, float r) const { disc(at(x, y), r * s, c); }
+};
+void icon_shape(Icon icon, const Pen &p)
+{
+    switch (icon) {
+    case fire:
+        p.arc(0, 0, 0.62f, 0, 360);
+        p.seg(0, -1, 0, -0.32f); p.seg(0, 0.32f, 0, 1); p.seg(-1, 0, -0.32f, 0); p.seg(0.32f, 0, 1, 0);
+        p.dot(0, 0, 0.11f);
+        break;
+    case move: {
+        p.seg(-0.95f, 0, 0.95f, 0); p.seg(0, -0.95f, 0, 0.95f);
+        const float h = 0.3f;
+        const float r[6] = {0.95f - h, -h, 0.95f, 0, 0.95f - h, h}, l[6] = {-0.95f + h, -h, -0.95f, 0, -0.95f + h, h};
+        const float u[6] = {-h, -0.95f + h, 0, -0.95f, h, -0.95f + h}, d[6] = {-h, 0.95f - h, 0, 0.95f, h, 0.95f - h};
+        p.poly(r, 3, false); p.poly(l, 3, false); p.poly(u, 3, false); p.poly(d, 3, false);
+        break;
+    }
+    case add: {
+        const float L = 0.38f, x0 = -0.95f, y0 = -0.45f, x1 = 0.5f, y1 = 0.95f;
+        const float a[6] = {x0, y0 + L, x0, y0, x0 + L, y0}, b[6] = {x0, y1 - L, x0, y1, x0 + L, y1}, c[6] = {x1 - L, y1, x1, y1, x1, y1 - L};
+        p.poly(a, 3, false); p.poly(b, 3, false); p.poly(c, 3, false);
+        p.seg(0.55f, -0.95f, 0.55f, -0.15f); p.seg(0.15f, -0.55f, 0.95f, -0.55f);
+        break;
+    }
+    case keys: {
+        const float box[8] = {-1, -0.62f, 1, -0.62f, 1, 0.62f, -1, 0.62f};
+        p.poly(box, 4, true);
+        for (int i = 0; i < 4; ++i) p.dot(-0.57f + i * 0.38f, -0.24f, 0.09f);
+        for (int i = 0; i < 3; ++i) p.dot(-0.38f + i * 0.38f, 0.06f, 0.09f);
+        p.seg(-0.42f, 0.33f, 0.42f, 0.33f);
+        break;
+    }
+    case esc:
+        p.seg(-0.85f, -0.55f, 0.85f, -0.55f); p.seg(-0.85f, 0, 0.85f, 0); p.seg(-0.85f, 0.55f, 0.85f, 0.55f);
+        break;
+    case repair:
+        p.seg(-0.78f, 0.78f, 0.1f, -0.1f);
+        p.arc(0.4f, -0.4f, 0.42f, 5, 265);
+        break;
+    case sell:
+        p.arc(0, -0.31f, 0.31f, -30, -270);
+        p.arc(0, 0.31f, 0.31f, -90, 150);
+        p.seg(0, -0.95f, 0, 0.95f);
+        break;
+    case power: {
+        const float bolt[12] = {0.2f, -1, -0.5f, 0.12f, 0, 0.12f, -0.2f, 1, 0.5f, -0.14f, 0, -0.14f};
+        p.poly(bolt, 6, true);
+        break;
+    }
+    case close_bar: case open_bar: {
+        float d = icon == close_bar ? -1.f : 1.f;
+        const float a[6] = {-0.35f * d, -0.6f, 0.15f * d, 0, -0.35f * d, 0.6f};
+        const float b[6] = {0.15f * d, -0.6f, 0.65f * d, 0, 0.15f * d, 0.6f};
+        if (d < 0) { p.poly(b, 3, false); p.poly(a, 3, false); } else { p.poly(a, 3, false); p.poly(b, 3, false); }
+        break;
+    }
+    }
+}
+void icon(Icon which, const SDL_FRect &box, float size, SDL_Color core, SDL_Color glow)
+{
+    float s = size / 2;
+    Pen p{{box.x + box.w / 2, box.y + box.h / 2}, s, SDL_max(1.5f, s * 0.15f), glow};
+    p.w *= 2.6f;
+    icon_shape(which, p);
+    p.w /= 2.6f;
+    p.c = core;
+    icon_shape(which, p);
+}
+}  // namespace nt
+
+int native_side() { return native_info[7] >= 0 && native_info[7] < 3 ? native_info[7] : 0; }
+SDL_Color native_accent(int a = 255)
+{
+    static const SDL_Color c[3] = {{64, 150, 255, 255}, {236, 66, 52, 255}, {170, 92, 245, 255}};
+    return nt::alpha(c[native_side()], a);
+}
+// The icons' colours: the game's command-bar icons' own blue for the Allies (sampled), a red and a violet in the same
+// lightness for the others.
+SDL_Color native_icon(int a = 255)
+{
+    static const SDL_Color c[3] = {{120, 190, 255, 255}, {255, 136, 112, 255}, {206, 150, 255, 255}};
+    return nt::alpha(c[native_side()], a);
+}
+const SDL_Color kInk = {236, 240, 244, 255}, kInkDim = {146, 154, 164, 255}, kInkOff = {86, 92, 100, 255};
 SDL_FRect device_rect(const hostos::Rect &r, float density)
 {
     return SDL_FRect{(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
 }
-// A bevel around box: light at the top and left, dark at the bottom and right (raised), or the other way (sunk).
-void native_bevel(const SDL_FRect &box, float density, bool sunk)
+float native_px(float points, float density) { return SDL_roundf(points * density * (float)units_per_point()); }
+// Text in a box: centred, or right-aligned (inset by pad), its capitals centred in the height.
+void native_label(const SDL_FRect &box, native_text::Font font, float px, const char *text, SDL_Color colour, int align = 0,
+                  float tracking = 0, bool tabular = false, float pad = 0)
 {
-    float e = SDL_max(1.0f, SDL_floorf(1.5f * density * (float)units_per_point()));
-    SDL_FRect hi[2] = {{box.x, box.y, box.w, e}, {box.x, box.y, e, box.h}};
-    SDL_FRect lo[2] = {{box.x, box.y + box.h - e, box.w, e}, {box.x + box.w - e, box.y, e, box.h}};
-    native_colour(sunk ? 0.35f : 1.9f);
-    SDL_RenderFillRects(renderer, hi, 2);
-    native_colour(sunk ? 1.6f : 0.4f);
-    SDL_RenderFillRects(renderer, lo, 2);
+    const native_text::Text &t = native_text::get(renderer, font, px, text, tracking, tabular);
+    if (!t.texture) return;
+    float x = align == 0 ? box.x + (box.w - t.w) / 2 : align > 0 ? box.x + box.w - pad - t.w : box.x + pad;
+    native_text::draw(renderer, t, x, box.y + (box.h + native_text::cap_height(font, px)) / 2, colour);
 }
-// The debug font's text at a whole-pixel scale (crisp), centred in box or right-aligned.
-void native_text(const SDL_FRect &box, const char *text, float height, bool right = false, float fixed = 0)
+// A button: graphite, raised (a light top edge, a dark bottom one); on: the accent, lit from inside; flash: the
+// accent's edge; dim: flatter.
+void native_button_face(const SDL_FRect &b, float density, bool on, bool dim, bool flash)
 {
-    float sc = fixed > 0 ? fixed : SDL_max(1.0f, SDL_floorf(height / 8.0f));
-    float tw = 8.0f * (float)strlen(text);
-    while (fixed <= 0 && sc > 1 && tw * sc > box.w - 4) sc -= 1;
-    SDL_SetRenderScale(renderer, sc, sc);
-    float x = right ? (box.x + box.w - 6) / sc - tw : (box.x + box.w / 2) / sc - tw / 2;
-    SDL_RenderDebugText(renderer, SDL_floorf(x), SDL_floorf((box.y + box.h / 2) / sc - 4), text);
-    SDL_SetRenderScale(renderer, 1, 1);
+    float rad = native_px(3, density), e = SDL_max(1.f, SDL_floorf(density));
+    if (on) {
+        nt::fill(b, rad, nt::mix(native_accent(), {255, 255, 255, 255}, 0.12f), nt::mix(native_accent(), {0, 0, 0, 255}, 0.35f));
+        nt::ring(b, rad, e, {255, 255, 255, 90}, {0, 0, 0, 90});
+    } else {
+        nt::fill(b, rad, dim ? SDL_Color{36, 39, 44, 255} : SDL_Color{52, 57, 64, 255}, dim ? SDL_Color{30, 33, 37, 255} : SDL_Color{38, 42, 48, 255});
+        nt::ring(b, rad, e, {255, 255, 255, (Uint8)(dim ? 14 : 34)}, {0, 0, 0, 110});
+    }
+    if (flash) nt::ring(b, rad, 2 * e, native_accent(230), native_accent(230));
 }
-// A Native touch button: a raised plate in the side's colour, lit (brighter, sunk, the label yellow) while on,
-// yellow in a tab's flash, dimmed with nothing to do.
-// One whole-pixel text scale for a group of buttons (the longest label fits, at most 42% of their height).
-float native_label_scale(const hostos::Rect &r, float density, const char *const *labels, int n)
-{
-    float sc = SDL_floorf((float)(r.h * density) * 0.42f / 8.0f);
-    for (int i = 0; i < n; ++i)
-        while (sc > 1 && 8.0f * (float)strlen(labels[i]) * sc > (float)(r.w * density) - 6) sc -= 1;
-    return SDL_max(1.0f, sc);
-}
-void draw_native_button(const hostos::Rect &r, float density, const char *label, bool on, bool dim, bool flash = false,
-                        float scale = 0)
+void draw_native_icon_button(const hostos::Rect &r, float density, nt::Icon icon, bool on, bool dim, bool face)
 {
     if (r.w <= 0 || r.h <= 0) return;
-    SDL_FRect box = device_rect(r, density);
-    native_colour(on ? 1.5f : dim ? 0.45f : 0.85f);
-    SDL_RenderFillRect(renderer, &box);
-    native_bevel(box, density, on);
-    if (on || flash) SDL_SetRenderDrawColor(renderer, 255, 226, 70, 255);
-    else if (dim) SDL_SetRenderDrawColor(renderer, 130, 130, 130, 255);
-    else SDL_SetRenderDrawColor(renderer, 240, 240, 232, 255);
-    native_text(box, label, box.h * 0.42f, false, scale);
+    SDL_FRect b = device_rect(r, density);
+    float in = native_px(2, density);
+    SDL_FRect f = {b.x + in, b.y + in, b.w - 2 * in, b.h - 2 * in};
+    if (face) native_button_face(f, density, on, dim, false);
+    else if (on) {
+        float rad = native_px(3, density);
+        nt::fill(f, rad, nt::mix(native_accent(), {255, 255, 255, 255}, 0.1f), nt::mix(native_accent(), {0, 0, 0, 255}, 0.3f));
+        nt::ring(f, rad, SDL_max(1.f, SDL_floorf(density)), {255, 255, 255, 80}, {0, 0, 0, 80});
+    }
+    float size = SDL_min(f.w, f.h) * 0.56f;
+    SDL_Color core = on ? SDL_Color{255, 255, 255, 255} : dim ? nt::alpha(native_icon(), 90) : native_icon();
+    SDL_Color glow = on ? SDL_Color{255, 255, 255, 60} : native_accent(dim ? 20 : 70);
+    nt::icon(icon, f, size, core, glow);
 }
-// Under the picture's regions: the panel's frame and its wells (the radar's, the cells'), the bar's extension.
+// Under the picture's regions: the panel and its wells (the radar's, the cells'), the bar.
 void draw_native_back(float density)
 {
     if (!native_laid) return;
     ra2_native_sidebar_info(native_info);
+    const bool glass = nt::style() == 1;
+    const float e = SDL_max(1.f, SDL_floorf(density));
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_FRect p = device_rect(np.panel, density);
-    // The frame: the side's colour, darker toward the bottom (two halves).
-    native_colour(0.55f);
-    SDL_FRect top = {p.x, p.y, p.w, p.h / 2}, bottom = {p.x, p.y + p.h / 2, p.w, p.h - p.h / 2};
-    SDL_RenderFillRect(renderer, &top);
-    native_colour(0.42f);
-    SDL_RenderFillRect(renderer, &bottom);
-    SDL_FRect edge = {p.x, p.y, SDL_max(2.0f, density * 2), p.h};
-    native_colour(1.4f);
-    SDL_RenderFillRect(renderer, &edge);
-    SDL_SetRenderDrawColor(renderer, 6, 8, 10, 255);
-    for (const hostos::Rect *r : {&np.credits, &np.radar, &np.power}) {
-        SDL_FRect w = device_rect(*r, density);
-        SDL_RenderFillRect(renderer, &w);
+    if (glass) nt::fill(p, 0, {40, 46, 56, 255}, {20, 23, 29, 255});
+    else nt::fill(p, 0, {35, 38, 43, 255}, {24, 26, 30, 255});
+    nt::rect(SDL_FRect{p.x, p.y, e, p.h}, {0, 0, 0, 200});
+    nt::rect(SDL_FRect{p.x + e, p.y, e, p.h}, {255, 255, 255, (Uint8)(glass ? 34 : 20)});
+    const float rad = native_px(3, density);
+    // Wells: darker than the panel, a dark top edge and a faint light bottom one (sunk).
+    auto well = [&](const hostos::Rect &r, float rd) {
+        SDL_FRect w = device_rect(r, density);
+        nt::fill(w, rd, {9, 10, 12, 255}, {14, 16, 19, 255});
+    };
+    well(np.radar, rad);
+    for (int s = 0; s < np.cells_shown; ++s) well(np.cells[s], native_px(2, density));
+    // The power meter's track.
+    well(np.power, native_px(2, density));
+    // The bar: one piece from the screen's left edge to the panel (only the handle's width while closed).
+    if (np.bar.w > 0) {
+        SDL_FRect b = device_rect(np.bar, density);
+        if (glass) nt::fill(b, 0, {44, 50, 60, 178}, {22, 25, 31, 205});
+        else nt::fill(b, 0, {36, 39, 45, 248}, {25, 27, 31, 252});
+        nt::rect(SDL_FRect{b.x, b.y, b.w, e}, {0, 0, 0, 170});
+        nt::rect(SDL_FRect{b.x, b.y + e, b.w, e}, {255, 255, 255, (Uint8)(glass ? 46 : 26)});
+        if (!np.bar_open) nt::rect(SDL_FRect{b.x + b.w - e, b.y, e, b.h}, {0, 0, 0, 170});
+        // Every button's cell, the game's and ours alike: a faint plate under its icon (the game's icons are added
+        // onto it).
+        auto plate = [&](const hostos::Rect &r) {
+            if (r.w <= 0) return;
+            SDL_FRect c = device_rect(r, density);
+            float in = native_px(2, density);
+            nt::fill(SDL_FRect{c.x + in, c.y + in, c.w - 2 * in, c.h - 2 * in}, rad, {255, 255, 255, 12}, {255, 255, 255, 5});
+        };
+        for (int i = 0; i < np.game_count; ++i) plate(np.game_cells[i]);
+        for (int i = 0; i < 5 && np.bar_open; ++i) plate(np.ext_buttons[i]);
     }
-    for (int s = 0; s < np.cells_shown; ++s) {
-        SDL_FRect w = device_rect(np.cells[s], density);
-        SDL_RenderFillRect(renderer, &w);
-    }
-    if (np.ext.w > 0) {
-        SDL_FRect e = device_rect(np.ext, density);
-        native_colour(0.5f);
-        SDL_RenderFillRect(renderer, &e);
-        SDL_FRect line = {e.x, e.y, e.w, SDL_max(1.0f, density)};
-        native_colour(1.5f);
-        SDL_RenderFillRect(renderer, &line);
-    }
+    nt::flush();
 }
-// Over the regions: the wells' bevels, the credits, the power bar, the buttons and tabs.
+// Over the regions: the radar's placeholder, the frames, the credits, the power meter, the buttons and tabs, the bar's
+// handle and dividers.
 void draw_native_front(float density)
 {
     if (!native_laid || controls != Controls::play) return;
-    for (const hostos::Rect *r : {&np.credits, &np.radar, &np.power}) native_bevel(device_rect(*r, density), density, true);
-    for (int s = 0; s < np.cells_shown; ++s) native_bevel(device_rect(np.cells[s], density), density, true);
-    // Credits: large, high contrast, right-aligned in their well.
-    char money[24];
-    snprintf(money, sizeof money, "$ %d", native_info[4]);
-    SDL_FRect cr = device_rect(np.credits, density);
-    SDL_SetRenderDrawColor(renderer, 255, 222, 60, 255);
-    native_text(cr, money, cr.h * 0.7f, true);
-    // Power: the output's share of the bar filled, the drain marked; green with power to spare, yellow near the
-    // limit, red when the drain is above the output.
-    SDL_FRect pw = device_rect(np.power, density);
-    float in = 2 * density, top = (float)SDL_max(SDL_max(native_info[5], native_info[6]), 1);
-    float fill = (pw.w - 2 * in) * (float)native_info[5] / top, mark = (pw.w - 2 * in) * (float)native_info[6] / top;
-    if (native_info[6] > native_info[5]) SDL_SetRenderDrawColor(renderer, 220, 40, 30, 255);
-    else if (native_info[6] * 10 > native_info[5] * 9) SDL_SetRenderDrawColor(renderer, 235, 200, 40, 255);
-    else SDL_SetRenderDrawColor(renderer, 60, 200, 70, 255);
-    SDL_FRect bar = {pw.x + in, pw.y + in, fill, pw.h - 2 * in};
-    SDL_RenderFillRect(renderer, &bar);
-    SDL_FRect m = {pw.x + in + mark - density, pw.y, 2 * density, pw.h};
-    SDL_SetRenderDrawColor(renderer, 245, 245, 245, 255);
-    SDL_RenderFillRect(renderer, &m);
-    if (ra2_native_sidebar_state(strip_state)) {
-        static const char *const labels[3] = {"REPAIR", "SELL", "POWER"};
-        static const char *const tabs[4] = {"BLDG", "DEF", "INF", "VEH"};
-        float sc = SDL_min(native_label_scale(np.buttons[0], density, labels, 3), native_label_scale(np.tabs[0], density, tabs, 4));
-        for (int i = 0; i < 3; ++i) draw_native_button(np.buttons[i], density, labels[i], strip_state[3 + i] != 0, false, false, sc);
-        for (int i = 0; i < 4; ++i)
-            draw_native_button(np.tabs[i], density, tabs[i], strip_state[0] == i, !((strip_state[1] >> i) & 1), (strip_state[2] >> i) & 1, sc);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    const float e = SDL_max(1.f, SDL_floorf(density)), rad = native_px(3, density);
+    // The radar: no radar, a dim grid and NO RADAR in place of the game's logo.
+    SDL_FRect rw = device_rect(np.radar, density);
+    if (!native_info[8]) {
+        nt::fill(rw, rad, {12, 14, 17, 255}, {16, 18, 22, 255});
+        float step = native_px(12, density);
+        for (float x = rw.x + step; x < rw.x + rw.w - 1; x += step) nt::rect(SDL_FRect{SDL_floorf(x), rw.y + e, e, rw.h - 2 * e}, {255, 255, 255, 9});
+        for (float y = rw.y + step; y < rw.y + rw.h - 1; y += step) nt::rect(SDL_FRect{rw.x + e, SDL_floorf(y), rw.w - 2 * e, e}, {255, 255, 255, 9});
     }
+    nt::ring(rw, rad, e, {0, 0, 0, 150}, {255, 255, 255, 28});
+    // The cells: a thin frame round each cameo; a cell with no cameo an empty well (over the game's empty slot).
+    bool have_state = ra2_native_sidebar_state(strip_state) != 0;
+    for (int s = 0; s < np.cells_shown; ++s) {
+        SDL_FRect c = device_rect(np.cells[s], density);
+        float cr2 = native_px(2, density);
+        if (have_state && s >= strip_state[8]) {
+            nt::fill(c, cr2, {12, 13, 16, 255}, {17, 19, 22, 255});
+            nt::ring(c, cr2, e, {0, 0, 0, 140}, {255, 255, 255, 16});
+        } else {
+            nt::ring(c, cr2, e, {255, 255, 255, 40}, {255, 255, 255, 20});
+        }
+    }
+    // Power: a segmented meter, as many segments lit as the output fills of the scale (the larger of output and drain,
+    // with room above), green with power to spare, amber near the limit, red short; the drain a white tick.
+    SDL_FRect pw = device_rect(np.power, density);
+    {
+        const int segs = 20;
+        float in = native_px(2, density), gap = SDL_max(1.f, SDL_floorf(density));
+        float sw = (pw.w - 2 * in - (segs - 1) * gap) / segs, sh = pw.h - 2 * in;
+        int out = native_info[5], drain = native_info[6];
+        float top = (float)SDL_max(SDL_max(out, drain), 1) * 1.1f;
+        int lit = (int)SDL_roundf(segs * out / top);
+        SDL_Color on = drain > out ? SDL_Color{232, 62, 48, 255} : drain * 10 > out * 8 ? SDL_Color{240, 186, 50, 255} : SDL_Color{78, 206, 104, 255};
+        for (int i = 0; i < segs; ++i) {
+            SDL_FRect sg = {pw.x + in + i * (sw + gap), pw.y + in, sw, sh};
+            if (i < lit) nt::fill(sg, 0, nt::mix(on, {255, 255, 255, 255}, 0.18f), on);
+            else nt::rect(sg, {255, 255, 255, 14});
+        }
+        if (drain > 0) {
+            float mx = pw.x + in + (pw.w - 2 * in) * drain / top;
+            nt::rect(SDL_FRect{SDL_floorf(mx - e), pw.y, 2 * e, pw.h}, {250, 250, 250, 235});
+        }
+    }
+    nt::ring(pw, native_px(2, density), e, {0, 0, 0, 150}, {255, 255, 255, 24});
+    // Credits: CREDITS small and spaced at the left, the amount large and bold with even digits at the right.
+    SDL_FRect cr = device_rect(np.credits, density);
+    if (have_state) {
+        for (int i = 0; i < 3; ++i) {
+            static const nt::Icon icons[3] = {nt::repair, nt::sell, nt::power};
+            draw_native_icon_button(np.buttons[i], density, icons[i], strip_state[3 + i] != 0, false, true);
+        }
+        // The tabs: one segmented control; the active tab lit in the accent, a tab with nothing to build dimmed, a
+        // tab in its flash edged in the accent.
+        SDL_FRect t0 = device_rect(np.tabs[0], density), t3 = device_rect(np.tabs[3], density);
+        SDL_FRect track = {t0.x, t0.y, t3.x + t3.w - t0.x, t0.h};
+        nt::fill(track, rad, {14, 16, 19, 255}, {20, 22, 26, 255});
+        nt::ring(track, rad, e, {0, 0, 0, 140}, {255, 255, 255, 22});
+        Uint64 now = SDL_GetTicks();
+        for (int i = 0; i < 4; ++i) {
+            SDL_FRect t = device_rect(np.tabs[i], density);
+            float in = native_px(2, density);
+            SDL_FRect f = {t.x + in, t.y + in, t.w - 2 * in, t.h - 2 * in};
+            bool active = strip_state[0] == i, dim = !((strip_state[1] >> i) & 1), flash = ((strip_state[2] >> i) & 1) && (now / 400) % 2 == 0;
+            if (active) native_button_face(f, density, true, false, false);
+            else if (flash) nt::ring(f, rad, 2 * e, native_accent(220), native_accent(220));
+            if (i > 0 && !active && strip_state[0] != i - 1) nt::rect(SDL_FRect{SDL_floorf(t.x - native_px(2, density)), f.y + f.h * 0.25f, e, f.h * 0.5f}, {255, 255, 255, 22});
+        }
+        nt::flush();
+        static const char *const tabs[4] = {"BLDG", "DEF", "INF", "VEH"};
+        for (int i = 0; i < 4; ++i) {
+            SDL_FRect t = device_rect(np.tabs[i], density);
+            bool active = strip_state[0] == i, dim = !((strip_state[1] >> i) & 1);
+            native_label(t, native_text::bold, native_px(10, density), tabs[i], active ? kInk : dim ? kInkOff : kInkDim, 0, 0.08f);
+        }
+    }
+    nt::flush();
+    char money[24];
+    snprintf(money, sizeof money, "%d", native_info[4]);
+    float pad = native_px(4, density);
+    native_label(cr, native_text::semibold, native_px(8.5f, density), "CREDITS", kInkDim, -1, 0.16f, false, pad);
+    const native_text::Text &amount = native_text::get(renderer, native_text::bold, native_px(20, density), money, 0, true);
+    native_label(cr, native_text::bold, native_px(20, density), money, kInk, 1, 0, true, pad);
+    native_label(SDL_FRect{cr.x, cr.y, cr.w - pad - amount.w - native_px(2, density), cr.h}, native_text::bold, native_px(14, density), "$",
+                 native_accent(), 1, 0, false, 0);
+}
+// The bar's own pieces over its regions: the handle, the dividers, the touch controls' icons (draw_overlay draws those
+// through toggle_rect).
+void draw_native_bar_front(float density)
+{
+    if (!native_laid || controls != Controls::play) return;
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    const float e = SDL_max(1.f, SDL_floorf(density));
+    SDL_FRect h = device_rect(np.handle, density);
+    float in = native_px(2, density);
+    SDL_FRect hf = {h.x + in, h.y + in, h.w - 2 * in, h.h - 2 * in};
+    native_button_face(hf, density, false, false, false);
+    nt::icon(np.bar_open ? nt::close_bar : nt::open_bar, hf, SDL_min(hf.w, hf.h) * 0.5f, native_icon(), native_accent(70));
+    for (int i = 0; i < (np.bar_open ? 2 : 0); ++i) {
+        SDL_FRect d = device_rect(np.divider[i], density);
+        float x = SDL_floorf(d.x + d.w / 2);
+        nt::rect(SDL_FRect{x - e, d.y + d.h * 0.18f, e, d.h * 0.64f}, {0, 0, 0, 120});
+        nt::rect(SDL_FRect{x, d.y + d.h * 0.18f, e, d.h * 0.64f}, {255, 255, 255, 30});
+    }
+    nt::flush();
 }
 void draw_overlay(float density)
 {
@@ -2529,6 +2837,7 @@ void draw_overlay(float density)
     }
     if (!touch_ui || system_toolbar) return;
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    if (native_laid) draw_native_bar_front(density);
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
         int i = first + k;
@@ -2537,8 +2846,8 @@ void draw_overlay(float density)
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
         bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
         if (native_laid && i >= 0 && controls == Controls::play) {
-            static const char *const bar_labels[5] = {"FIRE", "MOVE", "ADD", "KEYS", "ESC"};
-            draw_native_button(r, density, toggles[i].label, on, false, false, native_label_scale(r, density, bar_labels, 5));
+            static const nt::Icon icons[7] = {nt::fire, nt::move, nt::add, nt::fire, nt::fire, nt::keys, nt::esc};
+            if (i < 7 && r.w > 0) draw_native_icon_button(r, density, icons[i], on, false, false);
             continue;
         }
         if (on) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
@@ -2556,6 +2865,7 @@ void draw_overlay(float density)
         SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
         SDL_SetRenderScale(renderer, 1, 1);
     }
+    nt::flush();
     // The touch sidebar's drawn buttons (lane A3): Power lit red while on, a page button with nowhere to go dimmed.
     if (native_laid && touch_ui) {
         draw_native_front(density);
@@ -2855,9 +3165,16 @@ void present_now(const void *pixels, int width, int height, int pitch)
                 const Region &r = regions[ri];
                 // Native touch's pieces (the bar, the radar, the cameos) sharp, whole game pixels enlarged.
                 if (native_laid && ri == np.first_region) SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+                if (r.style == 1) continue;   // Native touch's handle covers the thumb
                 SDL_FRect src = {(float)r.sx, (float)r.sy, (float)r.sw, (float)r.sh};
                 SDL_FRect to = {(float)(r.dx * density), (float)(r.dy * density), (float)(r.dw * density), (float)(r.dh * density)};
+                SDL_BlendMode blend_before = SDL_BLENDMODE_NONE;
+                if (r.style == 2) {
+                    SDL_GetTextureBlendMode(texture, &blend_before);
+                    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_ADD);
+                }
                 SDL_RenderTexture(renderer, texture, &src, &to);
+                if (r.style == 2) SDL_SetTextureBlendMode(texture, blend_before);
                 if (hd_shown && hd_texture) {
                     float N = (float)hd_scale;
                     SDL_FRect src2 = {src.x * N, src.y * N, src.w * N, src.h * N};

@@ -80,6 +80,10 @@ const std::vector<Row> &rows()
         // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
         {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar, the sidebar as a touch panel, or a touch sidebar of its own.",
          {"off", "strip", "panel", "native"}, {"Off", "Button strip", "Touch sidebar", "Native touch"}, true},
+        // Lane A3 (the user 2026-12-19, "more modern"): Native touch's panels solid graphite, or glass (the command bar
+        // over the map see-through). host.cpp nt::style.
+        {"nativestyle", "Native touch style", "With Phone sidebar on Native touch: its panels solid graphite, or glass (the bar over the map see-through).",
+         {"solid", "glass"}, {"Solid", "Glass"}, true},
         // Lane C16 (user, 2026-11-14): Shift with a click on a build icon in the sidebar queues
         // five of it, Shift with a right click removes five (link/native_queue_five.cpp). Only
         // the clicks' own events repeat: the game's production events, so no simulation change.
@@ -305,6 +309,12 @@ extern "C" int ra2_enh_phone_bar(void)
 }
 // The touch sidebar's width in points (lane A3, host.cpp panel layout; main.cpp narrows the game by it): 0 without.
 extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : ra2_enh_phone_bar() == 3 ? 172 : 0; }
+// Native touch's style (host.cpp nt::style): 0 solid, 1 glass.
+extern "C" int ra2_enh_native_style(void)
+{
+    load();
+    return current["nativestyle"] == "glass" ? 1 : 0;
+}
 // Native touch's command bar height in points (host.cpp layout_native_bar; main.cpp leaves the map that much less tall).
 extern "C" int ra2_enh_bar_points(void) { return ra2_enh_phone_bar() == 3 ? 40 : 0; }
 // Native touch (lane A3, the user 2026-12-19: "the menu ... as close to original as possible, just the changes to make

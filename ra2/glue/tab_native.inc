@@ -65,7 +65,7 @@ extern "C" int ra2_native_command_bar_buttons(int * rects, int max)
 // the sidebar's own clicks (SidebarClass::AI 0x0067DC90) and the keyboard commands do them. Power has no button or key
 // in the original: DisplayClass::Power_Mode_Control(-1).
 // state: [0] active tab, [1] tabs with cameos (bits), [2] tabs lit in their flash (bits), [3] repair on, [4] sell on,
-// [5] power on, [6] the column pages up, [7] down.
+// [5] power on, [6] the column pages up, [7] down, [8] the cameos in the column from the first shown.
 // Native touch (lane A3, platform/sdl/host.cpp layout_native): SidebarClass::Max_Visible keeps to the cameo rows the
 // host's panel shows (fixups.json), 0 from the host for the game's own count. NOT original code.
 extern "C" __attribute__((weak)) int ra2_enh_cameo_rows_cap(void) { return 0; }
@@ -81,7 +81,7 @@ void RB_Radar_Rect(int * r)
 }
 // Native touch (lane A3, platform/sdl/host.cpp native panel): what the host draws itself. o: the radar's place
 // (RadX, RadY, RadWidth, RadHeight, game pixels), the money shown, the power output and drain, the player's side
-// (0 Allied, 1 Soviet, 2 Yuri). Returns 0 out of play. NOT original code.
+// (0 Allied, 1 Soviet, 2 Yuri), the radar on (1) or not. Returns 0 out of play. NOT original code.
 extern "C" int ra2_native_sidebar_info(int * o)
 {
 	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
@@ -90,6 +90,7 @@ extern "C" int ra2_native_sidebar_info(int * o)
 	o[5] = PlayerPtr->Power;
 	o[6] = PlayerPtr->Drain;
 	o[7] = (Scen->IsGDI ? 0 : 1);
+	o[8] = Map.Is_Radar_Active() ? 1 : 0;
 	return 1;
 }
 static int rb_touch_sidebar_queue[8];
@@ -110,6 +111,7 @@ extern "C" int ra2_native_sidebar_state(int * s)
 	bool valid = tab >= 0 && tab < 4;
 	s[6] = valid && Map.Column[tab].TopIndex > 0;
 	s[7] = valid && Map.Column[tab].BuildableCount > Map.Column[tab].TopIndex * 2 + Map.Get_Doubled_Row_Count();
+	s[8] = valid ? Map.Column[tab].BuildableCount - Map.Column[tab].TopIndex * 2 : 0;   // the cameos from the top shown (Native touch)
 	return 1;
 }
 extern "C" void ra2_native_sidebar_command(int command)

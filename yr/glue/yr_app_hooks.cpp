@@ -292,7 +292,8 @@ extern "C" int ra2_native_hide_game_cursor(void)
 // keyboard commands (init.cpp Set*TabCommandClass, ToggleRepair/ToggleSell) do them. Power has no button or key in the
 // original: DisplayClass::Power_Mode_Control(-1), as the modes' own toggles.
 // state: [0] active tab (0 buildings, 1 defences, 2 infantry, 3 vehicles), [1] tabs with cameos (bits), [2] tabs lit
-// in their flash (bits), [3] repair on, [4] sell on, [5] power on, [6] the column pages up, [7] down.
+// in their flash (bits), [3] repair on, [4] sell on, [5] power on, [6] the column pages up, [7] down, [8] the cameos from
+// the first shown (Native touch).
 // Native touch (lane A3, platform/sdl/host.cpp layout_native): SidebarClass::Max_Visible keeps to the cameo rows the
 // host's panel shows (fixups.json), 0 from the host for the game's own count. NOT original code.
 extern "C" __attribute__((weak)) int ra2_enh_cameo_rows_cap(void) { return 0; }
@@ -303,7 +304,7 @@ int Yr_Cameo_Rows(int rows)
 }
 // Native touch (lane A3, platform/sdl/host.cpp native panel): what the host draws itself. o: the radar's place
 // (RadX, RadY, RadWidth, RadHeight, game pixels), the money shown, the power output and drain, the player's side
-// (0 Allied, 1 Soviet, 2 Yuri). Returns 0 out of play. NOT original code.
+// (0 Allied, 1 Soviet, 2 Yuri), the radar on (1) or not. Returns 0 out of play. NOT original code.
 extern "C" int ra2_native_sidebar_info(int * o)
 {
 	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
@@ -312,6 +313,7 @@ extern "C" int ra2_native_sidebar_info(int * o)
 	o[5] = PlayerPtr->Power;
 	o[6] = PlayerPtr->Drain;
 	o[7] = Scen->PlayerSideIndex;
+	o[8] = Map.Is_Radar_Active() ? 1 : 0;
 	return 1;
 }
 static int touch_sidebar_queue[8];
@@ -332,6 +334,7 @@ extern "C" int ra2_native_sidebar_state(int * s)
 	bool valid = tab >= 0 && tab < 4;
 	s[6] = valid && Map.Column[tab].TopIndex > 0;
 	s[7] = valid && Map.Column[tab].BuildableCount > Map.Column[tab].TopIndex * 2 + Map.GetVisibleCameoCount();
+	s[8] = valid ? Map.Column[tab].BuildableCount - Map.Column[tab].TopIndex * 2 : 0;   // the cameos from the top shown (Native touch)
 	return 1;
 }
 extern "C" void ra2_native_sidebar_command(int command)
