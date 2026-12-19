@@ -1254,7 +1254,7 @@ bool strip_shown()
 // repeats as it is drawn, so it is drawn every frame while held), the flash's phase. A host that skips drawing an
 // unchanged picture draws again when this changes. The layout (bar open or closed, Glass or Solid) goes by
 // update_layout/redraw.
-[[maybe_unused]] uint64_t native_panel_key()
+uint64_t native_panel_key()
 {
     if (!touch_ui || system_toolbar) return 0;
     uint64_t key = (uint64_t)native_laid * 2u + (uint64_t)panel_laid + 4u * (uint64_t)controls;
@@ -3808,6 +3808,9 @@ uint64_t overlay_key()
         bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
         key = key * 31u + (on ? 2u : 1u);
     }
+    // The touch sidebar (lane A3: the button strip, the panels and Native touch's bar): drawn from the game's
+    // sidebar state, its credits and power, a button held, a tab's flash (native_panel_key).
+    key = key * 1000003u + native_panel_key();
     return key;
 }
 uint64_t overlay_drawn = 0;     // overlay_key() at the last drawing
