@@ -78,7 +78,7 @@ def main():
     text = run(a, 'phone', '', {'RA2_NATIVE_TOUCH_FIRST': '1'}, 8)
     if "enhancements: preset Balanced (a phone or tablet's first start)" not in text:
         failures.append("phone: the first start was not on Balanced")
-    if not re.search(r'^enhancements: vsync on, scaling smooth, .* hd vehicles off$', text, re.M):
+    if not re.search(r'^enhancements: vsync on, scaling smooth, .* hd vehicles off(, .*)?$', text, re.M):
         failures.append('phone: the first start\'s settings are not Balanced\'s')
 
     for name, y in BUTTONS.items():
