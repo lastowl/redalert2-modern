@@ -54,6 +54,7 @@ namespace {
 const int kEnhRows = 16;            // rows the template can have (port/src/native_dialogs.cpp: eleven, more on a touch host)
 const int kEnhLabel = 0x7F20, kEnhDropdown = 0x7F10, kEnhPresetText = 0x7F40;
 const int kEnhOriginal = 0x7F00, kEnhEnhanced = 0x7F01, kEnhOk = 0x7F02, kEnhCancel = 0x7F03;
+const int kEnhBalanced = 0x7F04;   // the preset between Original and Enhanced (port/src/native_dialogs.cpp)
 const int kEnhHint = 0x695, kEnhTitle = 0x694, kEnhHeading = 0x7F7E, kEnhRowHelp = 0x7F70;
 int enh_hint_row = -1;            // a shown row (index into enh_shown), -1: the page
 
@@ -119,6 +120,7 @@ BOOL CALLBACK Yr_Enhancements_Proc(HWND window, UINT message, WPARAM wparam, LPA
 			Enh_Set_Wide(window, kEnhOk, StringTable::LoadString("GUI:Ok", NULL, __FILE__, __LINE__));
 			Enh_Set_Wide(window, kEnhCancel, StringTable::LoadString("GUI:Cancel", NULL, __FILE__, __LINE__));
 			Enh_Set_Text(window, kEnhOriginal, "Original");
+			Enh_Set_Text(window, kEnhBalanced, "Balanced");
 			Enh_Set_Text(window, kEnhEnhanced, "Enhanced");
 			Enh_Fill(window);
 			Enh_Refresh(window);
@@ -134,8 +136,8 @@ BOOL CALLBACK Yr_Enhancements_Proc(HWND window, UINT message, WPARAM wparam, LPA
 				return 0;
 			}
 			if (code != 0) return 0;
-			if (id == kEnhOriginal || id == kEnhEnhanced) {
-				ra2_enh_set_preset(id == kEnhEnhanced);
+			if (id == kEnhOriginal || id == kEnhBalanced || id == kEnhEnhanced) {
+				ra2_enh_set_preset(id == kEnhEnhanced ? 2 : id == kEnhBalanced ? 1 : 0);   // the page's order
 				enh_hint_row = -1;
 				Enh_Refresh(window);
 			} else if (id == kEnhOk) {

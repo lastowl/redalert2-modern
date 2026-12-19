@@ -52,11 +52,12 @@ s3+39000 keyup Left_Shift
 
 
 # The shell Options dialog (glue/mainopt_native.inc) and its Enhancements page: Options ->
-# Enhancements -> Enhanced (the preset) -> Ok -> Options' Main Menu.
+# Enhancements -> Enhanced (the preset: the page's fourth button, under Ok, Original and Balanced) -> Ok ->
+# Options' Main Menu.
 PAGE_SCRIPT = """\
 s1+1500 click 720 388
 s2+2500 click 720 304
-s3+2500 click 720 304
+s3+2500 click 720 346
 s3+3500 click 720 220
 s3+5500 click 720 556
 """

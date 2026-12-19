@@ -72,8 +72,8 @@ std::vector<unsigned char> options_dialog()
 // dropdown 0x6ED and IPX Options' network card 0x5D4: owner-drawn, red-bordered, with the
 // arrow button), the preset line and the line saying what the last changed row does. The
 // buttons are menu buttons in the right-hand column, as in IPX Options (0xD7): Ok in the
-// top slot (317,122, as its Ok), Original and Enhanced under it (the Options dialog's
-// Network and Enhancements slots) and Cancel in the bottom slot (318,257, as its Cancel);
+// top slot (317,122, as its Ok), Original, Balanced and Enhanced under it (the Options dialog's
+// Network and Enhancements slots, then the next) and Cancel in the bottom slot (318,257, as its Cancel);
 // 0x005E6860 and 0x005E72C0 list them for the column (native fixups). Texts are set by
 // the page's procedure (link/native_enhancements.cpp); the template's are empty.
 int page_rows = 11;     // the rows the page asks for (ra2port_native_page_rows)
@@ -107,7 +107,8 @@ std::vector<unsigned char> enhancements_dialog()
     item(0x7F70, 0x82, kLabel, 25, 275, 280, 10, "");                  // what the last row changed does (was 229)
     item(0x7F02, 0x80, kButton, 317, 122, 108, 23, "");               // Ok
     item(0x7F00, 0x80, kButton, 317, 149, 108, 23, "");               // Original
-    item(0x7F01, 0x80, kButton, 317, 176, 108, 23, "");               // Enhanced
+    item(0x7F04, 0x80, kButton, 317, 176, 108, 23, "");               // Balanced (Enhanced without HD vehicles)
+    item(0x7F01, 0x80, kButton, 317, 203, 108, 23, "");               // Enhanced
     item(0x7F03, 0x80, kButton, 318, 257, 108, 23, "");               // Cancel
     item(0x695, 0x82, kLabel, 10, 282, 303, 12, "");                   // the hint line
     item(0x71C, 0x82, 0x50000007, 339, 29, 61, 33, "");               // the animated box (as 0xD5)
