@@ -296,6 +296,44 @@ Buf<uint16_t> keep_depth, keep_alpha;
 // buffer on (Yuri's Revenge's buffers hand the blitters addresses and wrap them with Wrap_Overflow; what
 // was there is kept in keep and put back by row_restore). The Nx blit then sees the light (the alpha
 // buffer) and the depth the 1x blit saw at each pixel.
+// Columns x0 .. x1 of an Nx row: each 1x value N times, or, where the 1x pixel is the layer's own
+// (valid, and its stamp still the value there), the layer's N pixels. Without branches, so the
+// compiler can vectorise it; N fixed so the inner copies unroll.
+template <int N, class T, class V>
+inline void expand_span(T *out, const V *in, int x0, int x1, const unsigned char *valid, const uint16_t *stamp, const uint16_t *hd)
+{
+    for (int x = x0; x < x1; ++x) {
+        uint16_t v = in[x];
+        bool own = valid[x] && stamp[x] == v;
+        const uint16_t *q = hd + N * x;
+        for (int k = 0; k < N; ++k) out[N * x + k] = (T)(own ? q[k] : v);
+    }
+}
+template <int N, class T, class V>
+inline void repeat_span(T *out, const V *in, int x0, int x1)
+{
+    for (int x = x0; x < x1; ++x)
+        for (int k = 0; k < N; ++k) out[N * x + k] = (T)in[x];
+}
+template <int N, class T, class V>
+void expand_n(T *out, const V *in, int w, int x0, int x1, const unsigned char *valid, const uint16_t *stamp, const uint16_t *hd)
+{
+    if (x0 >= x1) {
+        repeat_span<N>(out, in, 0, w);
+        return;
+    }
+    repeat_span<N>(out, in, 0, x0);
+    expand_span<N>(out, in, x0, x1, valid, stamp, hd);
+    repeat_span<N>(out, in, x1, w);
+}
+// One Nx row of the source (its layer's own pixels in the columns x0 .. x1: all of them, or none where
+// the row lies outside the layer's box), or of the destination as it was (before: its 1x values).
+template <class T, class V>
+void expand_row(T *out, const V *in, int w, int x0, int x1, const unsigned char *valid, const uint16_t *stamp, const uint16_t *hd)
+{
+    if (S == 2) expand_n<2>(out, in, w, x0, x1, valid, stamp, hd);
+    else expand_n<3>(out, in, w, x0, x1, valid, stamp, hd);
+}
 Buf<uint16_t> values_depth, values_alpha;
 template <class Buffer>
 unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep, Buf<uint16_t> &row_values)
@@ -309,8 +347,8 @@ unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep, B
     // (most rows; the wrapped walk below is the same thing a value at a time).
     if (start + (uintptr_t)length * 2 <= b->Get_Buffer_End()) {
         unsigned short *row = (unsigned short *)start;
-        for (int i = 0; i < w; ++i)
-            for (int k = 0; k < S; ++k) row_values[S * i + k] = row[i];
+        if (S == 2) repeat_span<2>(row_values.p, row, 0, w);
+        else repeat_span<3>(row_values.p, row, 0, w);
         memcpy(keep.data(), row, (size_t)length * 2);
         memcpy(row, row_values.data(), (size_t)length * 2);
         return row;
@@ -428,8 +466,10 @@ void copy_layer(Surface &dest, int dx, int dy, Surface &source, int sx, int sy, 
 void close_shadow(Layer *l, int x0, int y0, int x1, int y1)
 {
     int W = l->w * S, X0 = S * x0, Y0 = S * y0, X1 = S * x1, Y1 = S * y1, w = X1 - X0, h = Y1 - Y0;
+    if (w < 3 || h < 3) return;
     // Separable: a 3x3 dilation is a 3-wide OR along the rows, then a 3-high OR down the columns; the
     // erosion the same with AND, where a 3x3 window reaching past the area never holds (as before).
+    // Each pass leaves its first and last columns (rows) to the end, so its loop has no branches.
     static Buf<unsigned char> mask, grown, line;
     mask.resize((size_t)w * h);
     grown.resize((size_t)w * h);
@@ -442,27 +482,40 @@ void close_shadow(Layer *l, int x0, int y0, int x1, int y1)
     for (int y = 0; y < h; ++y) {
         const unsigned char *m = &mask[(size_t)y * w];
         unsigned char *o = &line[(size_t)y * w];
-        for (int x = 0; x < w; ++x) o[x] = (unsigned char)((x > 0 && m[x - 1]) | m[x] | (x + 1 < w && m[x + 1]));
+        o[0] = m[0] | m[1];
+        for (int x = 1; x + 1 < w; ++x) o[x] = m[x - 1] | m[x] | m[x + 1];
+        o[w - 1] = m[w - 2] | m[w - 1];
     }
-    for (int y = 0; y < h; ++y) {
-        const unsigned char *a = y > 0 ? &line[(size_t)(y - 1) * w] : nullptr, *b = &line[(size_t)y * w],
-                            *c = y + 1 < h ? &line[(size_t)(y + 1) * w] : nullptr;
+    memcpy(&grown[0], &line[0], w);
+    for (int x = 0; x < w; ++x) grown[x] |= line[w + x];
+    for (int y = 1; y + 1 < h; ++y) {
+        const unsigned char *a = &line[(size_t)(y - 1) * w], *b = a + w, *c = b + w;
         unsigned char *g = &grown[(size_t)y * w];
-        for (int x = 0; x < w; ++x) g[x] = (unsigned char)((a && a[x]) | b[x] | (c && c[x]));
+        for (int x = 0; x < w; ++x) g[x] = a[x] | b[x] | c[x];
+    }
+    {
+        const unsigned char *a = &line[(size_t)(h - 2) * w], *b = a + w;
+        unsigned char *g = &grown[(size_t)(h - 1) * w];
+        for (int x = 0; x < w; ++x) g[x] = a[x] | b[x];
     }
     for (int y = 0; y < h; ++y) {
         const unsigned char *g = &grown[(size_t)y * w];
         unsigned char *o = &line[(size_t)y * w];
-        for (int x = 0; x < w; ++x) o[x] = (unsigned char)(x > 0 && x + 1 < w && g[x - 1] && g[x] && g[x + 1]);
+        o[0] = o[w - 1] = 0;
+        for (int x = 1; x + 1 < w; ++x) o[x] = g[x - 1] & g[x] & g[x + 1];
     }
     for (int y = 1; y + 1 < h; ++y) {
-        const unsigned char *a = &line[(size_t)(y - 1) * w], *b = &line[(size_t)y * w], *c = &line[(size_t)(y + 1) * w];
+        const unsigned char *a = &line[(size_t)(y - 1) * w], *b = a + w, *c = b + w;
         const unsigned char *m = &mask[(size_t)y * w];
         uint16_t *dst = &l->hd[(size_t)(Y0 + y) * W + X0];
-        bool own_row = (Y0 + y) % S == 0;
-        for (int x = 1; x + 1 < w; ++x) {
-            if (own_row && (X0 + x) % S == 0) continue;         // the 1x render's own pixel
-            if (a[x] && b[x] && c[x] && !m[x]) dst[x] = 1;
+        if ((Y0 + y) % S != 0) {
+            for (int x = 1; x + 1 < w; ++x)
+                if (a[x] & b[x] & c[x] & (m[x] ^ 1)) dst[x] = 1;
+        } else {
+            // This Nx row holds the 1x render's own pixels, every S-th: those stay.
+            int phase = (X0 + 1) % S;
+            for (int x = 1; x + 1 < w; ++x, phase = phase + 1 == S ? 0 : phase + 1)
+                if (phase && (a[x] & b[x] & c[x] & (m[x] ^ 1))) dst[x] = 1;
         }
     }
 }
@@ -608,42 +661,6 @@ void Yr_Hd_Voxel_Passes(Rect const &rect, Vector3 &center, VoxelRenderStruct **r
     ++kind_renders[owner];
 }
 
-namespace {
-// One 2x row of the source: for each 1x pixel, its layer's S 2x pixels where they still count for the
-// pixel's 1x value (own), else the 1x value S times.
-template <class T>
-void expand_row(T *out, const T *in, int w, bool row_in, const unsigned char *valid, const uint16_t *stamp, const uint16_t *hd)
-{
-    for (int x = 0; x < w; ++x) {
-        uint16_t v = in[x];
-        T *o = out + S * x;
-        if (row_in && valid[x] && stamp[x] == v) {
-            const uint16_t *q = hd + S * x;
-            for (int k = 0; k < S; ++k) o[k] = (T)q[k];
-        } else {
-            for (int k = 0; k < S; ++k) o[k] = (T)v;
-        }
-    }
-}
-// The same for the destination as it was (before: its 1x values), whose own 2x pixels count only in
-// the columns x0 .. x1 (its layer's box).
-template <class T>
-void expand_before(T *out, const uint16_t *before, int w, int x0, int x1, const unsigned char *valid, const uint16_t *stamp,
-                   const uint16_t *hd)
-{
-    for (int x = 0; x < w; ++x) {
-        uint16_t v = before[x];
-        T *o = out + S * x;
-        if (x >= x0 && x < x1 && valid[x] && stamp[x] == v) {
-            const uint16_t *q = hd + S * x;
-            for (int k = 0; k < S; ++k) o[k] = (T)q[k];
-        } else {
-            for (int k = 0; k < S; ++k) o[k] = (T)v;
-        }
-    }
-}
-}  // namespace
-
 // Bit_Blit 0x00434B40 (the original renamed Bit_Blit_Core_Native by a native fixup).
 bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surface const &csource, Rect const &sourcewindow,
               Rect const &sourcearea, Blitter const &blitter, int depth, ZGradientType ramp_index, int alpha, unsigned short tint,
@@ -736,8 +753,9 @@ bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surfa
             const unsigned char *sval = &sl->valid[(size_t)sy1 * SW + ax];
             const uint16_t *sst = &sl->stamp[(size_t)sy1 * SW + ax];
             // (ax .. bx lies inside the source layer's box, so only the row needs checking.)
-            if (sbpp == 1) expand_row((unsigned char *)src_row.data(), s1, w, sin, sval, sst, shd);
-            else expand_row((uint16_t *)src_row.data(), (const uint16_t *)s1, w, sin, sval, sst, shd);
+            int sx1 = sin ? w : 0;
+            if (sbpp == 1) expand_row((unsigned char *)src_row.data(), s1, w, 0, sx1, sval, sst, shd);
+            else expand_row((uint16_t *)src_row.data(), (const uint16_t *)s1, w, 0, sx1, sval, sst, shd);
             unsigned char *drow8 = dst_row.data();
             uint16_t *drow16 = dbpp == 2 ? &out[(size_t)(S * y + half) * W2] : nullptr;
             // The destination's own 2x pixels count only inside its layer's box: the columns there.
@@ -751,8 +769,8 @@ bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surfa
             const uint16_t *dhd = din ? &dl0->hd[(size_t)(S * dy1 + half) * (DW * S) + S * (ax + ox)] : nullptr;
             const unsigned char *dval = din ? &dl0->valid[(size_t)dy1 * DW + ax + ox] : nullptr;
             const uint16_t *dst_ = din ? &dl0->stamp[(size_t)dy1 * DW + ax + ox] : nullptr;
-            if (dbpp == 1) expand_before(drow8, b1, w, dx0, dx1, dval, dst_, dhd);
-            else expand_before(drow16, b1, w, dx0, dx1, dval, dst_, dhd);
+            if (dbpp == 1) expand_row(drow8, b1, w, dx0, dx1, dval, dst_, dhd);
+            else expand_row(drow16, b1, w, dx0, dx1, dval, dst_, dhd);
             void *target = dbpp == 2 ? (void *)drow16 : (void *)drow8;
             // The depth and alpha rows: made once for the 1x row, written again for its other Nx rows
             // (each Nx row's blit starts from the values the 1x blit saw; row_restore puts them back).
@@ -849,6 +867,35 @@ void Yr_Hd_Copied(Surface &dest, Rect const &destrect, Surface &source, Rect con
 // blends the overlay's edge with the right colour). The areas written (1x pixels: x, y, w, h) go into
 // areas (at most max; *count of them); 0 when there is nothing (HD off, or no 2x pixels on the
 // screen). The caller clears the areas it was given before.
+namespace {
+// One row of the overlay: a pixel the layer still owns (valid, its stamp the screen's value) shows its
+// N x N pixels, opaque; any other is the screen's value, clear. Without branches in the writes.
+inline uint32_t rgb_of(uint16_t q)
+{
+    unsigned r = (q >> 11) & 31, g = (q >> 5) & 63, b = q & 31;
+    return ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+}
+template <int N>
+void overlay_row(const uint16_t *row, const uint16_t *hd, uint32_t *out, int W, const unsigned char *valid, const uint16_t *stamp,
+                 const uint8_t *kind, int x0, int x1, long &shown, long &mismatched, long *by_kind)
+{
+    for (int x = x0; x < x1; ++x) {
+        uint16_t c = row[x];
+        bool show = valid[x] && stamp[x] == c;
+        uint32_t alpha = show ? 0xFF000000u : 0;
+        const uint16_t *h = hd + N * x;
+        for (int j = 0; j < N; ++j)
+            for (int k = 0; k < N; ++k) out[(size_t)j * W + N * x + k] = alpha | rgb_of(show ? h[(size_t)j * W + k] : c);
+        if (show) {
+            // The Nx group's top-left pixel is the 1x render's own (pass 0): it must be the 1x pixel.
+            if (h[0] != c) ++mismatched;
+            ++shown;
+            ++by_kind[kind[x]];
+        }
+    }
+}
+}  // namespace
+
 extern "C" int ra2_hd_overlay(const void *pixels, int pitch, int w, int h, uint32_t *argb, int (*areas)[4], int max, int *count)
 {
     *count = 0;
@@ -863,29 +910,10 @@ extern "C" int ra2_hd_overlay(const void *pixels, int pitch, int w, int h, uint3
         for (int y = a[1]; y < a[3]; ++y) {
             const uint16_t *row = (const uint16_t *)((const unsigned char *)pixels + (size_t)y * pitch);
             uint32_t *out0 = argb + (size_t)(S * y) * W;
-            for (int x = a[0]; x < a[2]; ++x) {
-                size_t i = (size_t)y * w + x;
-                uint16_t c = row[x];
-                bool show = l->valid[i] && l->stamp[i] == c;
-                if (!show) {
-                    unsigned r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
-                    uint32_t clear = ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
-                    for (int j = 0; j < S; ++j)
-                        for (int k2 = 0; k2 < S; ++k2) out0[(size_t)j * W + S * x + k2] = clear;
-                    continue;
-                }
-                const uint16_t *h0 = &l->hd[(size_t)(S * y) * W + S * x];
-                for (int j = 0; j < S; ++j)
-                    for (int k2 = 0; k2 < S; ++k2) {
-                        uint16_t q = h0[(size_t)j * W + k2];
-                        unsigned r = (q >> 11) & 31, g = (q >> 5) & 63, b = q & 31;
-                        out0[(size_t)j * W + S * x + k2] = 0xFF000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
-                    }
-                // The Nx group's top-left pixel is the 1x render's own (pass 0): it must be the 1x pixel.
-                if (h0[0] != c) ++mismatched;
-                ++shown;
-                ++by_kind[l->kind[i]];
-            }
+            const uint16_t *h0 = &l->hd[(size_t)(S * y) * W];
+            size_t i0 = (size_t)y * w;
+            if (S == 2) overlay_row<2>(row, h0, out0, W, &l->valid[i0], &l->stamp[i0], &l->kind[i0], a[0], a[2], shown, mismatched, by_kind);
+            else overlay_row<3>(row, h0, out0, W, &l->valid[i0], &l->stamp[i0], &l->kind[i0], a[0], a[2], shown, mismatched, by_kind);
         }
         areas[*count][0] = a[0];
         areas[*count][1] = a[1];
