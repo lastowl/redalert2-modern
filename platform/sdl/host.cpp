@@ -763,6 +763,26 @@ void layout_panel(const int *lay, int slots, double panel_w, Add add)
     log_layout("host: layout: touch sidebar %.0f,%.0f %.0fx%.0f: %d of %d cameo slots in %d rows, cells %.0fx%.0f, top %.0f\n",
                X, Y, W, H, shown, slots, rows, cell_w, cell_h, top_h);
 }
+// The screen's rounded corners (the user's iPhone 16 Pro Max, 2026-12-19: Native touch's credits, its last cameo row and
+// the bar's handle cut by them): a phone in landscape whose system keeps both a side and a bottom inset (SDL's safe
+// area) has corners about as round as the side inset; 0 elsewhere (the Mi 9: no bottom inset; iPads; the Mac). In
+// usable-area units. The map still takes the whole window; only Native touch's pieces keep clear.
+double corner_radius()
+{
+    SDL_Rect safe;
+    int win_w = 0, win_h = 0;
+    if (!window || !SDL_GetWindowSafeArea(window, &safe) || !SDL_GetWindowSize(window, &win_w, &win_h) || win_w <= 0 || win_h <= 0) return 0;
+    double side = SDL_max(safe.x, win_w - (safe.x + safe.w)), bottom = win_h - (safe.y + safe.h);
+    if (side <= 0 || bottom <= 0) return 0;
+    return side * usable.w / win_w;
+}
+// How far in from the side a point d from the top or bottom edge must be to clear a corner of radius r.
+double corner_clear(double r, double d)
+{
+    if (r <= 0 || d >= r) return 0;
+    double e = r - SDL_max(0.0, d);
+    return r - SDL_sqrt(r * r - e * e);
+}
 // Native touch's panel (lane A3): at the usable area's right, panel_w wide, top to bottom in the original's order.
 template <typename Add>
 void layout_native(const int *lay, int slots, double panel_w, Add add)
@@ -770,7 +790,10 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     const double k = units_per_point(), m = 4 * k;
     const double X = usable.x + usable.w - panel_w, W = panel_w, Y = usable.y, H = usable.h;
     np.panel = hostos::Rect{X, Y, W, H};
-    double y = Y + m, iw = W - 2 * m;
+    // Rounded corners: the contents a little lower and narrower (their right side in from the screen's edge), so the
+    // top and bottom rows clear the curve 20 points from the edge.
+    const double cr = corner_radius(), edge = cr > 0 ? SDL_max(20 * k, m) : m, right_in = corner_clear(cr, edge);
+    double y = Y + edge, iw = W - 2 * m - right_in;
     np.credits = hostos::Rect{X + m, y, iw, 24 * k};
     y += 24 * k + m;
     int info[12] = {0};
@@ -795,7 +818,7 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     double aspect = slots > 0 && lay[14] > 0 && lay[15] > 0 ? (double)lay[15] / lay[14] : 48.0 / 60;
     // Clear of the screen's foot: 10 points (a phone's rounded corners; the Mi 9 clipped the last row's foot), more if
     // the system keeps a bottom inset (SDL_GetWindowSafeArea).
-    double foot = 10 * k;
+    double foot = SDL_max(10 * k, cr > 0 ? edge : 0);
     SDL_Rect safe;
     int win_w = 0, win_h = 0;
     if (window && SDL_GetWindowSafeArea(window, &safe) && SDL_GetWindowSize(window, &win_w, &win_h) && win_h > 0)
@@ -847,7 +870,8 @@ void layout_native_bar(double bar_h, double right, Add add)
     int thumb = n - 1, order[16], ng = 0;
     for (int i = 0; i < n - 1; ++i) order[ng++] = i;
     std::sort(order, order + ng, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
-    const double x0 = usable.x, y0 = usable.y + usable.h - bar_h, ch = bar_h - 2 * pad;
+    // Rounded corners: the handle in from the left corner as far as its foot needs (corner_radius).
+    const double x0 = usable.x + corner_clear(corner_radius(), pad), y0 = usable.y + usable.h - bar_h, ch = bar_h - 2 * pad;
     const int cells = ng + 5;
     double cw = np.bar_open ? SDL_min(64 * k, (right - x0 - pad - ch - 2 * div - pad) / cells) : 0;
     np.handle = hostos::Rect{x0 + pad, y0 + pad, ch, ch};

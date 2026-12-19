@@ -1141,6 +1141,16 @@ int main(int argc, char **argv)
             } else {
                 gw = pairs[pairs.size() - 2];
                 gh = pairs.back();
+                // A phone-sized screen (the user's iPhone 16 Pro Max, 2026-12-19: at its 1320 rows "too high resolution to
+                // easily use"): the first mode of 720 lines or more, so the game's pieces are large enough to touch. The
+                // player's own pick in Options is kept as before.
+                if (!app::large_screen(r.w, r.h))
+                    for (size_t k = 0; k + 1 < pairs.size(); k += 2)
+                        if (pairs[k + 1] >= 720) {
+                            gw = pairs[k];
+                            gh = pairs[k + 1];
+                            break;
+                        }
             }
             // The automatic pick, remembered as "res_auto" (not the player's: kept and saved as res_auto, the
             // player's pick matched it at the next start and was taken for automatic, so every other start went
