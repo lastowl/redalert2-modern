@@ -196,6 +196,8 @@ extern "C" int ra2_native_command_bar_buttons(int *, int);   // below (the games
 extern "C" void ra2_enh_set_cameo_rows(int rows);   // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_native_style(void);   // platform/sdl/enhancements.cpp
+bool nt_glass();   // below (Native touch style Glass)
+void draw_native_bar_back(float density);   // below
 double units_per_point();   // below: window units per point
 
 // The touch controls (Scout1248): on where the screen is touched (iOS; Linux from its first touch,
@@ -830,7 +832,8 @@ void update_layout()
                  !dialog_box_shown(&no_box_w, &no_box_h) && (panel_slots = ra2_native_sidebar_layout(panel_layout, 24)) >= 0;
     const bool native_on = panel && ra2_enh_phone_bar() == 3;
     const double bar_h = native_on ? 40 * units_per_point() : 0;
-    if (native_on) scale = SDL_min((usable.w - panel_w) / (pic_w - kSidebarWidth), (usable.h - bar_h) / (pic_h - 32));
+    // Glass: the bar over the map's foot (seen through it), the map the whole height.
+    if (native_on) scale = SDL_min((usable.w - panel_w) / (pic_w - kSidebarWidth), (usable.h - (nt_glass() ? 0 : bar_h)) / (pic_h - 32));
     else if (panel) scale = SDL_min((usable.w - panel_w) / (pic_w - kSidebarWidth), usable.h / pic_h);
     panel_laid = false;
     native_laid = false;
@@ -900,7 +903,11 @@ bool region_to_game(float wx, float wy, float *gx, float *gy)
     if (regions.empty()) return false;
     const Region *best = nullptr;
     double best_d = 0;
+    // A point inside regions that overlap (Native touch's glass bar over the map) is the later one's (drawn on top).
+    for (auto it = regions.rbegin(); it != regions.rend(); ++it)
+        if (wx >= it->dx && wx < it->dx + it->dw && wy >= it->dy && wy < it->dy + it->dh) { best = &*it; break; }
     for (const Region &r : regions) {
+        if (best) break;
         double cx = SDL_clamp((double)wx, r.dx, r.dx + r.dw), cy = SDL_clamp((double)wy, r.dy, r.dy + r.dh);
         double d = (cx - wx) * (cx - wx) + (cy - wy) * (cy - wy);
         bool inside = wx >= r.dx && wx < r.dx + r.dw && wy >= r.dy && wy < r.dy + r.dh;
@@ -2424,12 +2431,8 @@ void present(const void *pixels, int width, int height, int pitch, int bits)
 namespace nt {
 int style()
 {
-    static int s = -1;
-    if (s < 0) {
-        const char *e = SDL_getenv("RA2_NATIVE_TOUCH_STYLE");
-        s = e && *e == '1' ? 1 : ra2_enh_native_style();
-    }
-    return s;
+    const char *e = SDL_getenv("RA2_NATIVE_TOUCH_STYLE");
+    return e && *e ? (*e == '1' ? 1 : 0) : ra2_enh_native_style();
 }
 std::vector<SDL_Vertex> batch;
 SDL_FColor fc(SDL_Color c) { return SDL_FColor{c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f}; }
@@ -2691,7 +2694,17 @@ void draw_native_back(float density)
     for (int s = 0; s < np.cells_shown; ++s) well(np.cells[s], native_px(2, density));
     // The power meter's track.
     well(np.power, native_px(2, density));
-    // The bar: one piece from the screen's left edge to the panel (only the handle's width while closed).
+    nt::flush();
+}
+bool nt_glass() { return nt::style() == 1; }
+// The bar, drawn just before its regions (over the map's foot with Glass): one piece from the screen's left edge to the
+// panel (only the handle's width while closed), a faint plate in each button's cell.
+void draw_native_bar_back(float density)
+{
+    if (!native_laid) return;
+    const bool glass = nt::style() == 1;
+    const float e = SDL_max(1.f, SDL_floorf(density)), rad = native_px(3, density);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     if (np.bar.w > 0) {
         SDL_FRect b = device_rect(np.bar, density);
         if (glass) nt::fill(b, 0, {44, 50, 60, 178}, {22, 25, 31, 205});
@@ -3163,7 +3176,10 @@ void present_now(const void *pixels, int width, int height, int pitch)
             for (size_t ri = 0; ri < regions.size(); ++ri) {
                 const Region &r = regions[ri];
                 // Native touch's pieces (the bar, the radar, the cameos) sharp, whole game pixels enlarged.
-                if (native_laid && ri == np.first_region) SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+                if (native_laid && ri == np.first_region) {
+                    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+                    draw_native_bar_back(density);
+                }
                 if (r.style == 1) continue;   // Native touch's handle covers the thumb
                 SDL_FRect src = {(float)r.sx, (float)r.sy, (float)r.sw, (float)r.sh};
                 SDL_FRect to = {(float)(r.dx * density), (float)(r.dy * density), (float)(r.dw * density), (float)(r.dh * density)};

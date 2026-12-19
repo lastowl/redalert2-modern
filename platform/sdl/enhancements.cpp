@@ -316,7 +316,8 @@ extern "C" int ra2_enh_native_style(void)
     return current["nativestyle"] == "glass" ? 1 : 0;
 }
 // Native touch's command bar height in points (host.cpp layout_native_bar; main.cpp leaves the map that much less tall).
-extern "C" int ra2_enh_bar_points(void) { return ra2_enh_phone_bar() == 3 ? 40 : 0; }
+// Glass (Native touch style): the bar lies over the map, which keeps the whole height.
+extern "C" int ra2_enh_bar_points(void) { return ra2_enh_phone_bar() == 3 && current["nativestyle"] != "glass" ? 40 : 0; }
 // Native touch (lane A3, the user 2026-12-19: "the menu ... as close to original as possible, just the changes to make
 // it more touch friendly"): the original sidebar in its own order, larger, in the panel (host.cpp layout_native). The
 // cameo rows the panel shows (host.cpp, 0 for the game's own count): both games' SidebarClass::Max_Visible keep to it
