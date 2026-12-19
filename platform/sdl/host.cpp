@@ -1258,7 +1258,7 @@ bool strip_shown()
 {
     if (!touch_ui || system_toolbar) return 0;
     uint64_t key = (uint64_t)native_laid * 2u + (uint64_t)panel_laid + 4u * (uint64_t)controls;
-    if (!panel_laid || controls != Controls::play) return key;
+    if ((!panel_laid && ra2_enh_phone_bar() != 1) || controls != Controls::play) return key;   // the panels, or the strip
     int state[sizeof strip_state / sizeof strip_state[0]] = {};
     int have = ra2_native_sidebar_state(state);
     key = key * 1000003u + (uint64_t)have;
