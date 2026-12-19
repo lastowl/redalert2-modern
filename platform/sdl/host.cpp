@@ -2517,7 +2517,7 @@ void rect(const SDL_FRect &r, SDL_Color c) { fill(r, 0, c, c); }
 // glow under a bright line. Fire (a crosshair), Move (four arrows), Add (a plus on a selection's corners), Keys (a
 // keyboard), Esc (the menu's three lines), Repair (a wrench), Sell (a dollar), Power (a bolt), the bar's handle (a
 // chevron, pointing where it moves the bar).
-enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar };
+enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle };
 struct Pen {
     SDL_FPoint o;
     float s, w;
@@ -2590,6 +2590,39 @@ void icon_shape(Icon icon, const Pen &p)
     case power: {
         const float bolt[12] = {0.2f, -1, -0.5f, 0.12f, 0, 0.12f, -0.2f, 1, 0.5f, -0.14f, 0, -0.14f};
         p.poly(bolt, 6, true);
+        break;
+    }
+    case tab_building: {   // a factory: sawtooth roof, a chimney, a door
+        const float body[16] = {-0.95f, 0.9f, -0.95f, -0.15f, -0.45f, -0.55f, -0.45f, -0.15f, 0.05f, -0.55f, 0.05f, -0.15f, 0.95f, -0.15f, 0.95f, 0.9f};
+        p.poly(body, 8, true);
+        const float chimney[8] = {0.45f, -0.15f, 0.45f, -0.95f, 0.75f, -0.95f, 0.75f, -0.15f};
+        p.poly(chimney, 4, false);
+        const float door[8] = {-0.2f, 0.9f, -0.2f, 0.4f, 0.2f, 0.4f, 0.2f, 0.9f};
+        p.poly(door, 4, false);
+        break;
+    }
+    case tab_defence: {    // a turret: a dome on a base, the barrel raised
+        const float base[8] = {-0.9f, 0.9f, -0.9f, 0.45f, 0.9f, 0.45f, 0.9f, 0.9f};
+        p.poly(base, 4, true);
+        p.arc(0, 0.45f, 0.55f, 180, 360);
+        p.seg(0.25f, -0.05f, 0.95f, -0.7f);
+        break;
+    }
+    case tab_infantry:     // a soldier with a rifle
+        p.arc(0, -0.68f, 0.24f, 0, 360);
+        p.seg(0, -0.38f, 0, 0.3f);
+        p.seg(0, 0.3f, -0.38f, 0.95f); p.seg(0, 0.3f, 0.38f, 0.95f);
+        p.seg(-0.45f, -0.1f, 0.45f, -0.1f);
+        p.seg(0.3f, -0.55f, 0.75f, 0.35f);
+        break;
+    case tab_vehicle: {    // a tank: hull on tracks, turret, gun
+        p.arc(-0.62f, 0.5f, 0.3f, 90, 270);
+        p.arc(0.62f, 0.5f, 0.3f, -90, 90);
+        p.seg(-0.62f, 0.2f, 0.62f, 0.2f); p.seg(-0.62f, 0.8f, 0.62f, 0.8f);
+        for (int i = 0; i < 4; ++i) p.dot(-0.5f + i * 0.33f, 0.5f, 0.09f);
+        const float turret[8] = {-0.5f, 0.2f, -0.5f, -0.3f, 0.3f, -0.3f, 0.3f, 0.2f};
+        p.poly(turret, 4, false);
+        p.seg(0.3f, -0.08f, 1.0f, -0.08f);
         break;
     }
     case close_bar: case open_bar: {
@@ -2799,12 +2832,16 @@ void draw_native_front(float density)
             if (i > 0 && !active && strip_state[0] != i - 1) nt::rect(SDL_FRect{SDL_floorf(t.x - native_px(2, density)), f.y + f.h * 0.25f, e, f.h * 0.5f}, {255, 255, 255, 22});
         }
         nt::flush();
-        static const char *const tabs[4] = {"BLDG", "DEF", "INF", "VEH"};
+        // The tabs' icons (the original's tabs are pictures too): buildings, defences, infantry, vehicles.
+        static const nt::Icon tab_icons[4] = {nt::tab_building, nt::tab_defence, nt::tab_infantry, nt::tab_vehicle};
         for (int i = 0; i < 4; ++i) {
             SDL_FRect t = device_rect(np.tabs[i], density);
             bool active = strip_state[0] == i, dim = !((strip_state[1] >> i) & 1);
-            native_label(t, native_text::bold, native_px(10, density), tabs[i], active ? kInk : dim ? kInkOff : kInkDim, 0, 0.08f);
+            SDL_Color core = active ? SDL_Color{255, 255, 255, 255} : dim ? nt::alpha(native_icon(), 70) : native_icon();
+            SDL_Color glow = active ? SDL_Color{255, 255, 255, 60} : native_icon(dim ? 15 : 70);
+            nt::icon(tab_icons[i], t, SDL_min(t.w, t.h) * 0.5f, core, glow);
         }
+        nt::flush();
     }
     nt::flush();
     char money[24];
