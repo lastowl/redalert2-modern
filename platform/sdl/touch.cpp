@@ -8,7 +8,9 @@
 namespace touch {
 namespace {
 
-constexpr uint64_t kHoldMs = 400;        // a finger held still this long is a hold
+// A finger held still this long is a hold (Enhancements > Long press time: 400 ms, the default, or
+// 300, 250, 200; set_hold_ms).
+uint64_t hold_ms = 400;
 // Two-finger tap (right click), forgiving (Scout1274; user report: on the Duo it often came
 // out as a one-finger tap that moved the selection): a one-finger tap's left click waits
 // kTapWaitMs after the lift for a second finger; the second finger may land up to
@@ -50,7 +52,10 @@ float team_x = 0, team_y = 0;
 // Pinch (lane C16): on while the host's Zoom gestures apply (in play); the fingers' window points
 // (set_window_point before each event), the span when the second finger came down and at the last
 // zoom step. A pinch starts once the span changed by max(kPinchPoints, kPinchShare of it).
-constexpr float kPinchPoints = 8.0f, kPinchShare = 0.04f;
+// 24 points and 10%: a two-finger tap's fingers roll apart or together by 10 to 15 points as they
+// press and lift, and at 8 points (4%) that became a pinch and the tap's right click was lost
+// (issue 15: the two-finger tap not recognised reliably). A deliberate pinch moves far more.
+constexpr float kPinchPoints = 24.0f, kPinchShare = 0.10f;
 bool pinch_on = false;
 float next_wx = 0, next_wy = 0;
 float w1x = 0, w1y = 0, w2x = 0, w2y = 0, span0 = 0, span_last = 0;
@@ -130,13 +135,13 @@ void start_two(uint64_t id, float x, float y, uint64_t ms)
     second_ms = ms;
 }
 // A hold decided by tick (the host's clock) that the finger's own events contradict:
-// the move or lift came less than kHoldMs after the touch by the events' timestamps (a
+// the move or lift came less than hold_ms after the touch by the events' timestamps (a
 // long frame between the touch and the next event read; Scout1281, user report: a tap
 // at the start of a skirmish began a selection box). The gesture is decided again by
 // the events' times.
 bool hold_contradicted(uint64_t ms, const char *what)
 {
-    if (ms - down_ms >= kHoldMs) return false;
+    if (ms - down_ms >= hold_ms) return false;
     fprintf(stderr, "touch: hold undone: the %s came %llu ms after the touch\n", what,
             (unsigned long long)(ms - down_ms));
     return true;
@@ -153,6 +158,12 @@ void set_screen(int width, int height, int sidebar)
 
 bool active() { return fingers > 0; }
 void set_pinch(bool on) { pinch_on = on; }
+void set_hold_ms(int ms)
+{
+    uint64_t v = ms >= 100 && ms <= 1000 ? (uint64_t)ms : 400;
+    if (v != hold_ms) fprintf(stderr, "touch: long press time %llu ms\n", (unsigned long long)v);
+    hold_ms = v;
+}
 void set_window_point(float wx, float wy)
 {
     next_wx = wx;
@@ -459,7 +470,7 @@ void tick(uint64_t ms, Output const &out)
         click(out, 0, team_x, team_y);
     }
     if (state == State::tap_wait && ms - up_ms >= kTapWaitMs) flush_tap(out, ms, "no second finger");
-    if (state != State::pending || ms - down_ms < kHoldMs) return;
+    if (state != State::pending || ms - down_ms < hold_ms) return;
     if (out.held) out.held();
     float hx = x0, hy = y0;
     if (out.team_button && out.snap && !out.team_button(hx, hy)) out.snap(&hx, &hy);   // lane P108

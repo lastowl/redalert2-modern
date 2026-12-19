@@ -24,6 +24,7 @@ void RB_Enhancements_Button_Text(HWND options);
 // (platform/sdl/enhancements.cpp, ra2_enh_*).
 // ---------------------------------------------------------------------------------------------
 extern "C" void ra2port_native_page(int on);          // port/src/native_dialogs.cpp
+extern "C" void ra2port_native_page_rows(int rows);   // the same: the rows the template holds
 extern "C" int ra2_enh_rows(void);
 extern "C" const char *ra2_enh_label(int);
 extern "C" const char *ra2_enh_help(int);
@@ -39,7 +40,7 @@ extern "C" void ra2_enh_accept(void);
 namespace OwnerDraw { bool __fastcall WS_Save_Dialog_Values(HWND dialog); }   // RA2 0x005E5FC0: the column slides out
 
 namespace {
-const int kEnhRows = 13;            // rows the template has (port/src/native_dialogs.cpp)
+const int kEnhRows = 16;            // rows the template can have (port/src/native_dialogs.cpp: eleven, more on a touch host)
 const int kEnhLabel = 0x7F20, kEnhDropdown = 0x7F10, kEnhPresetText = 0x7F40;
 const int kEnhOriginal = 0x7F00, kEnhEnhanced = 0x7F01, kEnhOk = 0x7F02, kEnhCancel = 0x7F03;
 const int kEnhHint = 0x695, kEnhTitle = 0x694, kEnhHeading = 0x7F7E, kEnhRowHelp = 0x7F70;
@@ -143,6 +144,7 @@ void RB_Run_Enhancements(HWND options)
 		fprintf(stderr, "enhancements: the Options column %s\n", slid ? "slid out" : "did not slide out");
 		ShowWindow(options, SW_HIDE);
 	}
+	ra2port_native_page_rows(Enh_Count());
 	ra2port_native_page(1);
 	HWND dialog = OwnerDraw::Begin_Dialog(IDD_OPT_MAIN, (DLGPROC)RB_Enhancements_Proc);
 	ra2port_native_page(0);

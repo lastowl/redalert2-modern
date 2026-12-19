@@ -5,7 +5,7 @@
 //   tap                         left click
 //   swipe over the map          map pan (ra2_native_scroll_map)
 //   swipe over the sidebar      mouse wheel (the sidebar scroll)
-//   hold ~400 ms, then drag     left button held: a selection box
+//   hold ~400 ms, then drag     left button held: a selection box (the hold's time: set_hold_ms)
 //   hold ~400 ms on the map, release without moving   right click
 //   hold ~400 ms on the sidebar (a cameo)              right click at once
 //   hold ~400 ms on a command-bar team button          right click, then left click: the team
@@ -41,6 +41,9 @@ struct Output {
 // host's Zoom gestures, in play): it zooms only, never pans or clicks. Each finger's window point
 // (points) is given beside its game pixel so the span does not follow the zoom it makes.
 void set_pinch(bool on);
+// The hold's time (Enhancements > Long press time; 400 ms by default): a finger held still this
+// long is a hold (the selection box after a drag, a right click when released, a cameo's right click).
+void set_hold_ms(int ms);
 void set_window_point(float wx, float wy);
 
 // The game picture's size in game pixels and the sidebar's left edge (no sidebar: <= 0).

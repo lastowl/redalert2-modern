@@ -104,6 +104,11 @@ void skip_button_show(bool show);
 void keys_button_create(void *native_window, void (*tapped)());
 void keys_button_show(bool show);
 void keys_button_set(bool on);
+// Apple Pencil Pro squeezes (iOS 17.5+, UIPencilInteraction on the game view): `squeezed` gets the
+// phase (0 began, 1 changed, 2 ended, 3 cancelled) and, while the pencil hovers, its window point
+// (points), on the main thread. A second call (the one-game app after a swap) replaces the callback.
+// Nothing elsewhere.
+void pencil_squeeze_watch(void *native_window, void (*squeezed)(int, bool, double, double));
 // The Keys button's place in window points (lane C12; the host decides it clear of the menu's
 // art: host.cpp keys_rect). Narrower than the full capsule, it shows its symbol alone.
 void keys_button_place(Rect r);

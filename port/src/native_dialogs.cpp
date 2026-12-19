@@ -76,6 +76,7 @@ std::vector<unsigned char> options_dialog()
 // Network and Enhancements slots) and Cancel in the bottom slot (318,257, as its Cancel);
 // 0x005E6860 and 0x005E72C0 list them for the column (native fixups). Texts are set by
 // the page's procedure (link/native_enhancements.cpp); the template's are empty.
+int page_rows = 11;     // the rows the page asks for (ra2port_native_page_rows)
 std::vector<unsigned char> enhancements_dialog()
 {
     Builder out;
@@ -93,8 +94,12 @@ std::vector<unsigned char> enhancements_dialog()
     };
     item(0x694, 0x82, kTitle, 318, 1, 108, 10, "");                    // the title box
     item(0x7F7E, 0x82, kHeading, 10, 10, 298, 10, "");
-    for (int i = 0; i < 13; ++i) {                  // up to thirteen rows (lane C16: Mod; A3: In-game menu size, Phone sidebar); unused ones are hidden
-        int y = 32 + 18 * i;                        // an open list (four values) covers the next rows until closed (21 apart for eleven)
+    // Up to eleven rows 21 apart (lane C16: Mod); unused ones are hidden. More rows (a touch host's own
+    // rows, issue 15) come closer together, the last where the eleventh was.
+    int count = page_rows > 11 ? page_rows : 11;
+    int pitch = count > 11 ? 210 / (count - 1) : 21;
+    for (int i = 0; i < count; ++i) {
+        int y = 32 + pitch * i;                     // an open list (four values) covers the next rows until closed
         item(0x7F20 + i, 0x82, kLabel, 25, y, 120, 10, "");
         item(0x7F10 + i, 0x85, kDropdown, 150, y - 2, 120, 74, "");
     }
@@ -121,8 +126,10 @@ const void *resource(uintptr_t type, uintptr_t name, size_t *size)
     if (type != 5) return nullptr;
     static std::vector<unsigned char> options, page;
     std::vector<unsigned char> *t = nullptr;
+    static int page_built_rows = 0;
     if (name == 0xD5 && page_open) {
-        if (page.empty()) page = enhancements_dialog();
+        if (page.empty() || page_built_rows != page_rows) page = enhancements_dialog();
+        page_built_rows = page_rows;
         t = &page;
     } else if (name == 0xD5) {
         if (options.empty()) options = options_dialog();
@@ -139,3 +146,9 @@ const void *resource(uintptr_t type, uintptr_t name, size_t *size)
 // The Enhancements page asks for its template under 0xD5 while this is set
 // (link/native_enhancements.cpp, around its dialog creation).
 extern "C" void ra2port_native_page(int on) { ra2port::native_dialogs::page_open = on != 0; }
+// The rows the Enhancements page shows (its glue, before the page is created): the template holds
+// at least eleven, more when asked (at most 16).
+extern "C" void ra2port_native_page_rows(int rows)
+{
+    ra2port::native_dialogs::page_rows = rows < 11 ? 11 : rows > 16 ? 16 : rows;
+}

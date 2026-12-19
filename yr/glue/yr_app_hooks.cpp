@@ -11,6 +11,8 @@
 //     else 0, for the touch host's hold on a team button (platform/sdl/touch.cpp): the bar's buttons
 //     (tab.cpp FUN_006CFD40, gamemd.exe's button of a command; Team01..Team03 commands
 //     DAT_00B0CC20..DAT_00B0CD28) while the bar is open (TabClass::ThumbActive), as the RA2 hook.
+//   ra2_native_command: the touch toolbar's Stop, Scatter and Base (platform/sdl/host.cpp):
+//     a command of AllCommands by unique name.
 //   ra2_native_save_settings: RA2MD.INI saved as the main menu's Exit Game does
 //     (GameOptionsClass::Save_Settings).
 //   yr_native_main_loop / yr_native_play_over (fixups.json, conquer.cpp's game loop): the host's
@@ -32,6 +34,9 @@
 #include "convert.h"
 #include "scenario.h"
 #include "session.h"
+#include "command.h"
+#include "_command.h"
+#include "conquer.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -454,4 +459,20 @@ extern "C" int ra2_native_sidebar_layout(int * r, int max_slots)
 		r[15 + 4 * s] = b.Height;
 	}
 	return n;
+}
+
+// ra2_native_command: the touch toolbar's commands, as the RA2 hook (ra2/glue/mainloop_native.inc):
+// a keyboard command by its unique name (AllCommands, Execute with key 0). On the game's thread; nothing while input is locked (IgnoreInput).
+extern "C" int ra2_native_command(const char * name)
+{
+	if (!name) return 0;
+	if (IgnoreInput) return 1;
+	for (int i = 0; i < AllCommands.Count(); ++i) {
+		CommandClass const * command = AllCommands[i];
+		if (command && !strcmp(command->Get_Unique_Name(), name)) {
+			command->Execute(0);
+			return 1;
+		}
+	}
+	return 0;
 }
