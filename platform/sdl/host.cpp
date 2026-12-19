@@ -710,9 +710,9 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
 // buttons (each a region of the picture, its frame cut off and its icon added onto the bar so the icon's black falls
 // away: its own art and its own clicks), a thin divider, then the touch controls (toggle_rect: Fire, Move, Add, Keys,
 // Esc) drawn as icons in the same weight. Closed by the handle, the handle alone is there.
-// The game's command buttons are 49x24 (Yuri's Revenge) or 54x26 (Red Alert 2) pictures with a frame of lines at the
+// The game's command buttons are 52x32 pictures with a frame of lines at the
 // top and bottom; kBarCut is what is cut away (left, top, right, bottom game pixels) to leave the icon.
-constexpr int kBarCut[4] = {2, 6, 2, 5};
+constexpr int kBarCut[4] = {2, 8, 2, 6};
 template <typename Add>
 void layout_native_bar(double bar_h, double right, Add add)
 {
@@ -2616,10 +2616,10 @@ SDL_Color native_accent(int a = 255)
     static const SDL_Color c[3] = {{64, 150, 255, 255}, {236, 66, 52, 255}, {170, 92, 245, 255}};
     return nt::alpha(c[native_side()], a);
 }
-// The icons' colours: the game's own command-bar icons' (sampled): the Allies' blue, the Soviets' gold, Yuri's violet.
+// The icons' colours: the game's own command-bar icons' (sampled): the Allies' blue, the Soviets' and Yuri's gold.
 SDL_Color native_icon(int a = 255)
 {
-    static const SDL_Color c[3] = {{120, 190, 255, 255}, {240, 200, 80, 255}, {206, 150, 255, 255}};
+    static const SDL_Color c[3] = {{120, 190, 255, 255}, {240, 200, 80, 255}, {240, 200, 80, 255}};
     return nt::alpha(c[native_side()], a);
 }
 const SDL_Color kInk = {236, 240, 244, 255}, kInkDim = {146, 154, 164, 255}, kInkOff = {86, 92, 100, 255};
