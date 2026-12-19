@@ -28,6 +28,7 @@
 #include "saveload.h"
 #include "mouse.h"
 #include "shapebtn.h"
+#include "scenario.h"
 #include "session.h"
 
 #include <stdio.h>
@@ -299,6 +300,19 @@ int Yr_Cameo_Rows(int rows)
 {
 	int cap = ra2_enh_cameo_rows_cap();
 	return cap > 0 && cap < rows ? cap : rows;
+}
+// Native touch (lane A3, platform/sdl/host.cpp native panel): what the host draws itself. o: the radar's place
+// (RadX, RadY, RadWidth, RadHeight, game pixels), the money shown, the power output and drain, the player's side
+// (0 Allied, 1 Soviet, 2 Yuri). Returns 0 out of play. NOT original code.
+extern "C" int ra2_native_sidebar_info(int * o)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
+	o[0] = Map.RadarRect.X; o[1] = Map.RadarRect.Y; o[2] = Map.RadarRect.Width; o[3] = Map.RadarRect.Height;
+	o[4] = PlayerPtr->Available_Money();
+	o[5] = PlayerPtr->Power;
+	o[6] = PlayerPtr->Drain;
+	o[7] = Scen->PlayerSideIndex;
+	return 1;
 }
 static int touch_sidebar_queue[8];
 static int touch_sidebar_queued = 0;

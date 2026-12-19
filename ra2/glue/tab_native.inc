@@ -74,6 +74,24 @@ int RB_Cameo_Rows(int rows)
 	int cap = ra2_enh_cameo_rows_cap();
 	return cap > 0 && cap < rows ? cap : rows;
 }
+#include "house.h"
+void RB_Radar_Rect(int * r)
+{
+	r[0] = Map.RadarRect.X; r[1] = Map.RadarRect.Y; r[2] = Map.RadarRect.Width; r[3] = Map.RadarRect.Height;
+}
+// Native touch (lane A3, platform/sdl/host.cpp native panel): what the host draws itself. o: the radar's place
+// (RadX, RadY, RadWidth, RadHeight, game pixels), the money shown, the power output and drain, the player's side
+// (0 Allied, 1 Soviet, 2 Yuri). Returns 0 out of play. NOT original code.
+extern "C" int ra2_native_sidebar_info(int * o)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
+	RB_Radar_Rect(o);
+	o[4] = PlayerPtr->Available_Money();
+	o[5] = PlayerPtr->Power;
+	o[6] = PlayerPtr->Drain;
+	o[7] = (Scen->IsGDI ? 0 : 1);
+	return 1;
+}
 static int rb_touch_sidebar_queue[8];
 static int rb_touch_sidebar_queued = 0;
 extern "C" int ra2_native_sidebar_state(int * s)

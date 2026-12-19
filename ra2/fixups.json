@@ -2265,6 +2265,12 @@
    "old": "\treturn (SidebarRect.Y + SidebarRect.Height - StripTop - extra - 7) / 50;\n",
    "new": "\treturn RB_Cameo_Rows((SidebarRect.Y + SidebarRect.Height - StripTop - extra - 7) / 50);\n",
    "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/tab_native.inc RB_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
+  },
+  {
+   "file": "hdr/radar.h",
+   "old": "\t\tfriend class BeaconClass; // RA2: Draw_On_Radar (0x0042DE20) reads RadarRect\n",
+   "new": "\t\tfriend class BeaconClass; // RA2: Draw_On_Radar (0x0042DE20) reads RadarRect\n\t\tfriend void RB_Radar_Rect(int * r);   // NATIVE (lane A3): glue/tab_native.inc, the touch sidebar's radar well\n",
+   "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the host shows the radar's picture in its own well, so it needs where the radar is drawn (RadarRect, private)."
   }
  ]
 }

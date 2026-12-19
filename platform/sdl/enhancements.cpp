@@ -78,7 +78,7 @@ const std::vector<Row> &rows()
         // Lane A3 (user, 2026-12-18, the Mi 9: the sidebar's tabs, Repair and Sell about 3 mm even at 1.5x): large
         // buttons beside the sidebar for its tabs, Repair, Sell, Power and paging (host.cpp strip_rect; the games'
         // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
-        {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar for its tabs, Repair, Sell, Power and scrolling.",
+        {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar, the sidebar as a touch panel, or a touch sidebar of its own.",
          {"off", "strip", "panel", "native"}, {"Off", "Button strip", "Touch sidebar", "Native touch"}, true},
         // Lane C16 (user, 2026-11-14): Shift with a click on a build icon in the sidebar queues
         // five of it, Shift with a right click removes five (link/native_queue_five.cpp). Only
@@ -304,7 +304,9 @@ extern "C" int ra2_enh_phone_bar(void)
     return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "panel" ? 2 : current["phonebar"] == "native" ? 3 : 0;
 }
 // The touch sidebar's width in points (lane A3, host.cpp panel layout; main.cpp narrows the game by it): 0 without.
-extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : ra2_enh_phone_bar() == 3 ? 184 : 0; }
+extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : ra2_enh_phone_bar() == 3 ? 172 : 0; }
+// Native touch's command bar height in points (host.cpp layout_native_bar; main.cpp leaves the map that much less tall).
+extern "C" int ra2_enh_bar_points(void) { return ra2_enh_phone_bar() == 3 ? 40 : 0; }
 // Native touch (lane A3, the user 2026-12-19: "the menu ... as close to original as possible, just the changes to make
 // it more touch friendly"): the original sidebar in its own order, larger, in the panel (host.cpp layout_native). The
 // cameo rows the panel shows (host.cpp, 0 for the game's own count): both games' SidebarClass::Max_Visible keep to it
