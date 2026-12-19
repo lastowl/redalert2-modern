@@ -690,7 +690,14 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     y += row + m;
     // The cameo cells, two across at the game's 60x48 (as large as the width allows), as many rows as fit.
     double aspect = slots > 0 && lay[14] > 0 && lay[15] > 0 ? (double)lay[15] / lay[14] : 48.0 / 60;
-    double cw = (iw - m) / 2, ch = cw * aspect, avail = Y + H - m - y;
+    // Clear of the screen's foot: 10 points (a phone's rounded corners; the Mi 9 clipped the last row's foot), more if
+    // the system keeps a bottom inset (SDL_GetWindowSafeArea).
+    double foot = 10 * k;
+    SDL_Rect safe;
+    int win_w = 0, win_h = 0;
+    if (window && SDL_GetWindowSafeArea(window, &safe) && SDL_GetWindowSize(window, &win_w, &win_h) && win_h > 0)
+        foot = SDL_max(foot, (win_h - (safe.y + safe.h)) * k * (usable.h / win_h) / k);
+    double cw = (iw - m) / 2, ch = cw * aspect, avail = Y + H - foot - y;
     // As many rows as fit with cells at least 56 points wide; the cells then as large as those rows allow.
     int rows = (int)((avail + m) / (56 * k * aspect + m));
     if (rows < 1) rows = 1;
