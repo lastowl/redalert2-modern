@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The app around the game (lane A1). Nothing native is built here: build.sh android builds libmain.so with CMake
+// (the same build as the other platforms') and passes its folder and the SDL source in:
+//   -Pra2.nativeLibs=<folder holding arm64-v8a/libmain.so and libc++_shared.so (the two-game app: and
+//                     libra2-engine.so, libyr-engine.so)>
+//   -Pra2.sdlSource=<the SDL 3.4.2 source>   (SDL's own Java classes, read from there: not copied into the repo)
+//   -Pra2.res=<generated resources: the launcher icon, made from packaging/icon/ra2-ios.png>
+//   -Pra2.versionName=<the project's version>
+plugins {
+    id 'com.android.application'
+}
+
+def nativeLibs = project.findProperty('ra2.nativeLibs') ?: "${rootDir}/../build/android/apk-libs"
+def sdlSource = project.findProperty('ra2.sdlSource') ?: "${rootDir}/../toolchains/SDL3-3.4.2"
+def generatedRes = project.findProperty('ra2.res') ?: "${rootDir}/../build/android/apk-res"
+
+android {
+    namespace = 'io.github.ra2native'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = project.findProperty('ra2.applicationId') ?: 'io.github.ra2native.RA2'
+        minSdk = 28
+        targetSdk = 37
+        versionCode = 1
+        versionName = project.findProperty('ra2.versionName') ?: '0.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main {
+            java.srcDirs += "${sdlSource}/android-project/app/src/main/java"
+            jniLibs.srcDirs = [nativeLibs]
+            res.srcDirs += generatedRes
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = false
+            // The players' builds are signed outside the repository (no key in Git); a local release build
+            // takes the debug key so it installs.
+            signingConfig = signingConfigs.debug
+        }
+    }
+    packaging {
+        // The game's own symbols stay in the .so (crash reports name them): no stripping.
+        jniLibs {
+            keepDebugSymbols += ['**/libmain.so', '**/libra2-engine.so', '**/libyr-engine.so']
+            // Extracted at install (the native library folder): the two-game app copies an engine's file for each
+            // start (yr/combined/one_game.cpp), which it cannot read from inside the APK.
+            useLegacyPackaging = true
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}

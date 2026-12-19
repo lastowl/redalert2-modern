@@ -32,14 +32,23 @@ if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
   set(CMAKE_OSX_ARCHITECTURES arm64)
 endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-# Lane L1: the native x86_64 Linux build (cmake/linux.cmake).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# Lane L1: the native x86_64 Linux build (cmake/linux.cmake). Android (lane A1; the NDK's toolchain file, arm64-v8a) is
+# the same ELF build on bionic: RA2_LINUX and RA2_ANDROID are both on there.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
   set(RA2_LINUX ON)
-  # libc++ for every C++ object and the link (the port, the host, the glue and the units alike, so the C++ names they
-  # share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py, lane L2).
-  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
-  add_link_options(-stdlib=libc++)
+  if(ANDROID)
+    # The NDK links libc++ already (ANDROID_STL=c++_shared): no -stdlib options.
+    set(RA2_ANDROID ON)
+  else()
+    # libc++ for every C++ object and the link (the port, the host, the glue and the units alike, so the C++ names
+    # they share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py,
+    # lane L2).
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
+    add_link_options(-stdlib=libc++)
+    set(RA2_ANDROID OFF)
+  endif()
 else()
+  set(RA2_ANDROID OFF)
   set(RA2_LINUX OFF)
 endif()
 
@@ -54,7 +63,8 @@ if(RA2_SDL_SOURCE)
   # both games draw in): SDL3::SDL3 is then the shared library; the static one stays for the link closure. The Mac
   # links SDL3::SDL3 as the shared library always (libSDL3.0.dylib, bundled by packaging/make_app.sh), the same shape as
   # Homebrew's. iOS links one executable, so SDL stays static there.
-  if((WIN32 AND RA2_NATIVE_COMBINED) OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+  # Android's two-game app (lane A1) shares one libSDL3.so the same way (its host libmain.so and the two engines).
+  if((WIN32 AND RA2_NATIVE_COMBINED) OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR (ANDROID AND RA2_NATIVE_COMBINED))
     set(SDL_SHARED ON CACHE BOOL "" FORCE)
   else()
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -98,6 +108,10 @@ if(RA2_LINUX)
   list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_apple\\.cpp$")   # lane L1: os_linux.cpp is Linux's
 endif()
 add_library(ra2_port STATIC ${RA2_PORT_SOURCES})
+if(RA2_ANDROID)
+  # Android (lane A3): host_android.cpp sends stderr to the system log (liblog) in every library that links the port.
+  target_link_libraries(ra2_port INTERFACE log)
+endif()
 target_include_directories(ra2_port PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/port/include")
 target_compile_options(ra2_port PRIVATE -Wall -Wno-unused-parameter -Wno-unused-function)
 if(WIN32)
@@ -126,6 +140,8 @@ if(APPLE)
   set_source_files_properties(platform/sdl/host_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 elseif(WIN32)
   list(APPEND ra2_host_sources platform/win/host_win.cpp)
+elseif(RA2_ANDROID)
+  list(APPEND ra2_host_sources platform/android/host_android.cpp)   # lane A1: the host's Android services
 elseif(RA2_LINUX)
   list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
 endif()
@@ -139,7 +155,9 @@ endif()
 # cmake/linux.cmake).
 if(APPLE OR RA2_LINUX)
   set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive")
-  if(RA2_LINUX)
+  if(RA2_ANDROID)
+    set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/android")
+  elseif(RA2_LINUX)
     set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/linux")
   endif()
   set(ra2_libarchive_sources
@@ -226,6 +244,11 @@ if(RA2_NATIVE_YR)
     target_compile_options(ra2_dialect BEFORE INTERFACE
       "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/dialect_linux.hpp>")
     target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return>")
+    if(RA2_ANDROID)
+      # Android (lane A1), as ra2_probe.py --target android: char signed as the game expects (unsigned on Linux arm64),
+      # char16_t and char32_t keywords for the NDK's libc++.
+      target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fsigned-char;-fms-compatibility-version=19>")
+    endif()
   endif()
   # The host's Apple frameworks and zlib, and what link_closure.py counts as system.
   if(WIN32)

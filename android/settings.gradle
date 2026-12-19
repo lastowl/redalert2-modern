@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Android app (lane A1): a thin Gradle project around the game build.sh makes with CMake (libmain.so).
+// build.sh android runs it; see docs/ANDROID.md.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'RA2Native'
+include ':app'

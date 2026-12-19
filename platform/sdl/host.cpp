@@ -381,7 +381,8 @@ int virtual_key(SDL_Keycode k)
     case SDLK_BACKSPACE: return 0x08; case SDLK_TAB: return 0x09; case SDLK_RETURN: return 0x0D;
     case SDLK_LSHIFT: case SDLK_RSHIFT: return 0x10; case SDLK_LCTRL: case SDLK_RCTRL: return 0x11;
     case SDLK_LALT: case SDLK_RALT: return 0x12; case SDLK_PAUSE: return 0x13; case SDLK_CAPSLOCK: return 0x14;
-    case SDLK_ESCAPE: return 0x1B; case SDLK_SPACE: return 0x20; case SDLK_PAGEUP: return 0x21;
+    // Android's Back (SDL_ANDROID_TRAP_BACK_BUTTON, android/app's manifest; lane A1) is the game's Escape.
+    case SDLK_ESCAPE: case SDLK_AC_BACK: return 0x1B; case SDLK_SPACE: return 0x20; case SDLK_PAGEUP: return 0x21;
     case SDLK_PAGEDOWN: return 0x22; case SDLK_END: return 0x23; case SDLK_HOME: return 0x24;
     case SDLK_LEFT: return 0x25; case SDLK_UP: return 0x26; case SDLK_RIGHT: return 0x27; case SDLK_DOWN: return 0x28;
     case SDLK_INSERT: return 0x2D; case SDLK_DELETE: return 0x2E;
@@ -930,6 +931,9 @@ void update_layout()
     SDL_GetWindowSize(window, &ww, &wh);
     usable = hostos::Rect{0, 0, (double)ww, (double)wh};
     void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#ifdef __ANDROID__
+    native = window;     // hostos::usable_rect: the window less the cut-out and rounded corners (lane A3)
+#endif
     hostos::Rect r;
     bool device = native && hostos::usable_rect(native, &r);
     if (device && r.w > 0 && r.h > 0) usable = r;

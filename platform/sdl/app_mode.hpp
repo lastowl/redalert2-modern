@@ -21,7 +21,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
-#include <execinfo.h>
+#include "ra2port/backtrace_port.hpp"   // <execinfo.h>, or its Android stand-in
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -408,10 +408,24 @@ void recover_import() { gamefiles::recover_import(game_data_dir()); }
 // (the previous files are kept then).
 std::string import_game_files(std::string source)
 {
-    return gamefiles::import_game_files(source, support_dir(), game_data_dir(), kHostGame, kImportBothGames,
-                                        hostos::exclude_from_backup);
+    // Android (lane A1; host_android.cpp): the picker's copy of the chosen folder, in the app's own files. Its files
+    // are moved into GameData and the copy is removed, whatever the import's outcome.
+    std::string staged = support_dir() + "/ImportSource";
+    bool own_copy = source == staged;
+    std::string error = gamefiles::import_game_files(source, support_dir(), game_data_dir(), kHostGame, kImportBothGames,
+                                                     hostos::exclude_from_backup, own_copy);
+    if (own_copy) gamefiles::remove_tree(staged);
+    return error;
 }
 
+// Where the import's folder might be, in its prompt (Android: lane A1).
+#ifdef __ANDROID__
+#define RA2_IMPORT_WHERE "for example copied to this device's Download folder or on a USB drive"
+#define RA2_IMPORT_WHERE_TAIL "copied to this device's Download folder or on a USB drive"
+#else
+#define RA2_IMPORT_WHERE "for example on a Mac shared in Files or copied to On My iPhone"
+#define RA2_IMPORT_WHERE_TAIL "a Mac shared in Files or copied to On My iPhone"
+#endif
 struct ImportPick { bool done = false; std::string path, error; };
 void import_picked(void *user, const char *path)
 {
@@ -454,23 +468,23 @@ bool setup_imported(void *native_window, bool force, std::string &data_dir, std:
         if (kHostGame == ra2build::Game::yr && imported_problem(dir, ra2build::Game::ra2).empty())
             prompt = "Yuri's Revenge needs its own files once. Your Red Alert 2 files are already imported: choose "
                      "the folder where Yuri's Revenge is installed (it holds ra2md.mix and gamemd.exe), for example on "
-                     "a Mac shared in Files or copied to On My iPhone.\n\nThe app adds Yuri's Revenge's data files "
+                     RA2_IMPORT_WHERE_TAIL ".\n\nThe app adds Yuri's Revenge's data files "
                      "(about 1 GB) to the ones it has and never changes the folder.";
         else
             prompt = "Red Alert 2 and Yuri's Revenge need your game files once. Choose the folder where Red Alert 2 "
                      "is installed, with Yuri's Revenge if you have it (it holds ra2.mix and game.exe, and ra2md.mix "
-                     "and gamemd.exe), for example on a Mac shared in Files or copied to On My iPhone.\n\nThe app "
+                     "and gamemd.exe), " RA2_IMPORT_WHERE ".\n\nThe app "
                      "copies the games' data files (about 1 GB for each game) into its own storage and never changes "
                      "the folder.";
 #endif
         if (prompt.empty()) prompt = kHostGame == ra2build::Game::yr
                     ? "Yuri's Revenge needs your game files once. Choose the folder where Red Alert 2 and Yuri's Revenge "
-                      "are installed (it holds ra2md.mix and gamemd.exe), for example on a Mac shared in Files or copied to "
-                      "On My iPhone.\n\nThe app copies the game's data files (about 2 GB) into its own storage and never "
+                      "are installed (it holds ra2md.mix and gamemd.exe), " RA2_IMPORT_WHERE
+                      ".\n\nThe app copies the game's data files (about 2 GB) into its own storage and never "
                       "changes the folder."
                     : "Red Alert 2 needs your game files once. Choose the folder where Red Alert 2 is "
-                      "installed (it holds ra2.mix and game.exe), for example on a Mac shared in Files or copied to "
-                      "On My iPhone.\n\nThe app copies the game's data files (about 1 GB) into its own storage and never "
+                      "installed (it holds ra2.mix and game.exe), " RA2_IMPORT_WHERE
+                      ".\n\nThe app copies the game's data files (about 1 GB) into its own storage and never "
                       "changes the folder.";
         int b = ask(kTitle, note + prompt + kDisclaimer, {"Choose Folder…", "Not Now"});
         if (b != 0) return false;

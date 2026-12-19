@@ -30,8 +30,14 @@ typedef size_t rsize_t;
 #define _OFF_T_DEFINED
 #define _OFF64_T_DEFINED
 typedef long long _off64_t;
-#ifndef __off64_t_defined   // (Linux: glibc's own, a long, from <sys/types.h> above)
+#if !defined(__off64_t_defined) && !defined(__ANDROID__)   // (Linux: glibc's own, a long, from <sys/types.h> above;
+                                                         // bionic's is always there, unguarded)
 typedef long long off64_t;
+#endif
+#if defined(__ANDROID__)
+// Android (lane A1): bionic has struct timespec and itimerspec (<time.h> above), which mingw's sys/timeb.h defines
+// unless this is set.
+#define _TIMESPEC_DEFINED 1
 #endif
 #if defined(__linux__)
 // The x86_64 Linux build (lane L2): wint_t is glibc's, from <wchar.h> (mingw's corecrt_wconio.h names it; the

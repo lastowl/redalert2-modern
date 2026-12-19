@@ -50,8 +50,13 @@ elseif(RA2_LINUX)
   # Mac's LP64 flags; the libraries the compiler's driver links, zlib and SDL3 as system exports (link_closure.py).
   set(RB_IOS OFF)
   set(RB_SDL3 SDL3::SDL3)
-  set(rb_closure_sys --target linux "--nm=${CMAKE_NM}" "--cxx=${CMAKE_CXX_COMPILER}" --system-libs ${RA2_LINUX_SYSTEM_LIBS})
-  set(rb_probe_target --target linux)
+  set(rb_closure_sys --target linux "--nm=${CMAKE_NM}" "--cxx=${CMAKE_CXX_COMPILER}" ${RA2_LINUX_CLOSURE_ARGS}
+      --system-libs ${RA2_LINUX_SYSTEM_LIBS})
+  if(RA2_ANDROID)
+    set(rb_probe_target --target android)   # lane A1: the Linux build's flags with -fsigned-char
+  else()
+    set(rb_probe_target --target linux)
+  endif()
   set(rb_layouts_target --target linux "--cxx=${CMAKE_CXX_COMPILER}")
 else()
   set(RB_IOS OFF)
@@ -191,8 +196,21 @@ add_custom_command(
           "${RB_DIR}/tools/ra2_aliases.py" "${RB_DIR}/data/aliases.tsv" "${RB_ROOT}/tools/link_closure.py"
   WORKING_DIRECTORY "${RB_GEN}" COMMAND_EXPAND_LISTS VERBATIM)
 
-add_executable(ra2-native ${rb_host_objs} $<TARGET_OBJECTS:rb_units_objs> $<TARGET_OBJECTS:rb_data_objs>
-               $<TARGET_OBJECTS:rb_glue_objs> "${RB_GEN}/link_closure.c")
+set(rb_game_objects ${rb_host_objs} $<TARGET_OBJECTS:rb_units_objs> $<TARGET_OBJECTS:rb_data_objs>
+    $<TARGET_OBJECTS:rb_glue_objs> "${RB_GEN}/link_closure.c")
+if(RA2_ANDROID)
+  # Android (lane A1): SDL's Java activity loads the game as libmain.so (SDL linked into it, static) and calls its main
+  # (android/app: RA2Activity.getMainFunction).
+  add_library(ra2-native SHARED ${rb_game_objects})
+  # (The two-game app's libmain.so is its thin host, yr/combined.cmake: this one is then only the engine's step.)
+  if(RA2_NATIVE_COMBINED)
+    set_target_properties(ra2-native PROPERTIES OUTPUT_NAME ra2-native)
+  else()
+    set_target_properties(ra2-native PROPERTIES OUTPUT_NAME main)
+  endif()
+else()
+  add_executable(ra2-native ${rb_game_objects})
+endif()
 set_source_files_properties("${RB_GEN}/link_closure.c" PROPERTIES COMPILE_OPTIONS "-O1")
 if(WIN32)
   # ra2-native.exe (console: the test runs read its output) and RA2Native.exe (GUI subsystem, the players' build) from

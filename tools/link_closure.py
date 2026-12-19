@@ -160,15 +160,26 @@ LINUX_LINKER_NAMES = {'_GLOBAL_OFFSET_TABLE_', '_DYNAMIC', '__dso_handle', '__eh
                       '__preinit_array_end', '__rela_iplt_start', '__rela_iplt_end', '_TLS_MODULE_BASE_'}
 
 
-def linux_system_exports(cxx='clang++', libs=()):
+# Android (lane A1): bionic's libraries and the NDK's (their stubs in the sysroot, for the API level the build
+# targets), libc++_shared (ANDROID_STL=c++_shared) and the libraries SDL links; the startup objects of a shared
+# library, the NDK's unwinder and its builtins.
+ANDROID_SHARED = ['libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libandroid.so', 'libz.so', 'libc++_shared.so',
+                  'libOpenSLES.so', 'libaaudio.so', 'libGLESv1_CM.so', 'libGLESv2.so', 'libGLESv3.so', 'libEGL.so',
+                  'libvulkan.so', 'libjnigraphics.so']
+ANDROID_STATIC = ['crtbegin_so.o', 'crtend_so.o', 'libunwind.a']
+
+
+def linux_system_exports(cxx='clang++', libs=(), driver_args=(), android=False):
     """Names the Linux link's libraries define: the dynamic exports (nm -D) of the
     shared libraries CXX's driver links and of the shared libraries given, the
     defined globals of its startup objects, builtins, sanitizer runtimes and the
-    static libraries given, and the names lld makes."""
+    static libraries given, and the names lld makes. driver_args: the build's own
+    target and sysroot (Android: the NDK's clang finds the sysroot's libraries with them)."""
     def driver(*args):
-        return subprocess.run([cxx] + list(args), capture_output=True, text=True).stdout.strip()
-    shared = [driver('-print-file-name=' + l) for l in LINUX_SHARED]
-    static = [driver('-print-file-name=' + l) for l in LINUX_STATIC] + [driver('-print-libgcc-file-name')]
+        return subprocess.run([cxx] + list(driver_args) + list(args), capture_output=True, text=True).stdout.strip()
+    shared = [driver('-print-file-name=' + l) for l in (ANDROID_SHARED if android else LINUX_SHARED)]
+    static = ([driver('-print-file-name=' + l) for l in (ANDROID_STATIC if android else LINUX_STATIC)] +
+              [driver('-print-libgcc-file-name')])
     # A sanitizer build (-fsanitize=address/undefined) links the toolchain's static
     # runtime: its entry points are not unrecovered code.
     runtime = driver('-print-runtime-dir')
@@ -355,6 +366,9 @@ def main():
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     ap.add_argument('--sysroot', default='', help='Windows: the mingw-w64 sysroot (<llvm-mingw>/x86_64-w64-mingw32)')
     ap.add_argument('--cxx', default='clang++', help="Linux: the build's C++ compiler (its driver finds the system libraries)")
+    ap.add_argument('--android', action='store_true', help="with --target linux: Android's (bionic's and the NDK's) libraries")
+    ap.add_argument('--driver-arg', action='append', default=[],
+                    help="Linux: an argument --cxx needs to find the build's libraries (Android: --target=, --sysroot=)")
     args = ap.parse_args()
     global DATA_FROM
     DATA_FROM = args.data_from
@@ -374,7 +388,7 @@ def main():
     if args.target == 'windows':
         system = windows_system_exports(args.sysroot, args.system_libs)
     elif args.target == 'linux':
-        system = linux_system_exports(args.cxx, [l for l in args.system_libs if l])
+        system = linux_system_exports(args.cxx, [l for l in args.system_libs if l], args.driver_arg, args.android)
     else:
         system = system_exports(args.sdk, args.frameworks, [l for l in args.system_libs if l])
         # No SDL among the system libraries (none given and no Homebrew sdl3): every SDL call

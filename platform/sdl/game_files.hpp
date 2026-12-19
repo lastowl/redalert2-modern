@@ -234,15 +234,18 @@ inline void recover_import(std::string const &dir)
 // both_games (the one-game app, lane Y9): a file imported before that is the same as the folder's
 // is linked, not copied again, and the files imported before that the folder does not have are
 // kept (the Red Alert 2 import, then a folder with Yuri's Revenge's files). exclude_from_backup:
-// the platform's call for the finished folder (the user can import the files again).
+// the platform's call for the finished folder (the user can import the files again). move_files
+// (Android, lane A1): source is the app's own copy of the chosen folder (the system picker gives no
+// path to read), in the same volume: its files are moved, not copied a second time.
 inline std::string import_game_files(std::string source, std::string const &support, std::string const &dir,
-                                     ra2build::Game game, bool both_games, void (*exclude_from_backup)(const char *))
+                                     ra2build::Game game, bool both_games, void (*exclude_from_backup)(const char *),
+                                     bool move_files = false)
 {
     while (source.size() > 1 && source.back() == '/') source.pop_back();
     std::string staging = dir + ".importing", previous = dir + ".previous";
     char real_source[PATH_MAX], real_support[PATH_MAX];
     make_dirs(support);
-    if (realpath(source.c_str(), real_source) && realpath(support.c_str(), real_support) &&
+    if (!move_files && realpath(source.c_str(), real_source) && realpath(support.c_str(), real_support) &&
         !strncmp(real_source, real_support, strlen(real_support)))
         return "choose a folder outside the app's own files";
     remove_tree(staging);
@@ -272,7 +275,9 @@ inline std::string import_game_files(std::string source, std::string const &supp
             ++files;
             continue;
         }
-        if (!copy_file(source + "/" + kv.second, staging + "/" + kv.first)) problem = "copying " + kv.second + " failed (" + strerror(errno) + ")";
+        bool moved = move_files && rename((source + "/" + kv.second).c_str(), (staging + "/" + kv.first).c_str()) == 0;
+        if (!moved && !copy_file(source + "/" + kv.second, staging + "/" + kv.first))
+            problem = "copying " + kv.second + " failed (" + strerror(errno) + ")";
         struct stat st;
         if (stat((staging + "/" + kv.first).c_str(), &st) == 0) bytes += st.st_size;
         ++files;

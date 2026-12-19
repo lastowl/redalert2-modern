@@ -853,6 +853,11 @@ int main(int argc, char **argv)
         setenv("SDL_AUDIO_DRIVER", "dummy", 0);
         ra2port_run_to(run_to, run_seconds);
     }
+#ifdef __ANDROID__
+    // Landscape only (lane A3): without the hint SDL picks the orientation from the window's size, and a start behind
+    // the lock screen (an upright window) locked the app upright, over the manifest's landscape.
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -1045,10 +1050,38 @@ int main(int argc, char **argv)
             // Enhancements page sizes the interface; a scale saved before is not applied.)
             for (int i = 0; i < 10; ++i) SDL_PumpEvents();     // the safe area settles with the window
             void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(app_window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#ifdef __ANDROID__
+            native = app_window;     // hostos::usable_rect: the window less the cut-out and rounded corners (lane A3)
+            // Started behind the lock screen (lane A3, the user's Mi 9): the landscape-only activity's window is upright
+            // until the phone is unlocked, and its size and cut-out (on the top edge, not a side) gave a 1416x600 game
+            // letterboxed to 2162x916. The resolution waits for the landscape window.
+            {
+                int pw = 0, ph = 0;
+                SDL_GetWindowSize(app_window, &pw, &ph);
+                if (pw < ph) {
+                    fprintf(stderr, "app: the window is upright (%dx%d): waiting for landscape\n", pw, ph);
+                    for (int waited = 0; pw < ph && waited < 600000; waited += 50) {
+                        SDL_Delay(50);
+                        SDL_PumpEvents();
+                        SDL_GetWindowSize(app_window, &pw, &ph);
+                    }
+                    for (int i = 0; i < 10; ++i) SDL_PumpEvents();
+                    fprintf(stderr, "app: the window is %dx%d\n", pw, ph);
+                }
+            }
+#endif
             hostos::Rect r;
             int ww = 0, wh = 0;
             SDL_GetWindowSize(app_window, &ww, &wh);
             if (!native || !hostos::usable_rect(native, &r)) r = hostos::Rect{0, 0, (double)ww, (double)wh};
+#ifdef __ANDROID__
+            // Android (lane A1): SDL's window size is in pixels; the screen-size rule is in points, which Android's
+            // density-independent pixels are (the display scale is the density over 160 dpi).
+            {
+                float scale = SDL_GetWindowDisplayScale(app_window);
+                if (scale > 0) r = hostos::Rect{r.x / scale, r.y / scale, r.w / scale, r.h / scale};
+            }
+#endif
             if (r.w < r.h) std::swap(r.w, r.h);     // started upright or folded: the landscape inner screen
             // Tests (Scout1274): RA2_NATIVE_USABLE_POINTS=<w>x<h> picks the resolution as if that
             // much were clear (the Duo's 944x634 on a Simulator that reports 594x432).

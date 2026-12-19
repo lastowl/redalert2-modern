@@ -73,8 +73,9 @@ bool pick_mod_source(void *native_window, void (*done)(void *user, const char *p
 // The part of the window the game may draw in and take touches from, in window
 // points (Scout1248). iOS: the whole window (lane C13: the safe-area insets and
 // reserved regions the Simulator reports are not the iPhone Duo's, which has no
-// cutout or home indicator; they are logged, not used). False where the whole
-// window is usable without asking (macOS, Windows).
+// cutout or home indicator; they are logged, not used). Android (lane A3): the window
+// less the camera cut-out and, at the sides, the rounded corners, in its pixels (native_window
+// is the SDL_Window there). False where the whole window is usable without asking (macOS, Windows).
 struct Rect { double x, y, w, h; };
 bool usable_rect(void *native_window, Rect *out);
 // Audio-session interruptions (iOS: a call, Siri, another app's audio session):
