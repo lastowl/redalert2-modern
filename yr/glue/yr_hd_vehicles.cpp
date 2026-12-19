@@ -303,13 +303,23 @@ unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep)
     if (!b || !b->Get_Buffer_End()) return nullptr;
     int length = S * w;
     row_values.resize(length);
+    keep.resize(length);
     uintptr_t start = b->Get_Buffer_Offset(Point2D(x, y - b->Bounds.Y));
+    // A row that does not reach the buffer's end needs no wrapping: read, keep and write it straight
+    // (most rows; the wrapped walk below is the same thing a value at a time).
+    if (start + (uintptr_t)length * 2 <= b->Get_Buffer_End()) {
+        unsigned short *row = (unsigned short *)start;
+        for (int i = 0; i < w; ++i)
+            for (int k = 0; k < S; ++k) row_values[S * i + k] = row[i];
+        memcpy(keep.data(), row, (size_t)length * 2);
+        memcpy(row, row_values.data(), (size_t)length * 2);
+        return row;
+    }
     uintptr_t v = start;
     for (int i = 0; i < w; ++i) {
         for (int k = 0; k < S; ++k) row_values[S * i + k] = *(unsigned short *)v;
         v = b->Wrap_Overflow(v + 2);
     }
-    keep.resize(length);
     uintptr_t q = start;
     for (int i = 0; i < length; ++i) {
         keep[i] = *(unsigned short *)q;
@@ -323,6 +333,10 @@ void row_restore(Buffer *b, unsigned short *p, Buf<uint16_t> const &keep, int le
 {
     if (!p) return;
     uintptr_t q = (uintptr_t)p;
+    if (q + (uintptr_t)length * 2 <= b->Get_Buffer_End()) {
+        memcpy(p, keep.p, (size_t)length * 2);
+        return;
+    }
     for (int i = 0; i < length; ++i) {
         *(unsigned short *)q = keep[i];
         q = b->Wrap_Overflow(q + 2);
@@ -398,28 +412,43 @@ void copy_layer(Surface &dest, int dx, int dy, Surface &source, int sx, int sy, 
 void close_shadow(Layer *l, int x0, int y0, int x1, int y1)
 {
     int W = l->w * S, X0 = S * x0, Y0 = S * y0, X1 = S * x1, Y1 = S * y1, w = X1 - X0, h = Y1 - Y0;
-    static Buf<unsigned char> mask, grown;
+    // Separable: a 3x3 dilation is a 3-wide OR along the rows, then a 3-high OR down the columns; the
+    // erosion the same with AND, where a 3x3 window reaching past the area never holds (as before).
+    static Buf<unsigned char> mask, grown, line;
     mask.resize((size_t)w * h);
     grown.resize((size_t)w * h);
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) mask[(size_t)y * w + x] = l->hd[(size_t)(Y0 + y) * W + X0 + x] != 0;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            unsigned char any = 0;
-            for (int j = y - 1; j <= y + 1 && !any; ++j)
-                for (int i = x - 1; i <= x + 1; ++i)
-                    if (i >= 0 && j >= 0 && i < w && j < h && mask[(size_t)j * w + i]) { any = 1; break; }
-            grown[(size_t)y * w + x] = any;
+    line.resize((size_t)w * h);
+    for (int y = 0; y < h; ++y) {
+        const uint16_t *src = &l->hd[(size_t)(Y0 + y) * W + X0];
+        unsigned char *m = &mask[(size_t)y * w];
+        for (int x = 0; x < w; ++x) m[x] = src[x] != 0;
+    }
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *m = &mask[(size_t)y * w];
+        unsigned char *o = &line[(size_t)y * w];
+        for (int x = 0; x < w; ++x) o[x] = (unsigned char)((x > 0 && m[x - 1]) | m[x] | (x + 1 < w && m[x + 1]));
+    }
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *a = y > 0 ? &line[(size_t)(y - 1) * w] : nullptr, *b = &line[(size_t)y * w],
+                            *c = y + 1 < h ? &line[(size_t)(y + 1) * w] : nullptr;
+        unsigned char *g = &grown[(size_t)y * w];
+        for (int x = 0; x < w; ++x) g[x] = (unsigned char)((a && a[x]) | b[x] | (c && c[x]));
+    }
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *g = &grown[(size_t)y * w];
+        unsigned char *o = &line[(size_t)y * w];
+        for (int x = 0; x < w; ++x) o[x] = (unsigned char)(x > 0 && x + 1 < w && g[x - 1] && g[x] && g[x + 1]);
+    }
+    for (int y = 1; y + 1 < h; ++y) {
+        const unsigned char *a = &line[(size_t)(y - 1) * w], *b = &line[(size_t)y * w], *c = &line[(size_t)(y + 1) * w];
+        const unsigned char *m = &mask[(size_t)y * w];
+        uint16_t *dst = &l->hd[(size_t)(Y0 + y) * W + X0];
+        bool own_row = (Y0 + y) % S == 0;
+        for (int x = 1; x + 1 < w; ++x) {
+            if (own_row && (X0 + x) % S == 0) continue;         // the 1x render's own pixel
+            if (a[x] && b[x] && c[x] && !m[x]) dst[x] = 1;
         }
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            if ((X0 + x) % S == 0 && (Y0 + y) % S == 0) continue;         // the 1x render's own pixel
-            unsigned char all = 1;
-            for (int j = y - 1; j <= y + 1 && all; ++j)
-                for (int i = x - 1; i <= x + 1; ++i)
-                    if (i < 0 || j < 0 || i >= w || j >= h || !grown[(size_t)j * w + i]) { all = 0; break; }
-            if (all && !mask[(size_t)y * w + x]) l->hd[(size_t)(Y0 + y) * W + X0 + x] = 1;
-        }
+    }
 }
 
 // The Nx frame budget (3x only): the Nx work a picture costs, averaged over windows of 60 pictures;
