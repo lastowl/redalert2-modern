@@ -982,6 +982,23 @@ LRESULT DispatchMessageA(const MSG *msg)
     if (target == main_hwnd && msg->message >= 0x0200 && msg->message <= 0x020A && !dialog_windows.empty()) {
         POINT p = {(LONG)(int16_t)(msg->lParam & 0xFFFF), (LONG)(int16_t)((msg->lParam >> 16) & 0xFFFF)};
         HWND at = capture_hwnd ? capture_hwnd : ra2port_window_at(p, true);
+        // Phone-test diagnostics (the Mi 9's stuck Skirmish Score Continue, 2026-12-19; not for upstream): one line a
+        // button press or release in a dialog, where it goes, who has the capture, the dialog on top. Rate-limited.
+        if (msg->message == 0x0201 || msg->message == 0x0202) {
+            static int lines = 0;
+            static auto window_start = std::chrono::steady_clock::now();
+            auto now = std::chrono::steady_clock::now();
+            if (now - window_start > std::chrono::seconds(10)) { window_start = now; lines = 0; }
+            if (++lines <= 20) {
+                Window *aw = win(at), *cw = win(capture_hwnd);
+                HWND top_dialog = nullptr;
+                for (HWND d : dialog_windows) { Window *dw = win(d); if (dw && dw->visible) top_dialog = d; }
+                fprintf(stderr, "dialog-click: %s %d,%d -> %p id %d %s%s, capture %p id %d, top dialog %p (%zu dialogs)\n",
+                        msg->message == 0x0201 ? "down" : "up", (int)p.x, (int)p.y, (void *)at, aw ? (int)aw->id : -1,
+                        aw ? aw->cls.c_str() : "?", aw && !aw->enabled ? " disabled" : "", (void *)capture_hwnd,
+                        cw ? (int)cw->id : -1, (void *)top_dialog, dialog_windows.size());
+            }
+        }
         if (msg->message == 0x0201 && getenv("RA2_NATIVE_MSG_LOG")) {
             fprintf(stderr, "click %d,%d -> %p id %d\n", (int)p.x, (int)p.y, (void *)at, win(at) ? (int)win(at)->id : -1);
             for (HWND d : dialog_windows) {

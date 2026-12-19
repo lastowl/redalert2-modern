@@ -25,6 +25,7 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:enableOnBackInvokedCallback="false"
         android:hardwareAccelerated="true">
+        <profileable android:shell="true" />   <!-- phone-test: simpleperf on the Mi 9 (not for upstream) -->
         <!-- Back is the game's Escape (SDL sends SDLK_AC_BACK, which the host maps). -->
         <meta-data android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON" android:value="1" />
         <activity
