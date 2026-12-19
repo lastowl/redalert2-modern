@@ -22,6 +22,7 @@ extern "C" void ra2_enh_map_view(int, int, int, int, int, int, int, int);
 extern "C" void ra2_enh_in_play(int);
 extern "C" void ra2_enh_map_show(double, double, double, double);
 extern "C" int ra2_enh_zoom_gestures(void);
+extern "C" int ra2_enh_render_scale_on(void);   // platform/sdl/enhancements.cpp
 extern "C" void ra2_enh_set_render_scale(int);
 extern "C" void ra2_enh_set_dialog_screen(int);
 extern "C" void ra2_enh_set_dialog_box(int, int);
@@ -302,7 +303,7 @@ void RB_Map_Zoom_End(void)
 static int nominal_width = 0;
 void RB_Render_Size(int * w, int * h)
 {
-	int scale = ra2_enh_zoom_gestures() && *w >= 800 && *h >= 600 ? 2 : 1;
+	int scale = ra2_enh_render_scale_on() && *w >= 800 && *h >= 600 ? 2 : 1;
 	render_scale = scale;
 	ra2_enh_set_render_scale(scale);
 	nominal_width = *w;
