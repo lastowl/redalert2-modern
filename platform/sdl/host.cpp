@@ -1164,6 +1164,32 @@ bool strip_shown()
     return touch_ui && !system_toolbar && controls == Controls::play && pic_w > 0 && ra2_enh_phone_bar() == 1 &&
            ra2_native_sidebar_state(strip_state);
 }
+// Everything the touch sidebar (the command strip, the panel and its bar) draws from that is not the game's picture:
+// the game's sidebar state (tab, cameos per tab, flashing tabs, Repair/Sell/Power, the column's scroll ends, the
+// cameos shown), the panel's info (credits, power, side, radar on), a button held (pressed; a held scroll button
+// repeats as it is drawn, so it is drawn every frame while held), the flash's phase. A host that skips drawing an
+// unchanged picture draws again when this changes. The layout (bar open or closed, Glass or Solid) goes by
+// update_layout/redraw.
+[[maybe_unused]] uint64_t native_panel_key()
+{
+    if (!touch_ui || system_toolbar) return 0;
+    uint64_t key = (uint64_t)native_laid * 2u + (uint64_t)panel_laid + 4u * (uint64_t)controls;
+    if (!panel_laid || controls != Controls::play) return key;
+    int state[sizeof strip_state / sizeof strip_state[0]] = {};
+    int have = ra2_native_sidebar_state(state);
+    key = key * 1000003u + (uint64_t)have;
+    for (int v : state) key = key * 1000003u + (uint64_t)(unsigned)v;
+    if (native_laid) {
+        int info[sizeof native_info / sizeof native_info[0]] = {};
+        ra2_native_sidebar_info(info);
+        for (int v : info) key = key * 1000003u + (uint64_t)(unsigned)v;
+    }
+    const uint64_t now = SDL_GetTicks();
+    key = key * 31u + (uint64_t)(toggle_finger != 0) * 64u + (uint64_t)(strip_held + 2);
+    if (strip_held >= 0 && toggle_finger) key = key * 1000003u + now;   // repeating: every frame
+    if (have && state[2]) key = key * 31u + (now / 400) % 2;             // a tab's flash
+    return key;
+}
 // One column left of the sidebar, the toggles' size and spacing (toggle_rect), mirroring their column at the left
 // (the user, 2026-12-18: a single column; the sidebar's own arrows page its cameos, so no page buttons here).
 constexpr int kStripShown = 7;   // the tabs, Repair, Sell, Power (the panel's drawn buttons are items 6 to 8)
@@ -2906,15 +2932,68 @@ void icon_shape(Icon icon, const Pen &p)
     }
     }
 }
-void icon(Icon which, const SDL_FRect &box, float size, SDL_Color core, SDL_Color glow)
+void icon_passes(Icon which, SDL_FPoint centre, float size, SDL_Color core, SDL_Color glow)
 {
     float s = size / 2;
-    Pen p{{box.x + box.w / 2, box.y + box.h / 2}, s, SDL_max(1.5f, s * 0.15f), glow};
+    Pen p{centre, s, SDL_max(1.5f, s * 0.15f), glow};
     p.w *= 2.6f;
     icon_shape(which, p);
     p.w /= 2.6f;
     p.c = core;
     icon_shape(which, p);
+}
+// A faded icon (a dimmed tab or button) drawn stroke by stroke at its alpha shows each overlap (a joint's discs over
+// its lines, crossing strokes) brighter. Faded, the icon is drawn opaque into a texture of its own (the glow's
+// overlaps kept to the brightest, not summed), then the texture drawn once at the icon's alpha.
+SDL_Texture *fade_tex = nullptr;
+SDL_Renderer *fade_renderer = nullptr;
+int fade_w = 0, fade_h = 0;
+bool icon_faded(Icon which, const SDL_FRect &box, float size, SDL_Color core, SDL_Color glow)
+{
+    static const SDL_BlendMode keep_max = SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM,
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM);
+    int w = (int)SDL_ceilf(box.w) + 2, h = (int)SDL_ceilf(box.h) + 2;
+    if (fade_renderer != renderer) fade_tex = nullptr, fade_renderer = renderer, fade_w = fade_h = 0;   // the old one went with its renderer
+    if (!fade_tex || w > fade_w || h > fade_h) {
+        if (fade_tex) SDL_DestroyTexture(fade_tex);
+        fade_w = SDL_max(w, fade_w), fade_h = SDL_max(h, fade_h);
+        fade_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, fade_w, fade_h);
+        if (!fade_tex) { fade_w = fade_h = 0; return false; }
+        SDL_SetTextureBlendMode(fade_tex, SDL_BLENDMODE_BLEND);
+    }
+    flush();
+    SDL_Texture *was_target = SDL_GetRenderTarget(renderer);
+    SDL_BlendMode was_blend = SDL_BLENDMODE_BLEND;
+    SDL_GetRenderDrawBlendMode(renderer, &was_blend);
+    if (!SDL_SetRenderTarget(renderer, fade_tex)) return false;
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+    // The core's alpha becomes the texture's; the glow keeps its own share of it.
+    int a = SDL_max((int)core.a, 1);
+    SDL_Color g = alpha(glow, glow.a * 255 / a), c = alpha(core, 255);
+    SDL_FPoint centre = {1 + box.w / 2, 1 + box.h / 2};
+    float s = size / 2;
+    Pen p{centre, s, SDL_max(1.5f, s * 0.15f) * 2.6f, g};
+    if (!SDL_SetRenderDrawBlendMode(renderer, keep_max)) SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    icon_shape(which, p);
+    flush();
+    p.w /= 2.6f;
+    p.c = c;
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);   // opaque: overlaps the same colour
+    icon_shape(which, p);
+    flush();
+    SDL_SetRenderTarget(renderer, was_target);
+    SDL_SetRenderDrawBlendMode(renderer, was_blend);
+    SDL_SetTextureAlphaMod(fade_tex, core.a);
+    SDL_FRect src = {0, 0, (float)w, (float)h}, dst = {box.x - 1, box.y - 1, (float)w, (float)h};
+    SDL_RenderTexture(renderer, fade_tex, &src, &dst);
+    return true;
+}
+void icon(Icon which, const SDL_FRect &box, float size, SDL_Color core, SDL_Color glow)
+{
+    if (core.a < 255 && icon_faded(which, box, size, core, glow)) return;
+    icon_passes(which, SDL_FPoint{box.x + box.w / 2, box.y + box.h / 2}, size, core, glow);
 }
 }  // namespace nt
 
