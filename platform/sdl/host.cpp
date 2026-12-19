@@ -10,6 +10,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <atomic>
@@ -700,9 +701,10 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     log_layout("host: layout: native touch sidebar %.0f,%.0f %.0fx%.0f: radar %d,%d %dx%d at %.0fx%.0f, %d cameo rows (%d of %d slots), cells %.0fx%.0f\n",
                X, Y, W, H, info[0], info[1], info[2], info[3], iw, radar_h, rows, shown, slots, cw, ch);
 }
-// Native touch's command bar (lane A3): the game's bar (its buttons, its thumb) shown bar_h tall at the bottom left,
-// and past its last button our extension with the touch controls (toggle_rect). Closed (its thumb alone), the
-// extension's buttons are not shown.
+// Native touch's command bar (lane A3): a row bar_h tall at the bottom left, our art, holding the game's command bar
+// buttons (each a region of the picture: its own art and its own clicks, the thumb included) packed side by side,
+// sharp, and after them the touch controls (toggle_rect). Closed by its thumb, the thumb alone is there and the
+// touch controls are not shown.
 template <typename Add>
 void layout_native_bar(double bar_h, double right, Add add)
 {
@@ -711,19 +713,30 @@ void layout_native_bar(double bar_h, double right, Add add)
     int n = ra2_native_command_bar_buttons(r, 16);
     np.bar_buttons = n;
     np.bar_open = n > 1;
-    double end = 0;
-    for (int i = 0; i < n; ++i) end = SDL_max(end, (double)(r[4 * i] + r[4 * i + 2]));
-    end = SDL_min(end + 4, (double)(pic_w - kSidebarWidth));
-    if (end < 8) end = 8;
-    double c = bar_h / 32, x0 = usable.x, y0 = usable.y + usable.h - bar_h;
-    if (end * c > right - x0) c = (right - x0) / end;
+    int order[16];
+    for (int i = 0; i < n; ++i) order[i] = i;
+    std::sort(order, order + n, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
+    double x0 = usable.x, y0 = usable.y + usable.h - bar_h, max_h = 1, total_w = 0;
+    for (int i = 0; i < n; ++i) {
+        max_h = SDL_max(max_h, (double)r[4 * i + 3]);
+        total_w += r[4 * i + 2];
+    }
+    const double min_ext = np.bar_open ? 5 * 52 * k + 6 * g : 0;
+    double c = (bar_h - 2 * g) / max_h;
+    if (total_w * c + (n + 1) * g + min_ext > right - x0) c = SDL_max(0.5, (right - x0 - min_ext - (n + 1) * g) / SDL_max(1.0, total_w));
     np.first_region = regions.size();
-    add(0, pic_h - 32, end, 32, x0, y0, end * c, 32 * c);
-    np.bar = hostos::Rect{x0, y0, end * c, bar_h};
-    np.ext = hostos::Rect{x0 + end * c, y0, SDL_max(0.0, right - x0 - end * c), bar_h};
-    double bh = bar_h - 2 * g, bw = SDL_min(64 * k, (np.ext.w - 6 * g) / 5);
+    double x = x0 + g;
+    for (int j = 0; j < n; ++j) {
+        const int *b = r + 4 * order[j];
+        add(b[0], b[1], b[2], b[3], x, y0 + (bar_h - b[3] * c) / 2, b[2] * c, b[3] * c);
+        x += b[2] * c + g;
+    }
+    np.bar = hostos::Rect{x0, y0, right - x0, bar_h};
+    np.ext = np.bar;
+    double bh = bar_h - 2 * g, bw = SDL_min(64 * k, (right - x - 5 * g) / 5);
     for (int i = 0; i < 5; ++i)
-        np.ext_buttons[i] = np.bar_open && bw > 20 * k ? hostos::Rect{np.ext.x + g + i * (bw + g), y0 + g, bw, bh} : hostos::Rect{0, 0, 0, 0};
+        np.ext_buttons[i] = np.bar_open && bw > 20 * k ? hostos::Rect{x + i * (bw + g), y0 + g, bw, bh} : hostos::Rect{0, 0, 0, 0};
+    log_layout("host: layout: native touch bar: %d of the bar's buttons at %.2f points a pixel, touch buttons %.0fx%.0f\n", n, c / k, bw, bh);
 }
 void update_layout()
 {
