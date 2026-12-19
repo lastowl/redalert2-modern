@@ -7,6 +7,11 @@
 #include "ra2port/win32_port.hpp"
 
 #include <algorithm>
+#include <dlfcn.h>
+#include <pthread.h>
+#include <signal.h>
+#include <unistd.h>
+#include <unwind.h>
 #include <atomic>
 #include <chrono>
 #include <deque>
@@ -187,6 +192,7 @@ extern "C" {
 
 }  // extern "C"
 namespace { WNDPROC predefined_proc(const std::string &cls); }
+std::atomic<HWND> diag_pending{nullptr};   // phone-test diagnostics (notify_parent, below)
 extern "C" {
 WORD RegisterClassA(const WNDCLASSA_PORT *wc)
 {
@@ -255,6 +261,7 @@ BOOL DestroyWindow(HWND hwnd)
 {
     Window *w = win(hwnd);
     if (!w) return 0;
+    if (diag_pending.load() == hwnd) diag_pending = nullptr;   // phone-test diagnostics: the clicked dialog went
     // No paint and no invalidation from here until the handle is gone: a destroying window's
     // invalidate() would mark it for WM_PAINT it can no longer survive, and a dialog destroys its
     // children inside its own DestroyWindow.
@@ -347,6 +354,7 @@ BOOL ShowWindow(HWND hwnd, int cmd)
     // WM_SHOWWINDOW on a change, as Windows sends it (dialogs and controls;
     // the owner-draw layer resets its slide-in state there).
     if (w->visible && !was && hwnd == toggle_menu) place_toggle(hwnd);   // the game toggle (lane Y5)
+    if (!w->visible && diag_pending.load() == hwnd) diag_pending = nullptr;   // phone-test diagnostics: the clicked dialog hid
     if (w->visible != was && (w->is_dialog || w->parent) && w->proc) w->proc(hwnd, 0x0018, w->visible ? 1 : 0, 0);
     // --run-to `menu`: the first dialog built from a game.exe template that is
     // shown (Select_Game's main menu on the start-up path; the detail names
@@ -1389,11 +1397,71 @@ namespace {
 // itself: text, check state, items and selection, and the click that becomes
 // WM_COMMAND/BN_CLICKED for the dialog. Behaviour of the Win32 controls only
 // (platform layer); the drawing is the game's own.
+// Phone-test diagnostics (the Mi 9's stuck Skirmish Score Continue, 2026-12-19; not for upstream): a button's click in
+// a dialog is logged with what the dialog's procedure did with it (its DWL_USER result slot after WM_COMMAND), and if
+// that set the result (the dialog should close) but the dialog is still there 3 seconds later the game thread's stack is logged (SIGUSR2, _Unwind_Backtrace; the
+// engine's addresses as offsets from "one-game: ... loaded at"), up to 4 times a run.
+std::atomic<long long> diag_since{0};
+pthread_t diag_thread_id;
+std::atomic<int> diag_dumps{0};
+_Unwind_Reason_Code diag_trace(struct _Unwind_Context *ctx, void *arg)
+{
+    int *n = (int *)arg;
+    uintptr_t pc = _Unwind_GetIP(ctx);
+    if (!pc || ++*n > 48) return _URC_END_OF_STACK;
+    Dl_info info = {};
+    char line[320];
+    int len;
+    if (dladdr((void *)pc, &info) && info.dli_fbase)
+        len = snprintf(line, sizeof line, "dialog-stack: #%d %p %s+0x%lx %s\n", *n, (void *)pc, info.dli_fname ? info.dli_fname : "?",
+                       (unsigned long)(pc - (uintptr_t)info.dli_fbase), info.dli_sname ? info.dli_sname : "");
+    else
+        len = snprintf(line, sizeof line, "dialog-stack: #%d %p\n", *n, (void *)pc);
+    if (len > 0) { ssize_t r = write(2, line, (size_t)std::min(len, (int)sizeof line - 1)); (void)r; }
+    return _URC_NO_REASON;
+}
+void diag_signal(int)
+{
+    int n = 0;
+    const char head[] = "dialog-stack: the game thread, its dialog still up 3 s after a button's click\n";
+    ssize_t r = write(2, head, sizeof head - 1);
+    (void)r;
+    _Unwind_Backtrace(diag_trace, &n);
+}
+long long diag_now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+void diag_watch(HWND dialog)
+{
+    static bool started = false;
+    diag_thread_id = pthread_self();
+    diag_pending = dialog;
+    diag_since = diag_now_ms();
+    if (started) return;
+    started = true;
+    signal(SIGUSR2, diag_signal);
+    std::thread([] {
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            HWND d = diag_pending.load();
+            if (d && diag_now_ms() - diag_since.load() > 3000) {
+                diag_pending = nullptr;
+                if (diag_dumps++ < 4) pthread_kill(diag_thread_id, SIGUSR2);
+            }
+        }
+    }).detach();
+}
 LRESULT notify_parent(HWND hwnd, int code)
 {
     Window *w = win(hwnd);
     if (!w || !w->parent) return 0;
-    return SendMessageA(w->parent, 0x0111, (WPARAM)((w->id & 0xFFFF) | (code << 16)), (LPARAM)hwnd);   // WM_COMMAND
+    LRESULT r = SendMessageA(w->parent, 0x0111, (WPARAM)((w->id & 0xFFFF) | (code << 16)), (LPARAM)hwnd);   // WM_COMMAND
+    Window *p = win(w->parent);
+    if (code == 0 && p && p->is_dialog) {
+        intptr_t slot = p->dialog_user;
+        fprintf(stderr, "dialog-click: BN_CLICKED id %d -> dialog %p: procedure returned %ld, result slot %p = %d\n", (int)w->id,
+                (void *)w->parent, (long)r, (void *)slot, slot ? *(volatile int *)slot : -1);
+        if (slot && *(volatile int *)slot != 0) diag_watch(w->parent);   // the dialog's result is set: it should close now
+    }
+    return r;
 }
 
 LRESULT text_messages(Window *w, UINT message, WPARAM wparam, LPARAM lparam, bool *handled)

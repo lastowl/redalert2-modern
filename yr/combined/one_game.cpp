@@ -410,6 +410,9 @@ bool load_engine(std::string const &dir, int game, int serial, Engine &out)
     out.handle = handle;
     out.main = entry;
     out.base = info.dli_fbase;
+    // Phone-test diagnostics (the stuck Skirmish Score, 2026-12-19; not for upstream): where the engine lies, for a
+    // profile's addresses (simpleperf sees the memory file's mapping as unknown).
+    fprintf(stderr, "one-game: %s loaded at %p\n", engine.c_str(), info.dli_fbase);
     return true;
 }
 
