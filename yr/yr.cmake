@@ -367,6 +367,12 @@ add_test(NAME yr-native-pause-screen COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE
          --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-pause-screen")
 set_tests_properties(yr-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
+# ctest yr-native-native-bar-taps (the user's Mi 9): each of Native touch's bar cells routes its taps to its own button
+# of the game's bar (tests/native_bar_taps.py, host.cpp native_bar_check).
+add_test(NAME yr-native-native-bar-taps COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bar_taps.py"
+         --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-native-bar-taps")
+set_tests_properties(yr-native-native-bar-taps PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
 
 # ctest yr-native-skirmish-score (lane Y4): a lost skirmish (the MCV deployed, the construction yard
 # sold in a short game), the Skirmish Score screen, Continue and Back to the main menu

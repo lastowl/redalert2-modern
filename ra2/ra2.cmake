@@ -376,6 +376,12 @@ add_test(NAME ra2-native-pause-screen COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tes
          --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/tests/pause-screen")
 set_tests_properties(ra2-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
+# ctest ra2-native-native-bar-taps (the user's Mi 9): each of Native touch's bar cells routes its taps to its own
+# button of the game's bar (tests/native_bar_taps.py, host.cpp native_bar_check).
+add_test(NAME ra2-native-native-bar-taps COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/native_bar_taps.py" --game ra2
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/native-bar-taps")
+set_tests_properties(ra2-native-native-bar-taps PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 500 LABELS ra2-quick)
 # Lane P6: the campaign route over the user's two later Allied saves (ALL02S, ALL03U), each played on to its scripted
 # triggers (label ra2-campaign, about 2 to 3 minutes each).
 foreach(rb_save ALL02S.sav ALL03U.sav)
@@ -542,6 +548,8 @@ set(rb_main_cases
   "touch-cross-classic|touch_input.py|--case,cross-classic,--log,@W@.log"
   "touch-cross-modern|touch_input.py|--case,cross-modern,--log,@W@.log"
   "touch-cross-mouse|touch_input.py|--case,cross-mouse,--log,@W@.log"
+  "touch-auto|touch_input.py|--case,auto,--log,@W@.log"
+  "touch-auto-off|touch_input.py|--case,auto-off,--log,@W@.log"
   "hd-vehicles|hd_vehicles.py|--log,@W@.log"
   "hd-vehicles-3x|hd_vehicles.py|--case,units,--scale,3,--budget-ms,0,--log,@W@.log"
   "hd-air-base|hd_vehicles.py|--case,air-base,--log,@W@.log"

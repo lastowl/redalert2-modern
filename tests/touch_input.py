@@ -48,8 +48,13 @@ new position (host.cpp kPointerSeenMs).
   cross-modern    The same taps with Controls: Modern.
   cross-mouse     The same as mouse clicks with Classic: the original's clicks (the GI selected
                   moves to Tanya and stays selected): the touch rule leaves a mouse alone.
+  auto            (lane L13, Linux only) two-finger's touches without RA2_NATIVE_TOUCH_UI: the first touch turns
+                  the touch controls on ("host: touch controls on"), the toolbar shows in play with the Keys
+                  controls hidden, and the two-finger tap still deselects.
+  auto-off        The same with RA2_NATIVE_TOUCH_UI=0: the touch controls stay off (no toolbar), the
+                  touches still reach the game.
 
-  touch_input.py --case two-finger|attack-move|attack-move-oneshot|modern|team-hold|second-classic|second-modern|cross-classic|cross-modern|cross-mouse --binary <ra2-native> --data-dir <installed RA2>
+  touch_input.py --case two-finger|attack-move|attack-move-oneshot|modern|team-hold|second-classic|second-modern|cross-classic|cross-modern|cross-mouse|auto|auto-off --binary <ra2-native> --data-dir <installed RA2>
                  --game-exe <game.exe> [--log <file>]
 
 Without the data folder or game.exe it exits 77 (skipped), as native-census; so does the Windows
@@ -146,6 +151,11 @@ ENV = {'attack-move': {'RA2_NATIVE_ENHANCEMENTS': 'oneshot=off'},   # A-Move sti
        'cross-modern': {'RA2_NATIVE_ENHANCEMENTS': 'controls=modern'},
        'cross-mouse': {'RA2_NATIVE_ENHANCEMENTS': 'controls=classic'}}
 FRAMES['bar-snap'] = FRAMES['bar-snap-zoom'] = FRAMES['team-hold']   # lane P108
+# Lane L13 (Linux): the touch controls turned on by the first touch (host.cpp touch_at_first_touch), or kept off.
+SCRIPTS['auto'] = SCRIPTS['auto-off'] = SCRIPTS['two-finger']
+FRAMES['auto'] = FRAMES['auto-off'] = FRAMES['two-finger']
+ENV['auto-off'] = {'RA2_NATIVE_TOUCH_UI': '0'}
+AUTO_ON = 'host: touch controls on: a touch from the input script'
 ENV['bar-snap-zoom'] = {'RA2_NATIVE_ENHANCEMENTS': 'mapzoom=1.5,uisize=1.25'}
 TANK = re.compile(r' MTNK\*:m(\d+)@([-\d]+),([-\d]+)(?::p(-?\d+))?')
 
@@ -294,6 +304,9 @@ def main():
     if a.binary.lower().endswith('.exe'):
         print('%s: skipped (the Windows build has no touch host yet)' % name)
         return SKIP
+    if a.case.startswith('auto') and not sys.platform.startswith('linux'):
+        print('%s: skipped (the touch controls come on at the first touch on Linux only)' % name)
+        return SKIP
     save = SAVES.get(a.case)
     if save and not os.path.isfile(os.path.join(a.data_dir, save)):
         print('%s: skipped (no %s in the data folder)' % (name, save))
@@ -301,6 +314,8 @@ def main():
     env = dict(os.environ, RA2_GAME_EXE=a.game_exe, RA2_NATIVE_MOVIE_SKIP='1', RA2_NATIVE_CRASH_TRACE='1',
                RA2_NATIVE_IGNORE_FOCUS='1', RA2_NATIVE_TOUCH_UI='1', RA2_NATIVE_INPUT_LOG='20' if save else '50')
     env.pop('RA2_NATIVE_TRAP_CONTINUE', None)
+    if a.case == 'auto':
+        env.pop('RA2_NATIVE_TOUCH_UI', None)
     env.update(ENV.get(a.case, {}))
     if a.enhancements:
         env['RA2_NATIVE_ENHANCEMENTS'] = ','.join(x for x in (env.get('RA2_NATIVE_ENHANCEMENTS', ''), a.enhancements) if x)
@@ -356,9 +371,17 @@ def main():
                 problems.append('touches on Team 1 itself were moved: %s' % snaps)
             if last[0] != 1 or len(t) < 2 or [x[0] for x in t[:2]] != [False, True]:
                 problems.append('Team 1 tapped selects %d objects, tanks %s: not the second tank alone' % (last[0], t[:2]))
-        elif a.case == 'two-finger':
+        elif a.case in ('two-finger', 'auto', 'auto-off'):
             if last[0] != 0:
                 problems.append('after the two-finger tap %d objects are still selected' % last[0])
+            shown = 'host: touch controls: play (toolbar shown, keys button hidden' in out
+            if a.case == 'auto':
+                if AUTO_ON not in out or not shown:
+                    problems.append('the first touch did not turn the touch controls on (no "%s" and toolbar in play)' % AUTO_ON)
+                if 'host: touch controls: menu (toolbar hidden, keys button shown' in out:
+                    problems.append('the Keys button was shown (no on-screen keyboard on a Linux desktop)')
+            elif a.case == 'auto-off' and (AUTO_ON in out or shown):
+                problems.append('RA2_NATIVE_TOUCH_UI=0 and the touch controls came on')
         else:
             problems += attack_move_problems(st, a.case)
             if a.case == 'attack-move-oneshot' and 'host: one-shot modes off after their tap' not in out:

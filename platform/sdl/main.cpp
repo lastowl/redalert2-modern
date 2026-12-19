@@ -213,6 +213,10 @@ bool engine_restart_possible() { return false; }
 #ifdef RA2_NATIVE_GAME
 #include <string>
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enhancements.cpp
+extern "C" void ra2_enh_phone_sized(int phone);           // platform/sdl/enhancements.cpp
+extern "C" int ra2_enh_panel_points(void);               // platform/sdl/enhancements.cpp
+extern "C" int ra2_enh_bar_points(void);
+extern "C" int ra2_enh_phone_bar(void);                  // platform/sdl/enhancements.cpp                 // platform/sdl/enhancements.cpp
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
 
 // A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
@@ -1052,6 +1056,7 @@ int main(int argc, char **argv)
                 double fw = 0, fh = 0;
                 if (sscanf(v, "%lfx%lf", &fw, &fh) == 2 && fw > 0 && fh > 0) r.w = fw, r.h = fh;
             }
+            ra2_enh_phone_sized(!app::large_screen(r.w, r.h));
             // Game interface size (enhancements, C3): a sidebar column shown larger than the
             // map takes more of the width, so the game's width gives that back (never below 800).
             auto give_back_sidebar = [](int &gw, int gh) {
@@ -1067,6 +1072,20 @@ int main(int argc, char **argv)
             // (ra2port_set_display_modes). The game starts at the sharpest (the screen's own pixels) until the
             // player picks another in Options; that pick (RA2.INI's mode differing from the one written here
             // last, "res_auto") is kept at later starts while the screen still lists it.
+            // The touch sidebar (lane A3): a panel of the sidebar's pieces shown larger at the right; the map takes the rest
+            // of the width at the picture's scale, and the game's own sidebar column (168, not shown) is added to it.
+            // Every mode listed (and the automatic pick) is that width for its lines.
+            auto fit_panel = [&](int &gw, int gh) {
+                if (int panel = ra2_enh_panel_points(); panel > 0 && r.w > panel + 300) {
+                    // Native touch: the command bar shown larger below the map (ra2_enh_bar_points), the map that much less tall.
+                    // Glass (Native touch style): the bar over the map's foot, the map (above the game's own bar) the whole height.
+                    int bar = ra2_enh_bar_points();
+                    int map_w = bar > 0 ? ((int)((r.w - panel) * (gh - 32) / (r.h - bar))) & ~7
+                              : ra2_enh_phone_bar() == 3 ? ((int)((r.w - panel) * (gh - 32) / r.h)) & ~7
+                                                         : ((int)((r.w - panel) * gh / r.h)) & ~7;
+                    gw = SDL_max(map_w, 632) + 168;
+                }
+            };
             float density = SDL_GetWindowPixelDensity(app_window);
             int rows = (int)(r.h * (density > 0 ? density : 1.0f) + 0.5f) & ~1;
             double aspect = r.h > 0 ? r.w / r.h : 4.0 / 3.0;
@@ -1077,6 +1096,7 @@ int main(int argc, char **argv)
                 int mw = (int)(lines * aspect / 8 + 0.5) * 8;
                 if (mw < 800) continue;
                 give_back_sidebar(mw, lines);
+                fit_panel(mw, lines);
                 pairs.push_back(mw);
                 pairs.push_back(lines);
             }
@@ -1084,6 +1104,7 @@ int main(int argc, char **argv)
             if (pairs.empty()) {
                 app::game_resolution(r.w, r.h, gw, gh);
                 give_back_sidebar(gw, gh);
+                fit_panel(gw, gh);
             } else {
                 gw = pairs[pairs.size() - 2];
                 gh = pairs.back();

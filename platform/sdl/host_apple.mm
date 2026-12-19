@@ -193,6 +193,7 @@ void keys_button_create(void *, void (*)()) {}
 void keys_button_show(bool) {}
 void keys_button_set(bool) {}
 void keys_button_place(Rect) {}
+void haptic(Haptic) {}
 bool app_active() { return false; }
 bool background_task_begin(const char *) { return false; }
 void background_task_end() {}
@@ -694,6 +695,17 @@ void keys_button_create(void *, void (*tapped)())
 void keys_button_show(bool show)
 {
     if (toolbar) fade_show(toolbar.keys, show);
+}
+
+void haptic(Haptic kind)
+{
+    // On the main thread (the touch and toolbar code runs on SDL's, which is the main thread on iOS).
+    static UIImpactFeedbackGenerator *hold = nil, *button = nil;
+    if (!hold) {
+        hold = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
+        button = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    }
+    [(kind == Haptic::hold ? hold : button) impactOccurred];
 }
 
 void keys_button_place(Rect r)

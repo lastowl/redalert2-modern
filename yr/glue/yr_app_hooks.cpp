@@ -30,6 +30,9 @@
 #include "saveload.h"
 #include "mouse.h"
 #include "shapebtn.h"
+#include "shapeset.h"
+#include "convert.h"
+#include "scenario.h"
 #include "session.h"
 #include "command.h"
 #include "_command.h"
@@ -260,6 +263,7 @@ extern "C" void yr_step_server_frame(int frame);   // glue/yr_stepserver.cpp (la
 
 void Yr_Map_Zoom_Frame();   // glue/yr_map_zoom.cpp: a zoom gesture's step (lane N18)
 void Yr_Map_Zoom_End();     // glue/yr_map_zoom.cpp: play is over (lane N21)
+static void Yr_Touch_Sidebar_Frame(void);   // below (lane A3)
 bool yr_native_main_loop(void)
 {
     static int frames = 0;
@@ -272,6 +276,7 @@ bool yr_native_main_loop(void)
     // wait: the zoomed map small in the screen's top left corner (the user's Duo report, 2026-11-20).
     if (over) Yr_Map_Zoom_End();
     else Yr_Map_Zoom_Frame();
+    Yr_Touch_Sidebar_Frame();   // lane A3: the touch command strip's commands
     ra2port_frame(++frames);
     yr_native_harness_save(frames);
     yr_native_harness_load(frames);
@@ -314,6 +319,175 @@ extern "C" int ra2_native_hide_game_cursor(void)
     if (!MouseCursor) return 0;
     if (!MouseCursor->Is_Hidden()) MouseCursor->Hide_Mouse();
     return 1;
+}
+
+// Lane A3 (the touch command strip, platform/sdl/host.cpp): large buttons for the sidebar's tabs, Repair, Sell, Power
+// and the cameo column's paging, for a phone's small screen (the user's Mi 9: the sidebar's own buttons about 3 mm).
+// NOT original code. The host asks for the state each frame it draws and queues a command; the commands run here at the
+// frame seam (yr_native_main_loop, after Main_Loop), as the sidebar's own clicks (SidebarClass::AI 0x006A7780) and the
+// keyboard commands (init.cpp Set*TabCommandClass, ToggleRepair/ToggleSell) do them. Power has no button or key in the
+// original: DisplayClass::Power_Mode_Control(-1), as the modes' own toggles.
+// state: [0] active tab (0 buildings, 1 defences, 2 infantry, 3 vehicles), [1] tabs with cameos (bits), [2] tabs lit
+// in their flash (bits), [3] repair on, [4] sell on, [5] power on, [6] the column pages up, [7] down, [8] the cameos from
+// the first shown (Native touch).
+// Native touch (lane A3, platform/sdl/host.cpp layout_native): SidebarClass::Max_Visible keeps to the cameo rows the
+// host's panel shows (fixups.json), 0 from the host for the game's own count. NOT original code.
+extern "C" __attribute__((weak)) int ra2_enh_cameo_rows_cap(void) { return 0; }
+int Yr_Cameo_Rows(int rows)
+{
+	int cap = ra2_enh_cameo_rows_cap();
+	return cap > 0 && cap < rows ? cap : rows;
+}
+// Native touch (lane A3, platform/sdl/host.cpp native panel): what the host draws itself. o: the radar's place
+// (RadX, RadY, RadWidth, RadHeight, game pixels), the money shown, the power output and drain, the player's side
+// (0 Allied, 1 Soviet, 2 Yuri), the radar on (1) or not. Returns 0 out of play. NOT original code.
+extern "C" int ra2_native_sidebar_info(int * o)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
+	o[0] = Map.RadarRect.X; o[1] = Map.RadarRect.Y; o[2] = Map.RadarRect.Width; o[3] = Map.RadarRect.Height;
+	o[4] = PlayerPtr->Available_Money();
+	o[5] = PlayerPtr->Power;
+	o[6] = PlayerPtr->Drain;
+	o[7] = Scen->PlayerSideIndex;
+	o[8] = Map.Is_Radar_Active() ? 1 : 0;
+	return 1;
+}
+static int touch_sidebar_queue[8];
+static int touch_sidebar_queued = 0;
+extern "C" int ra2_native_sidebar_state(int * s)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return 0;
+	int tab = Map.ActiveTabIndex;
+	s[0] = tab;
+	s[1] = s[2] = 0;
+	for (int i = 0; i < 4; i++) {
+		if (Map.Column[i].BuildableCount > 0) s[1] |= 1 << i;
+		if (SidebarClass::TabButtons[i].IsFlashing() && SidebarClass::TabButtons[i].IsFlashOn()) s[2] |= 1 << i;
+	}
+	s[3] = Map.IsRepairMode;
+	s[4] = Map.IsSellMode;
+	s[5] = Map.IsPowerMode;
+	bool valid = tab >= 0 && tab < 4;
+	s[6] = valid && Map.Column[tab].TopIndex > 0;
+	s[7] = valid && Map.Column[tab].BuildableCount > Map.Column[tab].TopIndex * 2 + Map.GetVisibleCameoCount();
+	s[8] = valid ? Map.Column[tab].BuildableCount - Map.Column[tab].TopIndex * 2 : 0;   // the cameos from the top shown (Native touch)
+	return 1;
+}
+extern "C" void ra2_native_sidebar_command(int command)
+{
+	if (touch_sidebar_queued < 8) touch_sidebar_queue[touch_sidebar_queued++] = command;
+}
+static void Yr_Touch_Sidebar_Frame(void)
+{
+	int n = touch_sidebar_queued;
+	touch_sidebar_queued = 0;
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return;
+	for (int k = 0; k < n; k++) {
+		int command = touch_sidebar_queue[k];
+		if (command >= 0 && command < 4) {
+			if (Map.Column[command].BuildableCount > 0) Map.SetTab(command);
+		} else if (command == 4) {
+			Map.Repair_Mode_Control(-1);
+		} else if (command == 5) {
+			Map.Sell_Mode_Control(-1);
+		} else if (command == 6) {
+			Map.Power_Mode_Control(-1);
+		} else if (command == 7 || command == 8) {
+			Map.Page(command == 7, -1);
+		} else if (command == 9 || command == 10) {
+			Map.Scroll(command == 9, -1);   // Native touch's scroll column: a row, as the mouse wheel over the strip
+		}
+		fprintf(stderr, "touch sidebar: command %d (tab %d, repair %d, sell %d, power %d)\n", command, Map.ActiveTabIndex,
+			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);
+	}
+}
+
+// Native touch's tabs (the user: the original's own tab pictures, not drawn lookalikes): frame `frame` of tab `tab`'s
+// picture (TAB0n.SHP, the side's own, as the sidebar loaded it) as RGBA (0xAABBGGRR, 0 where it is transparent) through
+// the button's own palette (ShapeDrawer: 16-bit RGB565 pixels). Returns 1 with *w x *h written (the shape's whole
+// frame), 0 without the picture or room for it. Read from the game's data at run time: nothing of it is in the repo.
+extern "C" int ra2_native_tab_art(int tab, int frame, unsigned * rgba, int max, int * w, int * h)
+{
+	if (tab < 0 || tab > 3) return 0;
+	ShapeButtonClass & button = SidebarClass::TabButtons[tab];
+	ShapeSet const * shape = button.Get_Shape_Data();
+	ConvertClass const * drawer = button.ShapeDrawer;
+	if (shape == NULL || drawer == NULL || drawer->Bytes_Per_Pixel() != 2 || frame < 0 || frame >= shape->Get_Count()) return 0;
+	int sw = shape->Get_Width(), sh = shape->Get_Height();
+	if (sw <= 0 || sh <= 0 || sw * sh > max) return 0;
+	memset(rgba, 0, sizeof(unsigned) * sw * sh);
+	*w = sw;
+	*h = sh;
+	Rect r = shape->Get_Rect(frame);
+	unsigned char const * data = (unsigned char const *)shape->Get_Data(frame);
+	if (data == NULL) return 1;
+	auto put = [&](int x, int y, int index) {
+		x += r.X;
+		y += r.Y;
+		if (index == 0 || x < 0 || y < 0 || x >= sw || y >= sh) return;
+		unsigned p = (unsigned)drawer->Convert_Pixel(index) & 0xFFFF;
+		unsigned red = (p >> 11) & 31, green = (p >> 5) & 63, blue = p & 31;
+		rgba[y * sw + x] = 0xFF000000u | ((blue * 255 / 31) << 16) | ((green * 255 / 63) << 8) | (red * 255 / 31);
+	};
+	if (shape->Is_RLE_Compressed(frame)) {
+		// Each row: its length in bytes (2, the length's own included), then pixels; a 0 and a count is a transparent run.
+		for (int y = 0; y < r.Height; y++) {
+			int length = data[0] | data[1] << 8;
+			if (length < 2) break;
+			unsigned char const * p = data + 2, * end = data + length;
+			for (int x = 0; p < end;) {
+				int c = *p++;
+				if (c == 0) {
+					if (p < end) x += *p++;
+				} else {
+					put(x++, y, c);
+				}
+			}
+			data += length;
+		}
+	} else {
+		for (int y = 0; y < r.Height; y++)
+			for (int x = 0; x < r.Width; x++) put(x, y, data[y * r.Width + x]);
+	}
+	return 1;
+}
+
+
+// Lane A3 (the touch sidebar, platform/sdl/host.cpp panel layout): where the sidebar's pieces are in the game's
+// picture, for the host to show each larger in a panel (each piece is a region of the picture: taps there map back
+// to the game's own buttons, so the cameos' clicks, holds and swipes are the game's). r: the tab row's bounds, the
+// Repair button, the Sell button (X, Y, Width, Height in game pixels), then the visible cameo slots' buttons
+// (SelectButton of the active strip, slot order). Returns the slots written, -1 out of play.
+extern "C" int ra2_native_sidebar_layout(int * r, int max_slots)
+{
+	if (PlayerPtr == NULL || !Map.IsSidebarActive) return -1;
+	int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
+	for (int i = 0; i < 4; i++) {
+		ShapeButtonClass const & b = SidebarClass::TabButtons[i];
+		if (b.X < x0) x0 = b.X;
+		if (b.Y < y0) y0 = b.Y;
+		if (b.X + b.Width > x1) x1 = b.X + b.Width;
+		if (b.Y + b.Height > y1) y1 = b.Y + b.Height;
+	}
+	r[0] = x0; r[1] = y0; r[2] = x1 - x0; r[3] = y1 - y0;
+	ShapeButtonClass const * pieces[2] = { &SidebarClass::Repair, &SidebarClass::Power };   // 101 Repair, 102 Sell
+	for (int i = 0; i < 2; i++) {
+		r[4 + 4 * i] = pieces[i]->X;
+		r[5 + 4 * i] = pieces[i]->Y;
+		r[6 + 4 * i] = pieces[i]->Width;
+		r[7 + 4 * i] = pieces[i]->Height;
+	}
+	int tab = Map.ActiveTabIndex >= 0 && Map.ActiveTabIndex < 4 ? Map.ActiveTabIndex : 0;
+	int n = Map.GetVisibleCameoCount();
+	if (n > max_slots) n = max_slots;
+	for (int s = 0; s < n; s++) {
+		GadgetClass const & b = SidebarClass::StripClass::SelectButton[tab * 60 + s];
+		r[12 + 4 * s] = b.X;
+		r[13 + 4 * s] = b.Y;
+		r[14 + 4 * s] = b.Width;
+		r[15 + 4 * s] = b.Height;
+	}
+	return n;
 }
 
 // ra2_native_command: the touch toolbar's commands, as the RA2 hook (ra2/glue/mainloop_native.inc):

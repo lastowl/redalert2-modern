@@ -139,6 +139,7 @@ void pencil_squeeze_watch(void *, void (*)(int, bool, double, double)) {}
 void keys_button_show(bool) {}
 void keys_button_set(bool) {}
 void keys_button_place(Rect) {}
+void haptic(Haptic) {}
 bool app_active() { return false; }
 bool background_task_begin(const char *) { return false; }
 void background_task_end() {}

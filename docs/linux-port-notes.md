@@ -112,6 +112,24 @@ the install they were written against. Steam's RA2.INI says 640x480, so on Linux
   offered on Linux (no ELF `ld -r` that hides names, and no `__cxa_finalize_ranges` in glibc). gdb cannot read an
   engine loaded from a memfd; force the fallback to debug.
 
+## Touch screens (lane L13)
+
+The iPad's touch controls (`platform/sdl/touch.cpp`'s gestures: tap, hold, two-finger tap and pan, pinch zoom,
+the sidebar swipe; and the toolbar `host.cpp` draws itself, since the glass toolbar, Skip and Keys capsules are
+UIKit) work on a Linux touch screen, a direct touch device in SDL's terms (`SDL_TOUCH_DEVICE_DIRECT`; a touchpad is
+not one). They come on at the screen's first touch, not at start, as most Linux touch screens are a laptop's used
+with a mouse as well: who never touches it keeps the desktop's window. A screen found at start is logged (`host:
+touch screen <name>: the touch controls come on at its first touch`), the first touch too (`host: touch controls on:
+a touch from the touch screen <name>`); one plugged in later is found by its first touch. Turned on this way the
+mouse stays the pointer: the game's cursor is not hidden, the Keys controls are not shown (SDL has no on-screen
+keyboard on a Linux desktop and text input stays on for the keyboard; a desktop's own on-screen keyboard follows its
+own settings), and the Enhancements page keeps the desktop's Fullscreen row and wording. While a finger is down the
+mouse's events are dropped as that finger's: X11 also sends a grabbed (full screen) window the pointer events it
+emulates from a touch, without the flag SDL drops them by. On a Steam Deck (SDL's `SteamDeck` hint, set by Steam) or
+a Wayland seat without a keyboard SDL has an on-screen keyboard, so the touch controls are on from the start, Keys
+included, as on iOS. `RA2_NATIVE_TOUCH_UI=1` or `0` still decides alone. Checked by `ra2-main-touch-auto` and
+`ra2-main-touch-auto-off` (scripted fingers stand in for a touch screen under Xvfb); not yet on touch hardware.
+
 ## Known issues
 
 Six Yuri's Revenge checks listed here before (`yr-native-skirmish-smoke`, `yr-native-zoom-abort`,
