@@ -2328,6 +2328,12 @@
    "old": "\treturn (SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50 * 2;\n",
    "new": "\treturn Yr_Cameo_Rows((SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50) * 2;\n",
    "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (VisibleRect.Width != Options.ShellWidth && VisibleRect.Height != Options.ShellHeight) {\n",
+   "new": "\t\tif (VisibleRect.Width != Options.ShellWidth || VisibleRect.Height != Options.ShellHeight) {   /* NATIVE (lane A3) */\n",
+   "why": "Bug fix (original quirk, gamemd.exe 0x006842F0 has it): Toggle_Display_Mode going back to the menus switched to the shell's 800x600 only when both the width and the height differed (&&). The original's modes never shared a side with 800x600, but a phone plays at a width by 600 (lane A3, Android: 1200x600 on a Xiaomi Mi 9, 1376x600 at 21:9), so after a game the menus stayed at the play size with their controls laid out for 800x600 at the left and the backdrop missing. Either side differing switches back (||)."
   }
  ]
 }
