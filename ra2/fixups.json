@@ -2253,6 +2253,36 @@
    "old": "\tint minimum = _vegetation_min[map_type];\n\tint maximum = _vegetation_max[map_type];",
    "new": "\tTypeList<int> const & minimums = RandomMapGen.RMGVegetationMinimums;\n\tTypeList<int> const & maximums = RandomMapGen.RMGVegetationMaximums;\n\tint minimum = map_type < minimums.Count() ? minimums[map_type] : 60;\n\tint maximum = map_type < maximums.Count() ? maximums[map_type] : 100;",
    "why": "In game.exe, Randomize_For_Map_Type reads 0xA6FFF0 and 0xA7000C. These are RandomMapGen (0xA6FD68) + 0x288 and + 0x2A4, the vector pointers of the lists Read_RMG_INI fills at +0x284 and +0x2A0. Use the stock RMG.INI values for missing entries and keep the original clamps and random draw."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\tif (surface) {\n\t\tfor (y = 0; y < state->YSize; y++) {\n",
+   "new": "\tif (surface) {\n\t\t// NATIVE: the shadow surface locked once for the whole draw (shadow_pixel), not twice a voxel column.\n\t\tunsigned char * shadow_base = (unsigned char *)surface->Lock();\n\t\tint shadow_stride = shadow_base != NULL ? surface->Stride() : 0;\n\t\tint shadow_bpp = shadow_base != NULL ? surface->Bytes_Per_Pixel() : 0;\n\t\tfor (y = 0; y < state->YSize; y++) {\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow read its surface with Get_Pixel, a Lock and an Unlock (virtual calls; DSurface's locks the DirectDraw surface each time) for every pixel it read, two a voxel column. It now locks the surface once and reads the pixel where Lock(point) would point (the surface's start, point.Y * Stride() + point.X * Bytes_Per_Pixel(): BSurface's and DSurface's Lock); where Lock gives no pointer (XSurface's, a DSurface that cannot lock) it reads through Get_Pixel as before. The reads stay inside the surface (lane P35's clip, above). With HD vehicles on, which draws every shadow again for its sub-pixel passes, these calls are a large part of the game's time on a phone (Yuri's Revenge's measurement: yr/fixups.json)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "surface->Get_Pixel(Point2D(screen_x, screen_y)) : 0;\n",
+   "new": "(shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, screen_x, screen_y) : surface->Get_Pixel(Point2D(screen_x, screen_y))) : 0;\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's first read, from the surface locked once (above)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "surface->Get_Pixel(Point2D(screen_x + 1, screen_y)) : 0;",
+   "new": "(shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, screen_x + 1, screen_y) : surface->Get_Pixel(Point2D(screen_x + 1, screen_y))) : 0;",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's second read, from the surface locked once (above)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\t\t\tstate->StartIndex = state->StrideY + base_index;\n\t\t}\n\t} else {\n",
+   "new": "\t\t\tstate->StartIndex = state->StrideY + base_index;\n\t\t}\n\t\tif (shadow_base != NULL) surface->Unlock();\n\t} else {\n",
+   "why": "Native change (performance; same pixels): the shadow surface's one lock (above) released after the draw."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "inline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
+   "new": "// NATIVE: a pixel of a locked surface, where Lock(Point2D(x, y)) points (_voxel_draw_shadow).\nstatic inline int shadow_pixel(unsigned char const * base, int stride, int bpp, int x, int y)\n{\n\tunsigned char const * pointer = base + y * stride + x * bpp;\n\treturn(bpp == 2 ? *(unsigned short const *)pointer : *pointer);\n}\n\ninline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
+   "why": "Native change (performance; same pixels): _voxel_draw_shadow's read of the shadow surface locked once."
   }
- ]
+]
 }
