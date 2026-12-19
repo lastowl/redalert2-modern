@@ -77,6 +77,9 @@ the one that follows the original game.
   on, so nothing is left to click. A behaviour row on exact code, kept on purpose (lane P65 review).
 - Fullscreen "Automatic" is light grey, as the old port (an owner ruling: the original draws it dark red).
 - iOS starts with Pinch zoom on (the old app has it on only because the user turned it on).
+- The Enhancements page has three presets, Original, Balanced (Enhanced without HD vehicles: much less CPU and battery)
+  and Enhanced; the old port has Original and Enhanced. A phone or tablet (Android, the iPhone/iPad app) starts on
+  Balanced until the player accepts the page; a desktop starts on each row's default (the original look).
 - The Westwood Online (Internet) code is not built in either port; the button is disabled.
 - **The Movies menu's list was empty** (lane P14, fixed): the intro and campaign movie tables (`IntroMovieEntry`,
   `AlliedMovieList`, `SovietMovieList`) were zero storage, because the data loader did not read records with

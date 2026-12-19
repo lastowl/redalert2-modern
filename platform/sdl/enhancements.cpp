@@ -2,7 +2,7 @@
 // Enhancements (native additions, not in the original; the Outpost 2 port's model,
 // docs/HANDOFF.md "ENHANCEMENTS MENU MODEL"). Every setting is off by default: with
 // the defaults (and with the ORIGINAL preset) the app looks and behaves as before (iOS: Pinch zoom
-// starts on, default_value below)
+// starts on, default_value below; a phone or tablet's first start takes the BALANCED preset, load below)
 // (tests/enhancements_frames.py proves the frames identical). Settings live in the
 // native app's own settings file (main.cpp, key=value lines beside RA2.INI's folder),
 // never in RA2.INI; RA2_NATIVE_ENHANCEMENTS="key=value,..." sets them for one run
@@ -128,7 +128,14 @@ const std::vector<Row> &rows()
     return r;
 }
 
-const std::map<std::string, std::string> &preset_values(bool enhanced)
+// The presets (the page's buttons, in their order): Original (the original look), Balanced (Enhanced
+// without HD vehicles: much less CPU and battery, the HD vehicles' work being most of a frame's on a
+// phone) and Enhanced. A preset sets only the keys it names; the page's "Preset:" line names the first
+// whose keys all match.
+enum Preset { kOriginal = 0, kBalanced = 1, kEnhanced = 2, kPresets = 3 };
+const char *const kPresetKeys[kPresets] = {"original", "balanced", "enhanced"};
+const char *const kPresetNames[kPresets] = {"Original", "Balanced", "Enhanced"};
+const std::map<std::string, std::string> &preset_values(int preset)
 {
     static const std::map<std::string, std::string> original = {{"vsync", "off"}, {"scaling", "sharp"}, {"uisize", "1"}, {"mapzoom", "1"},
                                                                          {"menufill", "off"}, {"queuefive", "off"},
@@ -138,7 +145,9 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
-    return enhanced ? better : original;
+    static const std::map<std::string, std::string> balanced = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
+                                                                         {"queuefive", "on"}, {"hdvehicles", "off"}};
+    return preset == kEnhanced ? better : preset == kBalanced ? balanced : original;
 }
 
 std::map<std::string, std::string> current, pending;
@@ -210,8 +219,9 @@ bool valid(const Row &r, const std::string &v)
 void set_value(std::map<std::string, std::string> &s, const std::string &key, const std::string &value)
 {
     if (key == "preset") {
-        if (value == "original" || value == "enhanced")
-            for (auto &kv : preset_values(value == "enhanced")) s[kv.first] = kv.second;
+        for (int p = 0; p < kPresets; ++p)
+            if (value == kPresetKeys[p])
+                for (auto &kv : preset_values(p)) s[kv.first] = kv.second;
         return;
     }
     const Row *r = find_row(key);
@@ -228,14 +238,39 @@ void apply()
     ra2_host_set_touch_oneshot(current["oneshot"] == "on");
 }
 
+std::string preset_of(const std::map<std::string, std::string> &s);
+
+// The platforms whose fresh install starts on the Balanced preset (load): Android and the iPhone/iPad
+// app. RA2_NATIVE_TOUCH_FIRST=1|0 says so for a test run.
+bool touch_first()
+{
+    if (const char *env = getenv("RA2_NATIVE_TOUCH_FIRST")) return atoi(env) != 0;
+#if defined(__ANDROID__) || (defined(TARGET_OS_IOS) && TARGET_OS_IOS)
+    return true;
+#else
+    return false;
+#endif
+}
+
 void load()
 {
     if (loaded) return;
     loaded = true;
     for (const Row &r : rows()) current[r.key] = default_value(r);
+    bool saved = false;     // the player has accepted the page before (any of its settings saved)
     if (store_get)
         for (const Row &r : rows())
-            if (r.preset) set_value(current, r.key, store_get((std::string("enh_") + r.key).c_str()));
+            if (r.preset) {
+                std::string v = store_get((std::string("enh_") + r.key).c_str());
+                if (!v.empty()) saved = true;
+                set_value(current, r.key, v);
+            }
+    // A phone or tablet (Android, the iPhone/iPad app) starts on the Balanced preset until the player
+    // accepts the page: the smoother look without HD vehicles' cost to the battery. A desktop starts on
+    // each row's default (the original look). Saved settings are never changed.
+    // A test run (--run-to: no settings store) keeps the defaults unless RA2_NATIVE_TOUCH_FIRST asks.
+    bool fresh = !saved && touch_first() && (store_get || getenv("RA2_NATIVE_TOUCH_FIRST"));
+    if (fresh) set_value(current, "preset", kPresetKeys[kBalanced]);
     if (const char *env = getenv("RA2_NATIVE_ENHANCEMENTS")) {    // tests: one run, not saved
         std::string s = env;
         size_t at = 0;
@@ -253,6 +288,8 @@ void load()
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str(),
             current["menusize"].c_str());
+    fprintf(stderr, "enhancements: preset %s (%s)\n", preset_of(current).c_str(),
+            saved ? "saved settings" : fresh ? "a phone or tablet's first start" : "the defaults");
     fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms\n",
             current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
 }
@@ -335,9 +372,9 @@ std::string value_of(const std::map<std::string, std::string> &s, const Row &r)
 
 std::string preset_of(const std::map<std::string, std::string> &s)
 {
-    for (int e = 0; e < 2; ++e) {
+    for (int e = 0; e < kPresets; ++e) {
         bool all = true;
-        for (auto &kv : preset_values(e == 1)) {
+        for (auto &kv : preset_values(e)) {
             // A mouse host's page has no touch rows: they do not decide its preset (One-shot orders
             // starts on, and the Original preset turns it off).
             const Row *r = find_row(kv.first);
@@ -345,7 +382,7 @@ std::string preset_of(const std::map<std::string, std::string> &s)
             auto it = s.find(kv.first);
             if (it == s.end() || it->second != kv.second) all = false;
         }
-        if (all) return e ? "Enhanced" : "Original";
+        if (all) return kPresetNames[e];
     }
     return "Custom";
 }
@@ -661,7 +698,7 @@ const char *ra2_enh_help(int i)
     }
     if (is_mod_row(i)) return mod_help(pending["mod"]);
     if (page == 1 || i < 0 || i >= ra2_enh_rows())
-        return "Native additions, not in the original. Each is off in the Original preset.";
+        return "Native additions, not in the original. Each is off in the Original preset; Balanced is Enhanced without HD vehicles, for battery.";
     if (automatic(row_at(i))) return "Fullscreen follows the display here.";
     return platform_help(row_at(i));
 }
@@ -872,24 +909,28 @@ void ra2_enh_set_value(int i, int k)
     const Row &r0 = row_at(i);
     if (k >= 0 && k < (int)r0.values.size()) pending[r0.key] = r0.values[k];
 }
-// The two middle buttons of the column: Original and Enhanced on the Enhancements page, the Adds on the Mod settings
-// page ("" hides one).
+// The three middle buttons of the column, top to bottom: Original, Balanced and Enhanced on the Enhancements page; the
+// two Adds and none on the Mod settings page ("" hides one).
 const char *ra2_enh_button_label(int slot)
 {
-    if (slot < 0 || slot > 1) return "";
-    if (page == 1) return mods_host.add ? mods_host.add_label[slot].c_str() : "";
-    return slot ? "Enhanced" : "Original";
+    if (slot < 0 || slot >= kPresets) return "";
+    if (page == 1) return mods_host.add && slot < 2 ? mods_host.add_label[slot].c_str() : "";
+    return kPresetNames[slot];
 }
 void ra2_enh_button(int slot)
 {
-    if (slot < 0 || slot > 1) return;
+    if (slot < 0 || slot >= kPresets) return;
     if (page == 1) {
-        if (mods_host.add && !mods_host.add_label[slot].empty()) mods_host.add(slot);
+        if (slot < 2 && mods_host.add && !mods_host.add_label[slot].empty()) mods_host.add(slot);
         return;
     }
-    set_value(pending, "preset", slot ? "enhanced" : "original");
+    set_value(pending, "preset", kPresetKeys[slot]);
 }
-void ra2_enh_set_preset(int enhanced) { ra2_enh_button(enhanced ? 1 : 0); }
+// The page's preset buttons: 0 Original, 1 Balanced, 2 Enhanced.
+void ra2_enh_set_preset(int preset)
+{
+    if (preset >= 0 && preset < kPresets) set_value(pending, "preset", kPresetKeys[preset]);
+}
 // Ok: the Enhancements page accepts (1: the page closes); the Mod settings page goes back to it (0).
 int ra2_enh_ok(void)
 {
@@ -941,6 +982,7 @@ static void ra2_enh_accept_page(void)
     fprintf(stderr, "enhancements: accepted vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, fullscreen %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), full ? "on" : "off");
+    fprintf(stderr, "enhancements: preset on accepting: %s (hd vehicles %s)\n", preset_of(current).c_str(), current["hdvehicles"].c_str());
     // Its own prefix: tests read the last line starting "enhancements: accepted" (yr/tests/yr_controls.py).
     fprintf(stderr, "enhancements: touch settings: accepted one-shot orders %s, clear selection after order %s, long press %s ms\n",
             current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());

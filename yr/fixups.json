@@ -949,8 +949,8 @@
   {
    "file": "src/ownrdraw.cpp",
    "old": "\tif (type == 0xd5) {\n\t\treturn id == 0x5ce ||\n\t\t\tid == 0x5cd;\n\t}\n",
-   "new": "\tif (type == 0xd5) {\n\t\treturn id == 0x5ce ||\n\t\t\tid == 0x5cd ||\n\t\t\tid == 0x7f80 ||\t// NATIVE (lane Y8): the Enhancements button\n\t\t\tid == 0x7f02 || id == 0x7f00 || id == 0x7f01;\t// NATIVE: the Enhancements page's Ok, Original, Enhanced\n\t}\n",
-   "why": "lane Y8, the Enhancements button and page in YR (native additions, not original behaviour; RA2's port/fixups.json row for 0x005E6860): this test lists, per dialog kind, the buttons of the right-hand column; for 0xD5 Keyboard 0x5CE and Network 0x5CD. The port appends the button 0x7F80 to 0xD5 and the page (created under 0xD5) has Ok, Original, Enhanced 0x7F02/0x7F00/0x7F01. No original id is affected."
+   "new": "\tif (type == 0xd5) {\n\t\treturn id == 0x5ce ||\n\t\t\tid == 0x5cd ||\n\t\t\tid == 0x7f80 ||\t// NATIVE (lane Y8): the Enhancements button\n\t\t\tid == 0x7f02 || id == 0x7f00 || id == 0x7f04 || id == 0x7f01;\t// NATIVE: the Enhancements page's Ok, Original, Balanced, Enhanced\n\t}\n",
+   "why": "lane Y8, the Enhancements button and page in YR (native additions, not original behaviour; RA2's port/fixups.json row for 0x005E6860): this test lists, per dialog kind, the buttons of the right-hand column; for 0xD5 Keyboard 0x5CE and Network 0x5CD. The port appends the button 0x7F80 to 0xD5 and the page (created under 0xD5) has Ok, Original, Balanced, Enhanced 0x7F02/0x7F00/0x7F04/0x7F01. No original id is affected."
   },
   {
    "file": "src/ownrdraw.cpp",

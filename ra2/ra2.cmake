@@ -382,6 +382,11 @@ add_test(NAME ra2-native-native-bar-taps COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/
          --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/tests/native-bar-taps")
 set_tests_properties(ra2-native-native-bar-taps PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 500 LABELS ra2-quick)
+# The Enhancements page's three presets (Original, Balanced, Enhanced) and a phone or tablet's first start on Balanced.
+add_test(NAME ra2-native-enhancement-presets COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/enhancement_presets.py" --game ra2
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/enhancement-presets")
+set_tests_properties(ra2-native-enhancement-presets PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
 # Lane P6: the campaign route over the user's two later Allied saves (ALL02S, ALL03U), each played on to its scripted
 # triggers (label ra2-campaign, about 2 to 3 minutes each).
 foreach(rb_save ALL02S.sav ALL03U.sav)
