@@ -79,7 +79,7 @@ const std::vector<Row> &rows()
         // buttons beside the sidebar for its tabs, Repair, Sell, Power and paging (host.cpp strip_rect; the games'
         // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
         {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar for its tabs, Repair, Sell, Power and scrolling.",
-         {"off", "strip", "panel"}, {"Off", "Button strip", "Touch sidebar"}, true},
+         {"off", "strip", "panel", "native"}, {"Off", "Button strip", "Touch sidebar", "Native touch"}, true},
         // Lane C16 (user, 2026-11-14): Shift with a click on a build icon in the sidebar queues
         // five of it, Shift with a right click removes five (link/native_queue_five.cpp). Only
         // the clicks' own events repeat: the game's production events, so no simulation change.
@@ -301,10 +301,21 @@ extern "C" void ra2_enh_phone_sized(int phone)
 extern "C" int ra2_enh_phone_bar(void)
 {
     load();
-    return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "panel" ? 2 : 0;
+    return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "panel" ? 2 : current["phonebar"] == "native" ? 3 : 0;
 }
 // The touch sidebar's width in points (lane A3, host.cpp panel layout; main.cpp narrows the game by it): 0 without.
-extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : 0; }
+extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : ra2_enh_phone_bar() == 3 ? 184 : 0; }
+// Native touch (lane A3, the user 2026-12-19: "the menu ... as close to original as possible, just the changes to make
+// it more touch friendly"): the original sidebar in its own order, larger, in the panel (host.cpp layout_native). The
+// cameo rows the panel shows (host.cpp, 0 for the game's own count): both games' SidebarClass::Max_Visible keep to it
+// (yr/fixups.json, ra2/fixups.json), so the strip scrolls through every cameo with the rows shown.
+int native_cameo_rows = 0;
+extern "C" int ra2_enh_cameo_rows_cap(void) { return ra2_enh_phone_bar() == 3 ? native_cameo_rows : 0; }
+extern "C" void ra2_enh_set_cameo_rows(int rows)
+{
+    if (rows != native_cameo_rows) fprintf(stderr, "enhancements: native touch sidebar: %d cameo rows\n", rows);
+    native_cameo_rows = rows;
+}
 
 // Where the app keeps its settings (main.cpp, app mode); without it nothing is saved.
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *))
@@ -556,7 +567,7 @@ extern "C" int ra2_enh_sidebar_rows_for(int screen_height)
 {
     load();
     double ratio = atof(current["uisize"].c_str());
-    if (current["phonebar"] == "panel") ratio = 1.0;   // the touch sidebar shows the pieces larger itself (lane A3)
+    if (current["phonebar"] == "panel" || current["phonebar"] == "native") ratio = 1.0;   // the touch sidebar shows the pieces larger itself (lane A3)
     int h = screen_height;
     if (render_scale > 1) {
         // The sidebar's rows shown render_scale (times the interface size) larger fill the map column's

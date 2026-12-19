@@ -2046,6 +2046,24 @@
    "old": "\t\tdelete SystemParticles[0];\n\t\tObjectsToDelete.Delete(SystemParticles[0]);\n\t\tSystemParticles.Delete(SystemParticles[0]);",
    "new": "\t\tParticleClass * particle = SystemParticles[0];   // NATIVE: one particle per pass (gamemd.exe re-read [0] after the delete)\n\t\tSystemParticles.Delete(particle);\n\t\tObjectsToDelete.Delete(particle);\n\t\tdelete particle;",
    "why": "Bug fix (original bug, gamemd.exe 0x0062E070 has it): ~ParticleSystemClass deleted SystemParticles[0], whose ~ParticleClass already takes it off this system's list (Detach_This_From_All -> ParticleSystemClass::Detach), then dropped the new SystemParticles[0] from ObjectsToDelete and the list without deleting it. Every second particle of a system destroyed while it still had particles (Clear_Scenario's Delete_All_Objects when a game is loaded or a scenario is cleared) was leaked, still in Particles with System pointing at the freed system; anything that later reaches particle->System (a mod's particle code, or the leaked particle's own deletion) reads freed memory. Now each particle is taken off the lists and deleted once, with its system still alive."
+  },
+  {
+   "file": "src/sidebar.cpp",
+   "old": "// FUNCTION: GAMEMD 0x006AC3E0\n",
+   "new": "int Yr_Cameo_Rows(int rows);   // NATIVE (lane A3): glue/yr_app_hooks.cpp\n// FUNCTION: GAMEMD 0x006AC3E0\n",
+   "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
+  },
+  {
+   "file": "src/sidebar.cpp",
+   "old": "\treturn (SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50;\n}\n\n// FUNCTION: GAMEMD 0x006AC430\n",
+   "new": "\treturn Yr_Cameo_Rows((SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50);\n}\n\n// FUNCTION: GAMEMD 0x006AC430\n",
+   "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
+  },
+  {
+   "file": "src/sidebar.cpp",
+   "old": "\treturn (SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50 * 2;\n",
+   "new": "\treturn Yr_Cameo_Rows((SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50) * 2;\n",
+   "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
   }
 ]
 }

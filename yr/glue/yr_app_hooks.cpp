@@ -292,6 +292,14 @@ extern "C" int ra2_native_hide_game_cursor(void)
 // original: DisplayClass::Power_Mode_Control(-1), as the modes' own toggles.
 // state: [0] active tab (0 buildings, 1 defences, 2 infantry, 3 vehicles), [1] tabs with cameos (bits), [2] tabs lit
 // in their flash (bits), [3] repair on, [4] sell on, [5] power on, [6] the column pages up, [7] down.
+// Native touch (lane A3, platform/sdl/host.cpp layout_native): SidebarClass::Max_Visible keeps to the cameo rows the
+// host's panel shows (fixups.json), 0 from the host for the game's own count. NOT original code.
+extern "C" __attribute__((weak)) int ra2_enh_cameo_rows_cap(void) { return 0; }
+int Yr_Cameo_Rows(int rows)
+{
+	int cap = ra2_enh_cameo_rows_cap();
+	return cap > 0 && cap < rows ? cap : rows;
+}
 static int touch_sidebar_queue[8];
 static int touch_sidebar_queued = 0;
 extern "C" int ra2_native_sidebar_state(int * s)

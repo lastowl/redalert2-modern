@@ -168,6 +168,15 @@ extern "C" __attribute__((weak)) int ra2_native_sidebar_layout(int *, int) { ret
 extern "C" int ra2_enh_panel_points(void);   // platform/sdl/enhancements.cpp
 bool panel_laid = false;
 hostos::Rect panel_buttons[3];   // POWER, UP, DOWN (strip items 6, 7, 8)
+// Native touch (Phone sidebar: Native touch): the original sidebar's pieces in their own order, larger (layout_native);
+// its buttons below them in two rows: Power, then the touch controls' toggles (toggle_rect), drawn in the sidebar's
+// colours (native_face, read from the picture's Repair row: each side's own metal).
+bool native_laid = false;
+hostos::Rect native_buttons[8];
+Uint8 native_face[3] = {70, 72, 80};
+int native_face_rect[4] = {0, 0, 0, 0};   // game pixels: the row read for native_face
+extern "C" void ra2_enh_set_cameo_rows(int rows);   // platform/sdl/enhancements.cpp
+extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
 double units_per_point();   // below: window units per point
 
 // The touch controls (Scout1248): on where the screen is touched (iOS; Linux from its first touch,
@@ -628,6 +637,55 @@ void layout_panel(const int *lay, int slots, double panel_w, Add add)
     log_layout("host: layout: touch sidebar %.0f,%.0f %.0fx%.0f: %d of %d cameo slots in %d rows, cells %.0fx%.0f, top %.0f\n",
                X, Y, W, H, shown, slots, rows, cell_w, cell_h, top_h);
 }
+// Native touch's panel (lane A3, the user 2026-12-19: the sidebar "as close to original as possible, just the changes
+// to make it more touch friendly"): the original sidebar column in its own order and art at the panel's width (taps
+// on each piece are the game's own, as the touch sidebar's): its top (credits, radar) as large as the room left
+// allows, the row of Repair and Sell, the tab row, and the cameo strip with its power bar, as many rows as fit (the
+// game keeps to them: ra2_enh_set_cameo_rows, so a swipe scrolls through every cameo); below, two rows of buttons:
+// Power and the touch controls that were the column at the left (toggle_rect).
+template <typename Add>
+void layout_native(const int *lay, int slots, double panel_w, Add add)
+{
+    const double k = units_per_point(), g = 4 * k;
+    const double X = usable.x + usable.w - panel_w, W = panel_w, Y = usable.y, H = usable.h;
+    const double f = W / kSidebarWidth;
+    const double sx = pic_w - kSidebarWidth;
+    const int tab_y = lay[1], tab_h = lay[3];
+    int rs = SDL_min(lay[5], lay[9]);
+    if (rs <= 0 || rs >= tab_y) rs = tab_y;
+    const double row_h = (tab_y - rs) * f, tabs_h = tab_h * f;
+    const int cy0 = tab_y + tab_h;
+    const int first_y = slots >= 1 && lay[13] >= cy0 ? lay[13] : cy0;
+    const double btn_h = 40 * k, btn_area = 2 * btn_h + 3 * g, min_top = 64 * k;
+    int rows = (int)((H - btn_area - row_h - tabs_h - min_top - (first_y - cy0) * f) / (50 * f));
+    if (rows < 1) rows = 1;
+    ra2_enh_set_cameo_rows(rows);
+    int shown = slots > 0 ? SDL_min(rows, (slots + 1) / 2) : rows;
+    double block = (first_y - cy0) + shown * 50;   // game pixels
+    double top_h = H - btn_area - row_h - tabs_h - block * f;
+    if (rs > 0 && top_h > 0) {
+        double t = SDL_min(f, top_h / rs);
+        add(sx, 0, kSidebarWidth, rs, X + (W - kSidebarWidth * t) / 2, Y + (top_h - rs * t) / 2, kSidebarWidth * t, rs * t);
+    }
+    double y = Y + SDL_max(top_h, 0.0);
+    if (row_h > 0) add(sx, rs, kSidebarWidth, tab_y - rs, X, y, W, row_h);
+    y += row_h;
+    add(sx, tab_y, kSidebarWidth, tab_h, X, y, W, tabs_h);
+    y += tabs_h;
+    add(sx, cy0, kSidebarWidth, block, X, y, W, block * f);
+    double bw = (W - 5 * g) / 4;
+    for (int i = 0; i < 8; ++i)
+        native_buttons[i] = hostos::Rect{X + g + (i % 4) * (bw + g), Y + H - btn_area + g + (i / 4) * (btn_h + g), bw, btn_h};
+    panel_buttons[0] = native_buttons[0];
+    panel_buttons[1] = panel_buttons[2] = hostos::Rect{0, 0, 0, 0};
+    native_face_rect[0] = (int)sx + 8;
+    native_face_rect[1] = rs < tab_y ? rs : tab_y;
+    native_face_rect[2] = kSidebarWidth - 16;
+    native_face_rect[3] = rs < tab_y ? tab_y - rs : tab_h;
+    native_laid = panel_laid = true;
+    log_layout("host: layout: native touch sidebar %.0f,%.0f %.0fx%.0f: scale %.2f, %d cameo rows (%d slots), top %.0f\n",
+               X, Y, W, H, f, shown, slots, top_h);
+}
 void update_layout()
 {
     layout_dirty = false;
@@ -699,6 +757,7 @@ void update_layout()
                  !dialog_box_shown(&no_box_w, &no_box_h) && (panel_slots = ra2_native_sidebar_layout(panel_layout, 24)) >= 0;
     if (panel) scale = SDL_min((usable.w - panel_w) / (pic_w - kSidebarWidth), usable.h / pic_h);
     panel_laid = false;
+    native_laid = false;
     split_scale = scale;
     regions.clear();
     int bw = 0, bh = 0;
@@ -740,7 +799,8 @@ void update_layout()
             add(0, 0, map_w, pic_h, px, py, map_w * scale, pic_h * scale);
         }
         if (panel) {
-            layout_panel(panel_layout, panel_slots, panel_w, add);
+            if (ra2_enh_phone_bar() == 3) layout_native(panel_layout, panel_slots, panel_w, add);
+            else layout_panel(panel_layout, panel_slots, panel_w, add);
         } else {
         add(map_w, 0, kSidebarWidth, pic_h / split_ratio, px + map_w * scale, py, kSidebarWidth * split_ratio * scale, pic_h * scale);
         // The sidebar's place in the window (lane C16: the zoom never moves it; tests compare it).
@@ -875,6 +935,7 @@ hostos::Rect toggle_rect(int i)
     const double k = units_per_point();
     double size = 44 * k, gap = 6 * k, edge = 6 * k;
     if (i == kKeysButton) return keys_rect();
+    if (native_laid && i >= 0 && i < 7 && controls == Controls::play) return native_buttons[i + 1];
     if (i < 0) return hostos::Rect{usable.x + usable.w - edge - 2 * size, usable.y + edge, 2 * size, size};
     int slot = touch_auto && i > kKeysToggle ? i - 1 : i;     // no gap where Keys is not shown
     return hostos::Rect{usable.x + edge, usable.y + edge + slot * (size + gap), size, size};
@@ -2255,6 +2316,33 @@ void present(const void *pixels, int width, int height, int pitch, int bits)
 
 // The touch controls over the picture (Scout1248): the toggles, and while the device
 // is folded a note in place of the game.
+// A Native touch button (lane A3): the sidebar's own colour (native_face) as a bevelled plate, as its buttons are
+// drawn, the label in the sidebar's light text; on: the plate lit and the label yellow; dim: darker.
+void draw_native_button(const hostos::Rect &r, float density, const char *label, bool on, bool dim)
+{
+    auto shade = [](Uint8 c, float m) { float v = c * m; return (Uint8)(v > 255 ? 255 : v); };
+    float m = on ? 1.35f : dim ? 0.4f : 0.75f;
+    SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
+    SDL_SetRenderDrawColor(renderer, shade(native_face[0], m), shade(native_face[1], m), shade(native_face[2], m), 255);
+    SDL_RenderFillRect(renderer, &box);
+    float e = SDL_max(1.0f, 2 * density * (float)units_per_point());
+    SDL_FRect hi[2] = {{box.x, box.y, box.w, e}, {box.x, box.y, e, box.h}};
+    SDL_FRect lo[2] = {{box.x, box.y + box.h - e, box.w, e}, {box.x + box.w - e, box.y, e, box.h}};
+    float a = on ? 0.6f : 1.6f, b = on ? 1.6f : 0.35f;   // pressed: the light from below, as a held button
+    SDL_SetRenderDrawColor(renderer, shade(native_face[0], m * a), shade(native_face[1], m * a), shade(native_face[2], m * a), 255);
+    SDL_RenderFillRects(renderer, hi, 2);
+    SDL_SetRenderDrawColor(renderer, shade(native_face[0], m * b), shade(native_face[1], m * b), shade(native_face[2], m * b), 255);
+    SDL_RenderFillRects(renderer, lo, 2);
+    const float upp = (float)units_per_point();
+    float tw = 8.0f * (float)strlen(label);
+    float text_scale = density * std::min(1.25f * upp, ((float)r.w - 6 * upp) / tw);
+    SDL_SetRenderScale(renderer, text_scale, text_scale);
+    if (on) SDL_SetRenderDrawColor(renderer, 255, 230, 80, 255);
+    else if (dim) SDL_SetRenderDrawColor(renderer, 120, 115, 95, 255);
+    else SDL_SetRenderDrawColor(renderer, 235, 228, 190, 255);
+    SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
+    SDL_SetRenderScale(renderer, 1, 1);
+}
 void draw_overlay(float density)
 {
     if (folded) {
@@ -2275,6 +2363,10 @@ void draw_overlay(float density)
         hostos::Rect r = toggle_rect(i);
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
         bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
+        if (native_laid && i >= 0 && controls == Controls::play) {
+            draw_native_button(r, density, toggles[i].label, on, false);
+            continue;
+        }
         if (on) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
         else SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
         SDL_RenderFillRect(renderer, &box);
@@ -2291,7 +2383,11 @@ void draw_overlay(float density)
         SDL_SetRenderScale(renderer, 1, 1);
     }
     // The touch sidebar's drawn buttons (lane A3): Power lit red while on, a page button with nowhere to go dimmed.
-    if (panel_laid && touch_ui && controls == Controls::play && ra2_native_sidebar_state(strip_state)) {
+    if (native_laid && touch_ui && controls == Controls::play && ra2_native_sidebar_state(strip_state)) {
+        // Native touch's Power (lane A3): lit while the power mode is on.
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        draw_native_button(native_buttons[0], density, "POWER", strip_state[5] != 0, false);
+    } else if (panel_laid && touch_ui && controls == Controls::play && ra2_native_sidebar_state(strip_state)) {
         const float upp = (float)units_per_point();
         for (int i = 0; i < 3; ++i) {
             const hostos::Rect &r = panel_buttons[i];
@@ -2546,6 +2642,24 @@ void present_now(const void *pixels, int width, int height, int pitch)
     }
     if (layout_dirty) update_layout();
     if (pixels) SDL_UpdateTexture(texture, nullptr, pixels, pitch);
+    // Native touch's button colour (lane A3): the sidebar's Repair row, averaged, now and then (its side's metal).
+    if (pixels && native_laid && native_face_rect[2] > 0 && native_face_rect[3] > 0) {
+        static Uint64 face_ms = 0;
+        if (SDL_GetTicks() - face_ms > 1000) {
+            face_ms = SDL_GetTicks();
+            unsigned long sum[3] = {0, 0, 0}, n = 0;
+            for (int y = native_face_rect[1]; y < native_face_rect[1] + native_face_rect[3] && y < height; y += 2)
+                for (int x = native_face_rect[0]; x < native_face_rect[0] + native_face_rect[2] && x < width; x += 2) {
+                    Uint16 c = *(const Uint16 *)((const Uint8 *)pixels + (size_t)y * pitch + (size_t)x * 2);
+                    sum[0] += ((c >> 11) & 31) * 255 / 31;
+                    sum[1] += ((c >> 5) & 63) * 255 / 63;
+                    sum[2] += (c & 31) * 255 / 31;
+                    ++n;
+                }
+            if (n)
+                for (int i = 0; i < 3; ++i) native_face[i] = (Uint8)(sum[i] / n);
+        }
+    }
     hd_update(pixels, width, height, pitch);
     // No drawing while the window's drawable has no size (lane P32: a renderer made on the window
     // the combined app keeps, after a swap, before the window has its size back, or with no screen

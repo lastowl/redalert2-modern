@@ -66,6 +66,14 @@ extern "C" int ra2_native_command_bar_buttons(int * rects, int max)
 // in the original: DisplayClass::Power_Mode_Control(-1).
 // state: [0] active tab, [1] tabs with cameos (bits), [2] tabs lit in their flash (bits), [3] repair on, [4] sell on,
 // [5] power on, [6] the column pages up, [7] down.
+// Native touch (lane A3, platform/sdl/host.cpp layout_native): SidebarClass::Max_Visible keeps to the cameo rows the
+// host's panel shows (fixups.json), 0 from the host for the game's own count. NOT original code.
+extern "C" __attribute__((weak)) int ra2_enh_cameo_rows_cap(void) { return 0; }
+int RB_Cameo_Rows(int rows)
+{
+	int cap = ra2_enh_cameo_rows_cap();
+	return cap > 0 && cap < rows ? cap : rows;
+}
 static int rb_touch_sidebar_queue[8];
 static int rb_touch_sidebar_queued = 0;
 extern "C" int ra2_native_sidebar_state(int * s)
