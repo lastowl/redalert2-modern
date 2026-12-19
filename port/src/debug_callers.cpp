@@ -3,7 +3,28 @@
 // itself (the game's glue builds without the system headers; yr/glue/yr_damage_log.cpp, RA2_NATIVE_DAMAGE_LOG).
 #include <cxxabi.h>
 #include <dlfcn.h>
+#if defined(__ANDROID__)
+#include <unwind.h>
+// Android's libc has backtrace() only from API 33: the unwinder's walk instead.
+namespace {
+struct Walk { void **frames; int count, most; };
+_Unwind_Reason_Code walk_frame(struct _Unwind_Context *context, void *arg)
+{
+    Walk *w = (Walk *)arg;
+    uintptr_t pc = _Unwind_GetIP(context);
+    if (pc && w->count < w->most) w->frames[w->count++] = (void *)pc;
+    return w->count < w->most ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+int backtrace(void **frames, int most)
+{
+    Walk w = {frames, 0, most};
+    _Unwind_Backtrace(walk_frame, &w);
+    return w.count;
+}
+}  // namespace
+#else
 #include <execinfo.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
