@@ -2280,6 +2280,12 @@
    "old": "extern \"C\" {\nint __cdecl LCW_Comp(void const * source, void * dest, int length);\n}",
    "new": "int __cdecl LCW_Comp(void const * source, void * dest, int length);   /* NATIVE (P64): C++ linkage, as yr/glue/yr_asm.cpp defines it */",
    "why": "P64 (2026-12-18 ABI audit): lcw.h declared LCW_Comp extern \"C\" outside MSVC, but the native build defines it in C++ (yr/glue/yr_asm.cpp), so LCWPipe::Put (and LCWStraw, cell.cpp) linked to a link-closure trap (_LCW_Comp) that aborts. Reached by OverlayClass::Write_INI and MapClass::Write_Binary (Write_Scenario_INI, Debug_Map)."
+  },
+  {
+   "file": "src/ldprgmgr.cpp",
+   "old": "\t\t\tif (entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "new": "\t\t\tif (entry != NULL && entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "why": "aquasock's upstream PR #38 (taken early on play): a skirmish in any game mode but plain Battle read a null co-op campaign entry in LoadProgressMgr::Draw (SIGSEGV at 0x70); skip the block when the lookup found nothing, as the code already does for a non-co-op map."
   }
  ]
 }
