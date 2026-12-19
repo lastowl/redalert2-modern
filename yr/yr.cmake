@@ -330,6 +330,11 @@ add_test(NAME yr-native-pause-screen COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE
          --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-pause-screen")
 set_tests_properties(yr-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
+# The Enhancements page's three presets (Original, Balanced, Enhanced) and a phone or tablet's first start on Balanced.
+add_test(NAME yr-native-enhancement-presets COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/enhancement_presets.py"
+         --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-enhancement-presets")
+set_tests_properties(yr-native-enhancement-presets PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE)
 
 # ctest yr-native-skirmish-score (lane Y4): a lost skirmish (the MCV deployed, the construction yard
 # sold in a short game), the Skirmish Score screen, Continue and Back to the main menu

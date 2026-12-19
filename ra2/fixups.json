@@ -1707,7 +1707,7 @@
   {
    "file": "src/ownrdraw.cpp",
    "old": "\t\treturn id == 0x5ce || id == 0x5cd;",
-   "new": "        return id == 0x5ce || id == 0x5cd || id == 0x7f80   /* NATIVE (C3): the Enhancements button */\n            || id == 0x7f02 || id == 0x7f00 || id == 0x7f01;   /* NATIVE (C7): the Enhancements page's Ok, Original, Enhanced */",
+   "new": "        return id == 0x5ce || id == 0x5cd || id == 0x7f80   /* NATIVE (C3): the Enhancements button */\n            || id == 0x7f02 || id == 0x7f00 || id == 0x7f04 || id == 0x7f01;   /* NATIVE (C7): the Enhancements page's Ok, Original, Balanced, Enhanced */",
    "why": "Lane P8 (main's lane C3/C7 row at OwnerDraw 0x005E6860): the shell Options dialog 0xD5 gains the Enhancements button (0x7F80, appended by port/src/native_dialogs.cpp). 0x005E6860 lists, per dialog kind, the buttons that belong in the right-hand column (moved there and drawn as column buttons); for 0xD5 they are Keyboard 0x5CE and Network 0x5CD. Listing 0x7F80 with them puts it in the next slot of the column (it had stayed at the template's place, 667,431, so main's tests' click on the column slot missed it), and the page's Ok/Original/Enhanced likewise. No original id is affected."
   },
   {
