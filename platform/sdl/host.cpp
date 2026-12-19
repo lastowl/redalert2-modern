@@ -2700,37 +2700,43 @@ void icon_shape(Icon icon, const Pen &p)
         p.poly(bolt, 6, true);
         break;
     }
-    case tab_building: {   // a factory: sawtooth roof, a chimney, a door
-        const float body[16] = {-0.95f, 0.9f, -0.95f, -0.15f, -0.45f, -0.55f, -0.45f, -0.15f, 0.05f, -0.55f, 0.05f, -0.15f, 0.95f, -0.15f, 0.95f, 0.9f};
-        p.poly(body, 8, true);
-        const float chimney[8] = {0.45f, -0.15f, 0.45f, -0.95f, 0.75f, -0.95f, 0.75f, -0.15f};
-        p.poly(chimney, 4, false);
-        const float door[8] = {-0.2f, 0.9f, -0.2f, 0.4f, 0.2f, 0.4f, 0.2f, 0.9f};
+    // The tabs, in the shapes of the original's own tab icons (TAB0n.SHP): a house, a shield, a soldier standing, a tank
+    // seen from the front; drawn in the set's stroke (the originals are 20-pixel art, soft when shown this large).
+    case tab_building: {   // a house: pitched roof, walls, a door
+        const float roof[6] = {-0.95f, -0.05f, 0, -0.9f, 0.95f, -0.05f};
+        p.poly(roof, 3, false);
+        const float walls[8] = {-0.68f, -0.2f, -0.68f, 0.9f, 0.68f, 0.9f, 0.68f, -0.2f};
+        p.poly(walls, 4, false);
+        const float door[8] = {-0.2f, 0.9f, -0.2f, 0.38f, 0.2f, 0.38f, 0.2f, 0.9f};
         p.poly(door, 4, false);
         break;
     }
-    case tab_defence: {    // a turret: a dome on a base, the barrel raised
-        const float base[8] = {-0.9f, 0.9f, -0.9f, 0.45f, 0.9f, 0.45f, 0.9f, 0.9f};
-        p.poly(base, 4, true);
-        p.arc(0, 0.45f, 0.55f, 180, 360);
-        p.seg(0.25f, -0.05f, 0.95f, -0.7f);
+    case tab_defence: {    // a shield
+        const float shield[20] = {-0.78f, -0.72f, 0, -0.95f, 0.78f, -0.72f, 0.76f, 0.05f, 0.6f, 0.45f,
+                                  0, 0.95f, -0.6f, 0.45f, -0.76f, 0.05f, -0.78f, -0.72f, 0, -0.95f};
+        p.poly(shield, 9, true);
         break;
     }
-    case tab_infantry:     // a soldier with a rifle
-        p.arc(0, -0.68f, 0.24f, 0, 360);
-        p.seg(0, -0.38f, 0, 0.3f);
-        p.seg(0, 0.3f, -0.38f, 0.95f); p.seg(0, 0.3f, 0.38f, 0.95f);
-        p.seg(-0.45f, -0.1f, 0.45f, -0.1f);
-        p.seg(0.3f, -0.55f, 0.75f, 0.35f);
+    case tab_infantry: {   // a soldier standing: head, shoulders and body, arms at the sides, legs
+        p.arc(0, -0.7f, 0.22f, 0, 360);
+        const float body[8] = {-0.36f, -0.38f, 0.36f, -0.38f, 0.36f, 0.28f, -0.36f, 0.28f};
+        p.poly(body, 4, true);
+        p.seg(-0.58f, -0.34f, -0.58f, 0.22f);
+        p.seg(0.58f, -0.34f, 0.58f, 0.22f);
+        p.seg(-0.18f, 0.28f, -0.18f, 0.95f);
+        p.seg(0.18f, 0.28f, 0.18f, 0.95f);
         break;
-    case tab_vehicle: {    // a tank: hull on tracks, turret, gun
-        p.arc(-0.62f, 0.5f, 0.3f, 90, 270);
-        p.arc(0.62f, 0.5f, 0.3f, -90, 90);
-        p.seg(-0.62f, 0.2f, 0.62f, 0.2f); p.seg(-0.62f, 0.8f, 0.62f, 0.8f);
-        for (int i = 0; i < 4; ++i) p.dot(-0.5f + i * 0.33f, 0.5f, 0.09f);
-        const float turret[8] = {-0.5f, 0.2f, -0.5f, -0.3f, 0.3f, -0.3f, 0.3f, 0.2f};
-        p.poly(turret, 4, false);
-        p.seg(0.3f, -0.08f, 1.0f, -0.08f);
+    }
+    case tab_vehicle: {    // a tank from the front: turret and gun, hull, a track at each side
+        const float turret[8] = {-0.32f, -0.22f, -0.22f, -0.62f, 0.22f, -0.62f, 0.32f, -0.22f};
+        p.poly(turret, 4, true);
+        p.arc(0, -0.42f, 0.1f, 0, 360);
+        const float hull[8] = {-0.58f, -0.22f, 0.58f, -0.22f, 0.5f, 0.6f, -0.5f, 0.6f};
+        p.poly(hull, 4, true);
+        const float left[8] = {-0.95f, -0.05f, -0.72f, -0.05f, -0.72f, 0.88f, -0.95f, 0.88f};
+        const float right[8] = {0.72f, -0.05f, 0.95f, -0.05f, 0.95f, 0.88f, 0.72f, 0.88f};
+        p.poly(left, 4, true);
+        p.poly(right, 4, true);
         break;
     }
     case row_up: case row_down: {   // a chevron, up or down
@@ -2874,7 +2880,8 @@ void draw_native_bar_back(float density)
 }
 // Over the regions: the radar's placeholder, the frames, the credits, the power meter, the buttons and tabs, the bar's
 // handle and dividers.
-// The tabs' own pictures (the user: the original's tab icons, loaded from the game's data at run time; the glue's
+// The tabs' own pictures with RA2_NATIVE_TAB_ART=original (the user tried the original's tab icons, loaded from the game's
+// data at run time, and chose the drawn ones in the same shapes: the 20-pixel art is soft when shown this large; the glue's
 // ra2_native_tab_art reads the side's TAB0n.SHP as the sidebar loaded it). Each tab's frame 0 (the button up, icon
 // lit), its button frame cut away: the pixels that differ from the disabled frame (2: the same button, no icon) are the
 // icon (kept as a mask, drawn in the panel's icon colour: lit white on the active tab). Kept as textures, made again when the side's pictures change (the first pixel words differ) or the renderer
@@ -3039,7 +3046,8 @@ void draw_native_front(float density)
             SDL_FRect t = device_rect(np.tabs[i], density);
             bool active = strip_state[0] == i, dim = !((strip_state[1] >> i) & 1);
             int aw = 0, ah = 0;
-            if (SDL_Texture *art = native_tab_icon(i, &aw, &ah)) {   // the game's own icon, the drawn one its fallback
+            static const bool original_art = [] { const char *e = SDL_getenv("RA2_NATIVE_TAB_ART"); return e && !strcmp(e, "original"); }();
+            if (SDL_Texture *art = original_art ? native_tab_icon(i, &aw, &ah) : nullptr) {   // RA2_NATIVE_TAB_ART=original: the game's own
                 nt::flush();
                 float f = SDL_min(t.w * 0.78f / aw, t.h * 0.72f / ah);
                 SDL_FRect d = {SDL_roundf(t.x + (t.w - aw * f) / 2), SDL_roundf(t.y + (t.h - ah * f) / 2), aw * f, ah * f};
