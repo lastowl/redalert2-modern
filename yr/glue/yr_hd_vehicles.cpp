@@ -296,9 +296,9 @@ Buf<uint16_t> keep_depth, keep_alpha;
 // buffer on (Yuri's Revenge's buffers hand the blitters addresses and wrap them with Wrap_Overflow; what
 // was there is kept in keep and put back by row_restore). The Nx blit then sees the light (the alpha
 // buffer) and the depth the 1x blit saw at each pixel.
-Buf<uint16_t> row_values;
+Buf<uint16_t> values_depth, values_alpha;
 template <class Buffer>
-unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep)
+unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep, Buf<uint16_t> &row_values)
 {
     if (!b || !b->Get_Buffer_End()) return nullptr;
     int length = S * w;
@@ -327,6 +327,22 @@ unsigned short *row_start(Buffer *b, int x, int y, int w, Buf<uint16_t> &keep)
         q = b->Wrap_Overflow(q + 2);
     }
     return (unsigned short *)start;
+}
+// The same row's values written again (row_start already kept what was there and filled the values): a
+// second or third Nx row over the same 1x row starts from the same depth and alpha values.
+template <class Buffer>
+void row_again(Buffer *b, unsigned short *p, Buf<uint16_t> const &row_values, int length)
+{
+    if (!p) return;
+    uintptr_t q = (uintptr_t)p;
+    if (q + (uintptr_t)length * 2 <= b->Get_Buffer_End()) {
+        memcpy(p, row_values.p, (size_t)length * 2);
+        return;
+    }
+    for (int i = 0; i < length; ++i) {
+        *(unsigned short *)q = row_values[i];
+        q = b->Wrap_Overflow(q + 2);
+    }
 }
 template <class Buffer>
 void row_restore(Buffer *b, unsigned short *p, Buf<uint16_t> const &keep, int length)
@@ -592,6 +608,42 @@ void Yr_Hd_Voxel_Passes(Rect const &rect, Vector3 &center, VoxelRenderStruct **r
     ++kind_renders[owner];
 }
 
+namespace {
+// One 2x row of the source: for each 1x pixel, its layer's S 2x pixels where they still count for the
+// pixel's 1x value (own), else the 1x value S times.
+template <class T>
+void expand_row(T *out, const T *in, int w, bool row_in, const unsigned char *valid, const uint16_t *stamp, const uint16_t *hd)
+{
+    for (int x = 0; x < w; ++x) {
+        uint16_t v = in[x];
+        T *o = out + S * x;
+        if (row_in && valid[x] && stamp[x] == v) {
+            const uint16_t *q = hd + S * x;
+            for (int k = 0; k < S; ++k) o[k] = (T)q[k];
+        } else {
+            for (int k = 0; k < S; ++k) o[k] = (T)v;
+        }
+    }
+}
+// The same for the destination as it was (before: its 1x values), whose own 2x pixels count only in
+// the columns x0 .. x1 (its layer's box).
+template <class T>
+void expand_before(T *out, const uint16_t *before, int w, int x0, int x1, const unsigned char *valid, const uint16_t *stamp,
+                   const uint16_t *hd)
+{
+    for (int x = 0; x < w; ++x) {
+        uint16_t v = before[x];
+        T *o = out + S * x;
+        if (x >= x0 && x < x1 && valid[x] && stamp[x] == v) {
+            const uint16_t *q = hd + S * x;
+            for (int k = 0; k < S; ++k) o[k] = (T)q[k];
+        } else {
+            for (int k = 0; k < S; ++k) o[k] = (T)v;
+        }
+    }
+}
+}  // namespace
+
 // Bit_Blit 0x00434B40 (the original renamed Bit_Blit_Core_Native by a native fixup).
 bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surface const &csource, Rect const &sourcewindow,
               Rect const &sourcearea, Blitter const &blitter, int depth, ZGradientType ramp_index, int alpha, unsigned short tint,
@@ -636,8 +688,12 @@ bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surfa
     if (!lock(dest, dp))
         return Bit_Blit_Core_Native(dest, destwindow, destarea, source, sourcewindow, sourcearea, blitter, depth, ramp_index,
                                     alpha, tint, unknown);
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) before[(size_t)y * w + x] = dp.at(ax + ox + x, ay + oy + y);
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *d1 = dp.base + (size_t)(ay + oy + y) * dp.stride + (size_t)(ax + ox) * dp.bpp;
+        uint16_t *b = &before[(size_t)y * w];
+        if (dp.bpp == 2) memcpy(b, d1, (size_t)w * 2);
+        else for (int x = 0; x < w; ++x) b[x] = d1[x];
+    }
     dest.Unlock();
     bool ok = Bit_Blit_Core_Native(dest, destwindow, destarea, source, sourcewindow, sourcearea, blitter, depth, ramp_index,
                                    alpha, tint, unknown);
@@ -674,40 +730,39 @@ bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surfa
         const uint16_t *b1 = &before[(size_t)y * w];
         bool sin = sy1 >= sl->y0 && sy1 < sl->y1;
         bool din = dl0 && dy1 >= dl0->y0 && dy1 < dl0->y1;
+        unsigned short *zrow = nullptr, *arow = nullptr;
         for (int half = 0; half < S; ++half) {
-            unsigned char *srow8 = src_row.data();
-            uint16_t *srow16 = (uint16_t *)src_row.data();
             const uint16_t *shd = &sl->hd[(size_t)(S * sy1 + half) * (SW * S) + S * ax];
             const unsigned char *sval = &sl->valid[(size_t)sy1 * SW + ax];
             const uint16_t *sst = &sl->stamp[(size_t)sy1 * SW + ax];
-            for (int x = 0; x < w; ++x) {
-                uint16_t v = sbpp == 1 ? s1[x] : ((const uint16_t *)s1)[x];
-                int gx = ax + x;
-                bool own = sin && gx >= sl->x0 && gx < sl->x1 && sval[x] && sst[x] == v;
-                for (int k = 0; k < S; ++k) {
-                    uint16_t a = own ? shd[S * x + k] : v;
-                    if (sbpp == 1) srow8[S * x + k] = (unsigned char)a;
-                    else srow16[S * x + k] = a;
-                }
-            }
+            // (ax .. bx lies inside the source layer's box, so only the row needs checking.)
+            if (sbpp == 1) expand_row((unsigned char *)src_row.data(), s1, w, sin, sval, sst, shd);
+            else expand_row((uint16_t *)src_row.data(), (const uint16_t *)s1, w, sin, sval, sst, shd);
             unsigned char *drow8 = dst_row.data();
             uint16_t *drow16 = dbpp == 2 ? &out[(size_t)(S * y + half) * W2] : nullptr;
+            // The destination's own 2x pixels count only inside its layer's box: the columns there.
+            int dx0 = 0, dx1 = 0;
+            if (din) {
+                dx0 = dl0->x0 - (ax + ox);
+                dx1 = dl0->x1 - (ax + ox);
+                if (dx0 < 0) dx0 = 0;
+                if (dx1 > w) dx1 = w;
+            }
             const uint16_t *dhd = din ? &dl0->hd[(size_t)(S * dy1 + half) * (DW * S) + S * (ax + ox)] : nullptr;
             const unsigned char *dval = din ? &dl0->valid[(size_t)dy1 * DW + ax + ox] : nullptr;
             const uint16_t *dst_ = din ? &dl0->stamp[(size_t)dy1 * DW + ax + ox] : nullptr;
-            for (int x = 0; x < w; ++x) {
-                uint16_t v = b1[x];
-                int gx = ax + ox + x;
-                bool own = din && gx >= dl0->x0 && gx < dl0->x1 && dval[x] && dst_[x] == v;
-                for (int k = 0; k < S; ++k) {
-                    uint16_t a = own ? dhd[S * x + k] : v;
-                    if (dbpp == 1) drow8[S * x + k] = (unsigned char)a;
-                    else drow16[S * x + k] = a;
-                }
-            }
+            if (dbpp == 1) expand_before(drow8, b1, w, dx0, dx1, dval, dst_, dhd);
+            else expand_before(drow16, b1, w, dx0, dx1, dval, dst_, dhd);
             void *target = dbpp == 2 ? (void *)drow16 : (void *)drow8;
-            unsigned short *zrow = row_start(DepthBuffer, ax + ox, dy1, w, keep_depth);
-            unsigned short *arow = row_start(AlphaBuffer, ax + ox, dy1, w, keep_alpha);
+            // The depth and alpha rows: made once for the 1x row, written again for its other Nx rows
+            // (each Nx row's blit starts from the values the 1x blit saw; row_restore puts them back).
+            if (half == 0) {
+                zrow = row_start(DepthBuffer, ax + ox, dy1, w, keep_depth, values_depth);
+                arow = row_start(AlphaBuffer, ax + ox, dy1, w, keep_alpha, values_alpha);
+            } else {
+                row_again(DepthBuffer, zrow, values_depth, W2);
+                row_again(AlphaBuffer, arow, values_alpha, W2);
+            }
             if (tint) blitter.Blit_Copy_Tinted(target, src_row.data(), W2, -1, zrow, arow, alpha, 0, tint);
             else blitter.BlitForward(target, src_row.data(), W2, -1, zrow, arow, alpha, 0);
             row_restore(DepthBuffer, zrow, keep_depth, W2);
@@ -727,31 +782,42 @@ bool Bit_Blit(Surface &dest, Rect const &destwindow, Rect const &destarea, Surfa
     // The pixels the 1x blit changed, and transparent ones beside them, take their 2x pixels.
     bool any = false;
     int gx0 = 1 << 30, gy0 = 1 << 30, gx1 = -1, gy1 = -1;
-    auto changed = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && chg[(size_t)y * w + x]; };
     for (int y = 0; y < h; ++y) {
         int ty = ay + oy + y;
         if (ty < 0 || ty >= dl->h) continue;
+        const unsigned char *srow = sp.base + (size_t)(ay + y) * sp.stride + (size_t)ax * sbpp;
+        const unsigned char *drow = dp.base + (size_t)ty * dp.stride;
+        const unsigned char *c0 = &chg[(size_t)y * w];
+        const unsigned char *cu = y > 0 ? c0 - w : nullptr, *cd = y + 1 < h ? c0 + w : nullptr;
+        size_t drow_i = (size_t)ty * dl->w;
+        const uint8_t *skind = &sl->kind[(size_t)(ay + y) * sl->w + ax];
         for (int x = 0; x < w; ++x) {
             int tx = ax + ox + x;
             if (tx < 0 || tx >= dl->w) continue;
-            bool take = chg[(size_t)y * w + x];
-            if (!take && sp.at(ax + x, ay + y) == 0)
-                take = changed(x - 1, y) || changed(x + 1, y) || changed(x, y - 1) || changed(x, y + 1);
+            bool take = c0[x];
+            if (!take) {
+                uint16_t sv = sbpp == 1 ? srow[x] : ((const uint16_t *)srow)[x];
+                if (sv == 0)
+                    take = (x > 0 && c0[x - 1]) || (x + 1 < w && c0[x + 1]) || (cu && cu[x]) || (cd && cd[x]);
+            }
             if (!take) continue;
-            if (stats && changed(x, y) && out[(size_t)(S * y) * W2 + S * x] != dp.at(tx, ty)) {
+            uint16_t dv = dbpp == 1 ? drow[tx] : ((const uint16_t *)drow)[tx];
+            if (stats && c0[x] && out[(size_t)(S * y) * W2 + S * x] != dv) {
                 static int told = 0;
                 if (told++ < 20)
                     fprintf(stderr, "hd-vehicles: blit %d->%d bpp, 2x %04x 1x %04x before %04x src %02x src2x %04x vt %p\n", sbpp, dbpp,
-                            out[(size_t)(S * y) * W2 + S * x], dp.at(tx, ty), before[(size_t)y * w + x], sp.at(ax + x, ay + y),
+                            out[(size_t)(S * y) * W2 + S * x], dv, before[(size_t)y * w + x], sp.at(ax + x, ay + y),
                             hd_at(sl, sp, S * (ax + x), S * (ay + y)), *(void *const *)&blitter);
             }
-            size_t di = (size_t)ty * dl->w + tx;
+            size_t di = drow_i + tx;
             dl->valid[di] = 1;
-            dl->stamp[di] = dp.at(tx, ty);
-            dl->kind[di] = sl->kind[(size_t)(ay + y) * sl->w + ax + x];
-            for (int j = 0; j < S; ++j)
-                for (int i = 0; i < S; ++i)
-                    dl->hd[(size_t)(S * ty + j) * (dl->w * S) + S * tx + i] = out[(size_t)(S * y + j) * W2 + S * x + i];
+            dl->stamp[di] = dv;
+            dl->kind[di] = skind[x];
+            for (int j = 0; j < S; ++j) {
+                uint16_t *hd = &dl->hd[(size_t)(S * ty + j) * (dl->w * S) + S * tx];
+                const uint16_t *o = &out[(size_t)(S * y + j) * W2 + S * x];
+                for (int i = 0; i < S; ++i) hd[i] = o[i];
+            }
             if (tx < gx0) gx0 = tx;
             if (ty < gy0) gy0 = ty;
             if (tx >= gx1) gx1 = tx + 1;
