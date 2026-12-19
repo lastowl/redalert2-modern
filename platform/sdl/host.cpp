@@ -2616,11 +2616,10 @@ SDL_Color native_accent(int a = 255)
     static const SDL_Color c[3] = {{64, 150, 255, 255}, {236, 66, 52, 255}, {170, 92, 245, 255}};
     return nt::alpha(c[native_side()], a);
 }
-// The icons' colours: the game's command-bar icons' own blue for the Allies (sampled), a red and a violet in the same
-// lightness for the others.
+// The icons' colours: the game's own command-bar icons' (sampled): the Allies' blue, the Soviets' gold, Yuri's violet.
 SDL_Color native_icon(int a = 255)
 {
-    static const SDL_Color c[3] = {{120, 190, 255, 255}, {255, 136, 112, 255}, {206, 150, 255, 255}};
+    static const SDL_Color c[3] = {{120, 190, 255, 255}, {240, 200, 80, 255}, {206, 150, 255, 255}};
     return nt::alpha(c[native_side()], a);
 }
 const SDL_Color kInk = {236, 240, 244, 255}, kInkDim = {146, 154, 164, 255}, kInkOff = {86, 92, 100, 255};
@@ -2666,7 +2665,7 @@ void draw_native_icon_button(const hostos::Rect &r, float density, nt::Icon icon
     }
     float size = SDL_min(f.w, f.h) * 0.56f;
     SDL_Color core = on ? SDL_Color{255, 255, 255, 255} : dim ? nt::alpha(native_icon(), 90) : native_icon();
-    SDL_Color glow = on ? SDL_Color{255, 255, 255, 60} : native_accent(dim ? 20 : 70);
+    SDL_Color glow = on ? SDL_Color{255, 255, 255, 60} : native_icon(dim ? 20 : 70);
     nt::icon(icon, f, size, core, glow);
 }
 // Under the picture's regions: the panel and its wells (the radar's, the cells'), the bar.
@@ -2815,7 +2814,7 @@ void draw_native_bar_front(float density)
     float in = native_px(2, density);
     SDL_FRect hf = {h.x + in, h.y + in, h.w - 2 * in, h.h - 2 * in};
     native_button_face(hf, density, false, false, false);
-    nt::icon(np.bar_open ? nt::close_bar : nt::open_bar, hf, SDL_min(hf.w, hf.h) * 0.5f, native_icon(), native_accent(70));
+    nt::icon(np.bar_open ? nt::close_bar : nt::open_bar, hf, SDL_min(hf.w, hf.h) * 0.5f, native_icon(), native_icon(70));
     for (int i = 0; i < (np.bar_open ? 2 : 0); ++i) {
         SDL_FRect d = device_rect(np.divider[i], density);
         float x = SDL_floorf(d.x + d.w / 2);
@@ -3174,7 +3173,18 @@ void present_now(const void *pixels, int width, int height, int pitch)
                     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_ADD);
                 }
                 SDL_RenderTexture(renderer, texture, &src, &to);
-                if (r.style == 2) SDL_SetTextureBlendMode(texture, blend_before);
+                if (r.style == 2) {
+                    // The button's own backdrop (black for the Allies, a grey-blue fade for the Soviets) taken back
+                    // off, row by row: its first column (no icon there) stretched over it and subtracted.
+                    static const SDL_BlendMode subtract = SDL_ComposeCustomBlendMode(
+                        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_REV_SUBTRACT,
+                        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+                    if (SDL_SetTextureBlendMode(texture, subtract)) {
+                        SDL_FRect column = {src.x, src.y, 1, src.h};
+                        SDL_RenderTexture(renderer, texture, &column, &to);
+                    }
+                    SDL_SetTextureBlendMode(texture, blend_before);
+                }
                 if (hd_shown && hd_texture) {
                     float N = (float)hd_scale;
                     SDL_FRect src2 = {src.x * N, src.y * N, src.w * N, src.h * N};
