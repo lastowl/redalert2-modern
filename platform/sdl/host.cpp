@@ -83,6 +83,86 @@ constexpr Uint64 kFocusSettleMs = 150;
 SDL_Renderer *renderer = nullptr;
 SDL_Texture *texture = nullptr;
 int tex_w = 0, tex_h = 0;
+// The picture texture's format: RGB565, the game's, where the renderer takes it; else a 32-bit format
+// the picture is widened into here (texture_wide). SDL's renderers on this port's systems (Metal,
+// OpenGL ES, Direct3D 11) have no RGB565 textures: SDL made a 32-bit one and widened every picture
+// itself, a table look-up per pixel; this loop does the same widening (each channel's bits repeated
+// into its low bits, as SDL's tables do), which the compiler vectorises.
+bool texture_wide = false;
+SDL_PixelFormat picture_texture_format()
+{
+    const SDL_PixelFormat *formats = (const SDL_PixelFormat *)SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
+                                                                                     SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, nullptr);
+    bool argb = false, xrgb = false;
+    for (const SDL_PixelFormat *f = formats; f && *f != SDL_PIXELFORMAT_UNKNOWN; ++f) {
+        if (*f == SDL_PIXELFORMAT_RGB565) return SDL_PIXELFORMAT_RGB565;
+        if (*f == SDL_PIXELFORMAT_XRGB8888) xrgb = true;
+        if (*f == SDL_PIXELFORMAT_ARGB8888) argb = true;
+    }
+    return xrgb ? SDL_PIXELFORMAT_XRGB8888 : argb ? SDL_PIXELFORMAT_ARGB8888 : SDL_PIXELFORMAT_RGB565;
+}
+void widen_565(const uint16_t *src, uint32_t *dst, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        uint32_t c = src[i], r = c >> 11, g = (c >> 5) & 63, b = c & 31;
+        dst[i] = 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+    }
+}
+// Only the part of the picture that changed goes up: the rows that differ from the picture last
+// uploaded (kept in last_picture), from the first column that differs to the last. In play most of
+// the picture stays as it was from one frame to the next (a unit moving, the radar, the cursor), and
+// often none of it, so most of the copy (and on OpenGL ES the driver's copy) goes. The whole picture
+// goes up when the texture is new or the renderer may have lost it (picture_upload_all).
+std::vector<uint16_t> last_picture;
+bool picture_upload_all = true;
+bool hd_upload_all = true;       // the HD overlay's texture is new or may have lost its pixels
+bool upload_picture(const void *pixels, int width, int height, int pitch)
+{
+    if (picture_upload_all || last_picture.size() != (size_t)width * height) {
+        last_picture.resize((size_t)width * height);
+        for (int y = 0; y < height; ++y)
+            memcpy(&last_picture[(size_t)y * width], (const unsigned char *)pixels + (size_t)y * pitch, (size_t)width * 2);
+        picture_upload_all = false;
+        if (!texture_wide) {
+            SDL_UpdateTexture(texture, nullptr, pixels, pitch);
+            return true;
+        }
+        void *out = nullptr;
+        int out_pitch = 0;
+        if (!SDL_LockTexture(texture, nullptr, &out, &out_pitch)) return true;
+        for (int y = 0; y < height; ++y)
+            widen_565(&last_picture[(size_t)y * width], (uint32_t *)((unsigned char *)out + (size_t)y * out_pitch), width);
+        SDL_UnlockTexture(texture);
+        return true;
+    }
+    int y0 = -1, y1 = -1, x0 = width, x1 = -1;
+    for (int y = 0; y < height; ++y) {
+        const uint16_t *row = (const uint16_t *)((const unsigned char *)pixels + (size_t)y * pitch);
+        uint16_t *kept = &last_picture[(size_t)y * width];
+        if (!memcmp(row, kept, (size_t)width * 2)) continue;
+        int a = 0, b = width - 1;
+        while (row[a] == kept[a]) ++a;
+        while (row[b] == kept[b]) --b;
+        memcpy(kept + a, row + a, (size_t)(b - a + 1) * 2);
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        if (a < x0) x0 = a;
+        if (b > x1) x1 = b;
+    }
+    if (y0 < 0) return false;     // the same picture
+    SDL_Rect r = {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+    if (!texture_wide) {
+        SDL_UpdateTexture(texture, &r, &last_picture[(size_t)y0 * width + x0], width * 2);
+        return true;
+    }
+    void *out = nullptr;
+    int out_pitch = 0;
+    if (!SDL_LockTexture(texture, &r, &out, &out_pitch)) return true;
+    for (int y = 0; y < r.h; ++y)
+        widen_565(&last_picture[(size_t)(y0 + y) * width + x0], (uint32_t *)((unsigned char *)out + (size_t)y * out_pitch), r.w);
+    SDL_UnlockTexture(texture);
+    return true;
+}
 // Enhancements (platform/sdl/enhancements.cpp; native additions, off by default): how the
 // game picture is scaled to the window (the original look: SDL_SCALEMODE_PIXELART, sharp
 // pixels at any scale) and whether presents wait for the display (off: the game paces itself).
@@ -1658,6 +1738,7 @@ void resume_unreported_foreground()
     active_since = 0;
     if (in_background) {
         in_background = false;
+        picture_upload_all = hd_upload_all = true;
         layout_dirty = true;
         update_pause();
     }
@@ -2101,9 +2182,11 @@ int hd_w = 0, hd_h = 0, hd_scale = 2;   // hd_scale: the overlay texture's, take
 constexpr int kHdAreas = 64;
 int hd_areas[kHdAreas][4], hd_area_count = 0;   // the areas written last (1x pixels: x, y, w, h)
 bool hd_shown = false;
-void hd_update(const void *pixels, int width, int height, int pitch)
+std::vector<uint32_t> hd_last;   // the overlay as its texture holds it
+// Returns whether the overlay shown changed (its areas or their pixels).
+bool hd_update(const void *pixels, int width, int height, int pitch)
 {
-    if (!pixels) return;      // the last picture again: the overlay stays as it is
+    if (!pixels) return false;      // the last picture again: the overlay stays as it is
     int N = ra2_hd_scale();
     if (hd_w != width || hd_h != height || hd_scale != N) {
         if (hd_texture) SDL_DestroyTexture(hd_texture);
@@ -2122,22 +2205,46 @@ void hd_update(const void *pixels, int width, int height, int pitch)
         for (int y = old_areas[k][1] * N; y < (old_areas[k][1] + old_areas[k][3]) * N; ++y)
             memset(&hd_argb[(size_t)y * W + old_areas[k][0] * N], 0, (size_t)old_areas[k][2] * N * sizeof(uint32_t));
     bool any = ra2_hd_overlay(pixels, pitch, width, height, hd_argb.data(), hd_areas, kHdAreas, &hd_area_count) != 0;
-    if (!any && !hd_shown) return;
+    if (!any && !hd_shown) return false;
     if (!hd_texture) {
         hd_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, W, height * N);
-        if (!hd_texture) return;
+        hd_upload_all = true;
+        if (!hd_texture) return true;
         SDL_SetTextureBlendMode(hd_texture, SDL_BLENDMODE_BLEND);
-        SDL_UpdateTexture(hd_texture, nullptr, hd_argb.data(), W * sizeof(uint32_t));
     }
     SDL_SetTextureScaleMode(hd_texture, picture_scale_mode);
-    // The areas cleared and the areas written go up.
+    // Nothing goes up when the overlay is as it was (the same areas, the same pixels in them: hd_last
+    // holds what the texture has), as it is in most pictures where the units stand still.
+    if (hd_last.size() != hd_argb.size()) {
+        hd_last.assign(hd_argb.size(), 0);
+        hd_upload_all = true;
+    }
+    bool changed = hd_upload_all || hd_shown != any || old_count != hd_area_count ||
+                   memcmp(old_areas, hd_areas, sizeof(int) * 4 * hd_area_count) != 0;
+    for (int k = 0; k < hd_area_count && !changed; ++k)
+        for (int y = hd_areas[k][1] * N; y < (hd_areas[k][1] + hd_areas[k][3]) * N && !changed; ++y) {
+            size_t i = (size_t)y * W + hd_areas[k][0] * N;
+            changed = memcmp(&hd_argb[i], &hd_last[i], (size_t)hd_areas[k][2] * N * sizeof(uint32_t)) != 0;
+        }
+    hd_shown = any;
+    if (!changed) return false;
+    // The areas cleared and the areas written go up (the whole texture after a reset).
     auto upload = [&](const int *a) {
         SDL_Rect r = {a[0] * N, a[1] * N, a[2] * N, a[3] * N};
-        if (r.w > 0 && r.h > 0) SDL_UpdateTexture(hd_texture, &r, &hd_argb[(size_t)r.y * W + r.x], W * sizeof(uint32_t));
+        if (r.w <= 0 || r.h <= 0) return;
+        SDL_UpdateTexture(hd_texture, &r, &hd_argb[(size_t)r.y * W + r.x], W * sizeof(uint32_t));
+        for (int y = r.y; y < r.y + r.h; ++y)
+            memcpy(&hd_last[(size_t)y * W + r.x], &hd_argb[(size_t)y * W + r.x], (size_t)r.w * sizeof(uint32_t));
     };
+    if (hd_upload_all) {
+        int all[4] = {0, 0, width, height};
+        upload(all);
+        hd_upload_all = false;
+        return true;
+    }
     for (int k = 0; k < old_count; ++k) upload(old_areas[k]);
     for (int k = 0; k < hd_area_count; ++k) upload(hd_areas[k]);
-    hd_shown = any;
+    return true;
 }
 
 bool presents_frozen = false;   // the combined app's swap (lane Y5): the last frame stays
@@ -2163,7 +2270,11 @@ void present_now(const void *pixels, int width, int height, int pitch)
         widescreen_own_change = false;
         fit_window(width, height);
         update_layout();
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, width, height);
+        SDL_PixelFormat format = picture_texture_format();
+        texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_STREAMING, width, height);
+        texture_wide = format != SDL_PIXELFORMAT_RGB565;
+        picture_upload_all = true;
+        if (texture) SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);     // opaque, as the RGB565 texture was
         // Sharp pixels at any scale (Retina 2x, fullscreen's fractional fit), unless the
         // Picture scaling enhancement chose another mode.
         if (texture) SDL_SetTextureScaleMode(texture, picture_scale_mode);
@@ -2197,7 +2308,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
         if (zoom != zoom_on || (zoom && ra2_enh_map_generation() != zoom_generation)) layout_dirty = true;
     }
     if (layout_dirty) update_layout();
-    if (pixels) SDL_UpdateTexture(texture, nullptr, pixels, pitch);
+    if (pixels && texture) upload_picture(pixels, width, height, pitch);
     hd_update(pixels, width, height, pitch);
     // No drawing while the window's drawable has no size (lane P32: a renderer made on the window
     // the combined app keeps, after a swap, before the window has its size back, or with no screen
@@ -3029,6 +3140,9 @@ const ra2port::Host sdl_host = {create_window, pump_events, present, set_relativ
 bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
 {
     switch (e->type) {
+    case SDL_EVENT_RENDER_TARGETS_RESET: case SDL_EVENT_RENDER_DEVICE_RESET:
+        picture_upload_all = hd_upload_all = true;     // the textures' pixels may be gone: the next picture goes up whole
+        break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND: case SDL_EVENT_DID_ENTER_BACKGROUND:
         // A network game (lane C22): the resign active (WILL_ENTER_BACKGROUND, from the scene's
         // sceneWillResignActive) leaves it running; the real background (DID_ENTER_BACKGROUND)
@@ -3063,7 +3177,8 @@ bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
         if (in_background) {
             fprintf(stderr, "host: foreground%s\n", background_runs ? " (network game ran on)" : "");
             in_background = false;
-            background_runs = false;
+            picture_upload_all = hd_upload_all = true;
+                background_runs = false;
             background_leaving = false;
             hostos::background_task_end();
             if (checkpoints && remove(resume_marker().c_str()) == 0) fprintf(stderr, "host: resume marker removed (back in the foreground)\n");
