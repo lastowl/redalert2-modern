@@ -115,6 +115,7 @@ void widen_565(const uint16_t *src, uint32_t *dst, int n)
 // goes up when the texture is new or the renderer may have lost it (picture_upload_all).
 std::vector<uint16_t> last_picture;
 bool picture_upload_all = true;
+bool picture_drawn = false;      // the window shows the textures as they are (false: draw the next picture)
 bool hd_upload_all = true;       // the HD overlay's texture is new or may have lost its pixels
 bool upload_picture(const void *pixels, int width, int height, int pitch)
 {
@@ -1739,6 +1740,7 @@ void resume_unreported_foreground()
     if (in_background) {
         in_background = false;
         picture_upload_all = hd_upload_all = true;
+        picture_drawn = false;
         layout_dirty = true;
         update_pause();
     }
@@ -2247,6 +2249,21 @@ bool hd_update(const void *pixels, int width, int height, int pitch)
     return true;
 }
 
+// What draw_overlay draws from, so a picture skipped (present_now) is drawn when only that changed.
+uint64_t overlay_key()
+{
+    uint64_t key = (uint64_t)folded | (uint64_t)touch_ui << 1 | (uint64_t)system_toolbar << 2;
+    int first = 0, count = touch_ui && !system_toolbar ? shown_buttons(&first) : 0;
+    key = key * 1000003u + (uint64_t)(first + 64);
+    key = key * 1000003u + (uint64_t)count;
+    for (int k = 0; k < count; ++k) {
+        int i = first + k;
+        bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
+        key = key * 31u + (on ? 2u : 1u);
+    }
+    return key;
+}
+uint64_t overlay_drawn = 0;     // overlay_key() at the last drawing
 bool presents_frozen = false;   // the combined app's swap (lane Y5): the last frame stays
 void present_now(const void *pixels, int width, int height, int pitch)
 {
@@ -2307,9 +2324,21 @@ void present_now(const void *pixels, int width, int height, int pitch)
         bool zoom = !ra2port_menu_shown() && !ra2port::movie_playing() && ra2_enh_map_shown(pic_w, pic_h, show, full);
         if (zoom != zoom_on || (zoom && ra2_enh_map_generation() != zoom_generation)) layout_dirty = true;
     }
+    bool layout_changed = layout_dirty;
     if (layout_dirty) update_layout();
-    if (pixels && texture) upload_picture(pixels, width, height, pitch);
-    hd_update(pixels, width, height, pitch);
+    bool picture_changed = pixels && texture && upload_picture(pixels, width, height, pitch);
+    bool hd_changed = hd_update(pixels, width, height, pitch);
+    // The game's picture again, unchanged (the game presents every pass of its loop; in play often
+    // twice or more for one picture, and at a menu or a pause the same picture on and on), with the
+    // overlay and the layout as they were: the window already shows it, so it is not drawn again.
+    // The host's own changes (a setting, the layout) draw through redraw(), which always draws; the touch controls
+    // drawn over the picture are drawn again when they change (overlay_key).
+    static const bool always_draw = getenv("RA2_NATIVE_WINDOW_DUMP") != nullptr;
+    uint64_t overlay = overlay_key();
+    if (pixels && !picture_changed && !hd_changed && !layout_changed && overlay == overlay_drawn && !always_draw && !drawable_waiting &&
+        picture_drawn)
+        return;
+    overlay_drawn = overlay;
     // No drawing while the window's drawable has no size (lane P32: a renderer made on the window
     // the combined app keeps, after a swap, before the window has its size back, or with no screen
     // to draw on): Metal's next drawable for a zero-height layer aborts the process ("texture
@@ -2399,6 +2428,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
         }
     }
     SDL_RenderPresent(renderer);
+    picture_drawn = true;
 }
 
 // The last picture again (a toggle changed, the layout moved, folded).
@@ -3142,6 +3172,7 @@ bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
     switch (e->type) {
     case SDL_EVENT_RENDER_TARGETS_RESET: case SDL_EVENT_RENDER_DEVICE_RESET:
         picture_upload_all = hd_upload_all = true;     // the textures' pixels may be gone: the next picture goes up whole
+        picture_drawn = false;
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND: case SDL_EVENT_DID_ENTER_BACKGROUND:
         // A network game (lane C22): the resign active (WILL_ENTER_BACKGROUND, from the scene's
@@ -3178,7 +3209,8 @@ bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
             fprintf(stderr, "host: foreground%s\n", background_runs ? " (network game ran on)" : "");
             in_background = false;
             picture_upload_all = hd_upload_all = true;
-                background_runs = false;
+            picture_drawn = false;
+            background_runs = false;
             background_leaving = false;
             hostos::background_task_end();
             if (checkpoints && remove(resume_marker().c_str()) == 0) fprintf(stderr, "host: resume marker removed (back in the foreground)\n");
