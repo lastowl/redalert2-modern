@@ -75,6 +75,10 @@ int RB_Cameo_Rows(int rows)
 	return cap > 0 && cap < rows ? cap : rows;
 }
 #include "house.h"
+#include "shapebtn.h"
+#include "shapeset.h"
+#include "convert.h"
+#include <string.h>
 void RB_Radar_Rect(int * r)
 {
 	r[0] = Map.RadarRect.X; r[1] = Map.RadarRect.Y; r[2] = Map.RadarRect.Width; r[3] = Map.RadarRect.Height;
@@ -142,6 +146,57 @@ void RB_Touch_Sidebar_Frame(void)
 			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);
 	}
 }
+
+// Native touch's tabs (the user: the original's own tab pictures, not drawn lookalikes): frame `frame` of tab `tab`'s
+// picture (TAB0n.SHP, the side's own, as the sidebar loaded it) as RGBA (0xAABBGGRR, 0 where it is transparent) through
+// the button's own palette (ShapeDrawer: 16-bit RGB565 pixels). Returns 1 with *w x *h written (the shape's whole
+// frame), 0 without the picture or room for it. Read from the game's data at run time: nothing of it is in the repo.
+extern "C" int ra2_native_tab_art(int tab, int frame, unsigned * rgba, int max, int * w, int * h)
+{
+	if (tab < 0 || tab > 3) return 0;
+	ShapeButtonClass & button = SidebarClass::TabButton[tab];
+	ShapeSet const * shape = button.Get_Shape_Data();
+	ConvertClass const * drawer = button.ShapeDrawer;
+	if (shape == NULL || drawer == NULL || drawer->Bytes_Per_Pixel() != 2 || frame < 0 || frame >= shape->Get_Count()) return 0;
+	int sw = shape->Get_Width(), sh = shape->Get_Height();
+	if (sw <= 0 || sh <= 0 || sw * sh > max) return 0;
+	memset(rgba, 0, sizeof(unsigned) * sw * sh);
+	*w = sw;
+	*h = sh;
+	Rect r = shape->Get_Rect(frame);
+	unsigned char const * data = (unsigned char const *)shape->Get_Data(frame);
+	if (data == NULL) return 1;
+	auto put = [&](int x, int y, int index) {
+		x += r.X;
+		y += r.Y;
+		if (index == 0 || x < 0 || y < 0 || x >= sw || y >= sh) return;
+		unsigned p = (unsigned)drawer->Convert_Pixel(index) & 0xFFFF;
+		unsigned red = (p >> 11) & 31, green = (p >> 5) & 63, blue = p & 31;
+		rgba[y * sw + x] = 0xFF000000u | ((blue * 255 / 31) << 16) | ((green * 255 / 63) << 8) | (red * 255 / 31);
+	};
+	if (shape->Is_RLE_Compressed(frame)) {
+		// Each row: its length in bytes (2, the length's own included), then pixels; a 0 and a count is a transparent run.
+		for (int y = 0; y < r.Height; y++) {
+			int length = data[0] | data[1] << 8;
+			if (length < 2) break;
+			unsigned char const * p = data + 2, * end = data + length;
+			for (int x = 0; p < end;) {
+				int c = *p++;
+				if (c == 0) {
+					if (p < end) x += *p++;
+				} else {
+					put(x++, y, c);
+				}
+			}
+			data += length;
+		}
+	} else {
+		for (int y = 0; y < r.Height; y++)
+			for (int x = 0; x < r.Width; x++) put(x, y, data[y * r.Width + x]);
+	}
+	return 1;
+}
+
 
 // Lane A3 (the touch sidebar, platform/sdl/host.cpp panel layout; Yuri's Revenge's twin in yr/glue/yr_app_hooks.cpp):
 // the tab row's bounds, the Repair button, the Sell button, then the visible cameo slots' buttons, in game pixels.

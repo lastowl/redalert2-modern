@@ -194,6 +194,7 @@ NativePanel np;
 bool native_laid = false;
 int native_info[12];
 extern "C" __attribute__((weak)) int ra2_native_sidebar_info(int *) { return 0; }
+extern "C" __attribute__((weak)) int ra2_native_tab_art(int, int, unsigned *, int, int *, int *) { return 0; }
 extern "C" int ra2_native_command_bar_buttons(int *, int);   // below (the games' glue)
 extern "C" void ra2_enh_set_cameo_rows(int rows);   // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
@@ -2873,6 +2874,83 @@ void draw_native_bar_back(float density)
 }
 // Over the regions: the radar's placeholder, the frames, the credits, the power meter, the buttons and tabs, the bar's
 // handle and dividers.
+// The tabs' own pictures (the user: the original's tab icons, loaded from the game's data at run time; the glue's
+// ra2_native_tab_art reads the side's TAB0n.SHP as the sidebar loaded it). Each tab's frame 0 (the button up, icon
+// lit), its button frame cut away: the pixels that differ from the disabled frame (2: the same button, no icon) are the
+// icon (kept as a mask, drawn in the panel's icon colour: lit white on the active tab). Kept as textures, made again when the side's pictures change (the first pixel words differ) or the renderer
+// goes. RA2_NATIVE_TAB_ART_DUMP=<folder> writes every frame as a BMP (tests, the art's look).
+struct TabArt { SDL_Texture *tex = nullptr; int w = 0, h = 0; uint32_t sig = 0; bool tried = false; };   // (declared before use)
+TabArt tab_art[4];
+SDL_Renderer *tab_art_renderer = nullptr;
+SDL_Texture *native_tab_icon(int tab, int *w, int *h)
+{
+    if (tab_art_renderer != renderer) {
+        for (TabArt &t : tab_art) { if (t.tex) SDL_DestroyTexture(t.tex); t = TabArt{}; }
+        tab_art_renderer = renderer;
+    }
+    TabArt &cached = tab_art[tab];
+    static uint64_t checked[4] = {0, 0, 0, 0};
+    const uint64_t now = SDL_GetTicks();
+    if (cached.tried && now - checked[tab] < 1000) {   // the side's pictures looked at again once a second
+        *w = cached.w, *h = cached.h;
+        return cached.tex;
+    }
+    checked[tab] = now;
+    static std::vector<unsigned> up, off;
+    up.resize(256 * 256);
+    off.resize(256 * 256);
+    int uw = 0, uh = 0, ow = 0, oh = 0;
+    if (!ra2_native_tab_art(tab, 0, up.data(), (int)up.size(), &uw, &uh)) return nullptr;
+    uint32_t sig = 2166136261u;
+    for (int i = 0; i < uw * uh; i += 7) sig = (sig ^ up[i]) * 16777619u;
+    TabArt &t = tab_art[tab];
+    if (t.tried && t.sig == sig) { *w = t.w; *h = t.h; return t.tex; }
+    if (t.tex) SDL_DestroyTexture(t.tex);
+    t = TabArt{};
+    t.tried = true;
+    t.sig = sig;
+    if (const char *dir = SDL_getenv("RA2_NATIVE_TAB_ART_DUMP")) {
+        std::vector<unsigned> f(256 * 256);
+        for (int frame = 0; frame < 8; ++frame) {
+            int fw = 0, fh = 0;
+            if (!ra2_native_tab_art(tab, frame, f.data(), (int)f.size(), &fw, &fh)) break;
+            SDL_Surface *sf = SDL_CreateSurfaceFrom(fw, fh, SDL_PIXELFORMAT_ABGR8888, f.data(), fw * 4);
+            if (sf) {
+                std::string path = std::string(dir) + "/tab" + std::to_string(tab) + "-" + std::to_string(frame) + ".bmp";
+                SDL_SaveBMP(sf, path.c_str());
+                SDL_DestroySurface(sf);
+            }
+        }
+    }
+    bool have_off = ra2_native_tab_art(tab, 2, off.data(), (int)off.size(), &ow, &oh) && ow == uw && oh == uh;
+    // The icon: where frame 0 differs from the disabled frame (a pixel's channels apart by more than 24), its bounds.
+    int x0 = uw, y0 = uh, x1 = -1, y1 = -1;
+    std::vector<unsigned> icon(uw * uh, 0);
+    for (int y = 0; y < uh; ++y)
+        for (int x = 0; x < uw; ++x) {
+            unsigned a = up[y * uw + x], b = have_off ? off[y * uw + x] : 0;
+            int d = 0;
+            for (int c = 0; c < 24; c += 8) d = SDL_max(d, abs((int)((a >> c) & 255) - (int)((b >> c) & 255)));
+            if (!(a >> 24) || (have_off && d <= 24)) continue;
+            // The original's icons are dark shapes pressed into a lit button: the shape kept as a mask (white, its
+            // edge soft by how far the pixel is from the button), drawn in the panel's icon colour.
+            unsigned alpha = have_off ? (unsigned)SDL_min(255, (d - 24) * 4) : 255u;
+            icon[y * uw + x] = alpha << 24 | 0xFFFFFFu;
+            x0 = SDL_min(x0, x), y0 = SDL_min(y0, y), x1 = SDL_max(x1, x), y1 = SDL_max(y1, y);
+        }
+    if (x1 < x0) { fprintf(stderr, "host: tab %d: no icon in its picture (%dx%d)\n", tab, uw, uh); return nullptr; }
+    int iw = x1 - x0 + 1, ih = y1 - y0 + 1;
+    SDL_Surface *sf = SDL_CreateSurface(iw, ih, SDL_PIXELFORMAT_ABGR8888);
+    if (!sf) return nullptr;
+    for (int y = 0; y < ih; ++y) memcpy((char *)sf->pixels + y * sf->pitch, &icon[(y + y0) * uw + x0], iw * 4);
+    t.tex = SDL_CreateTextureFromSurface(renderer, sf);
+    SDL_DestroySurface(sf);
+    if (t.tex) SDL_SetTextureScaleMode(t.tex, SDL_SCALEMODE_LINEAR);
+    t.w = iw, t.h = ih;
+    fprintf(stderr, "host: tab %d: the game's icon %dx%d (of its %dx%d picture%s)\n", tab, iw, ih, uw, uh, have_off ? ", the disabled frame taken away" : "");
+    *w = t.w, *h = t.h;
+    return t.tex;
+}
 void draw_native_front(float density)
 {
     if (!native_laid || controls != Controls::play) return;
@@ -2960,6 +3038,17 @@ void draw_native_front(float density)
         for (int i = 0; i < 4; ++i) {
             SDL_FRect t = device_rect(np.tabs[i], density);
             bool active = strip_state[0] == i, dim = !((strip_state[1] >> i) & 1);
+            int aw = 0, ah = 0;
+            if (SDL_Texture *art = native_tab_icon(i, &aw, &ah)) {   // the game's own icon, the drawn one its fallback
+                nt::flush();
+                float f = SDL_min(t.w * 0.78f / aw, t.h * 0.72f / ah);
+                SDL_FRect d = {SDL_roundf(t.x + (t.w - aw * f) / 2), SDL_roundf(t.y + (t.h - ah * f) / 2), aw * f, ah * f};
+                SDL_Color c = active ? SDL_Color{255, 255, 255, 255} : native_icon();
+                SDL_SetTextureColorMod(art, c.r, c.g, c.b);
+                SDL_SetTextureAlphaMod(art, dim && !active ? 80 : 255);
+                SDL_RenderTexture(renderer, art, nullptr, &d);
+                continue;
+            }
             SDL_Color core = active ? SDL_Color{255, 255, 255, 255} : dim ? nt::alpha(native_icon(), 70) : native_icon();
             SDL_Color glow = active ? SDL_Color{255, 255, 255, 60} : native_icon(dim ? 15 : 70);
             nt::icon(tab_icons[i], t, SDL_min(t.w, t.h) * 0.5f, core, glow);
