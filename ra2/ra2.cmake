@@ -532,6 +532,7 @@ set(rb_main_cases
   "controls-classic|controls_input.py|--case,classic,--log,@W@.log"
   "touch-two-finger|touch_input.py|--case,two-finger,--log,@W@.log"
   "touch-attack-move|touch_input.py|--case,attack-move,--log,@W@.log"
+  "touch-attack-move-oneshot|touch_input.py|--case,attack-move-oneshot,--log,@W@.log"
   "touch-modern|touch_input.py|--case,modern,--log,@W@.log"
   "touch-team-hold|touch_input.py|--case,team-hold,--log,@W@.log"
   "touch-bar-snap|touch_input.py|--case,bar-snap,--log,@W@.log"

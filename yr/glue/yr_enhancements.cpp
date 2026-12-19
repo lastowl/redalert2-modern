@@ -26,6 +26,10 @@
 // Mouse_Left_Release (0x004AB9B0) the band's walk, RadarClass::RTacticalClass::Action
 // (0x006539D0) the flags. The touch tap across player-controlled houses (RA2's lane C18 campaign
 // case, Allied mission 2's Tanya) is carried over too (lane Y12, Tap_Selects_Across_Houses).
+//
+// Touch only, Classic (issue 15; RA2's ra2/glue/controls_native.inc, the same rule): Clear selection after order: a plain tap whose
+// action is an order to the selection (move, attack, enter, deploy and the like; not a selection,
+// a box, a placement or another mode) leaves nothing selected once Mouse_Left_Release has given it.
 #include "always.h"
 #include "geometry.h"
 #include "display.h"
@@ -50,6 +54,7 @@ extern "C" long long ra2port_now_ms(void);
 // The settings (platform/sdl/enhancements.cpp). Weak defaults: the original behaviour.
 extern "C" __attribute__((weak)) int ra2_enh_queue_five(void) { return 0; }
 extern "C" __attribute__((weak)) int ra2_enh_modern_controls(void) { return 0; }
+extern "C" __attribute__((weak)) int ra2_enh_tap_clear(void) { return 0; }
 
 namespace {
 
@@ -119,6 +124,31 @@ bool Tap_Selects_Across_Houses(ObjectClass *object, ActionType action)
     return selected != NULL && selected->Owner_HouseClass() != house;
 }
 
+// Touch (issue 15): a tap's order clears the selection after Mouse_Left_Release (Yr_Modern_Left_Done).
+bool tap_clear_due = false;
+
+// A tap with no toolbar mode or modifier: a touch's left click, no Ctrl, Alt or Shift, no mode on.
+bool Plain_Tap()
+{
+    return ra2_host_touch_click() && !In_Mode() && !Held(kCtrl) && !Held(kAlt) && !Held(kShift);
+}
+
+// The actions that order the selection (Mouse_Left_Release's Active_Click), not selections, modes
+// or refusals.
+bool Is_Order(ActionType action)
+{
+    switch (action) {
+    case ACTION_MOVE: case ACTION_ENTER: case ACTION_SELF: case ACTION_ATTACK: case ACTION_HARVEST: case ACTION_CAPTURE:
+    case ACTION_EATEN: case ACTION_SABOTAGE: case ACTION_TOTE: case ACTION_GUARD_AREA: case ACTION_HEAL: case ACTION_DAMAGE:
+    case ACTION_GREPAIR: case ACTION_ENTER_TUNNEL: case ACTION_AREA_ATTACK: case ACTION_IVAN_BOMB: case ACTION_DETONATE:
+    case ACTION_DETONATE_ALL: case ACTION_DISARM_BOMB: case ACTION_ATTACK_SUPPORT: case ACTION_ATTACK_MOVE_NAV:
+    case ACTION_ATTACK_MOVE_TAR: case ACTION_DEMOLISH:
+        return true;
+    default:
+        return false;
+    }
+}
+
 }  // namespace
 
 // The sidebar's PRODUCE event (glue/sidebar_native.inc): five copies with the setting on and
@@ -136,9 +166,18 @@ bool Yr_Queue_Five_Add(EventClass const &event)
 // The left button released over the map (WM_LBUTTONUP): the action Mouse_Left_Release performs
 // for the original's action there (band: the selection band is being dragged, DisplayClass::
 // IsRubberBand). May clear the selection or the object.
+static ActionType Yr_Modern_Left_Action(ObjectClass *&object, ActionType action, bool band);
 ActionType Yr_Modern_Left_Up(ObjectClass *&object, ActionType action, bool band)
 {
     type_select = NULL;
+    tap_clear_due = false;
+    if (band || ra2_enh_modern_controls() || !ra2_host_touch_click()) return Yr_Modern_Left_Action(object, action, band);
+    ActionType result = Yr_Modern_Left_Action(object, action, band);
+    if (ra2_enh_tap_clear() && !In_Mode() && CurrentObject.Count() > 0 && Is_Order(result)) tap_clear_due = true;
+    return result;
+}
+static ActionType Yr_Modern_Left_Action(ObjectClass *&object, ActionType action, bool band)
+{
     if (!ra2_enh_modern_controls() && !band && Tap_Selects_Across_Houses(object, action)) {
         fprintf(stderr, "controls: tap on another player-controlled house's unit: selected (the original's move there)\n");
         return ACTION_SELECT;
@@ -176,6 +215,11 @@ ActionType Yr_Modern_Left_Up(ObjectClass *&object, ActionType action, bool band)
 // the screen, as YR's type select does.
 void Yr_Modern_Left_Done()
 {
+    if (tap_clear_due) {
+        tap_clear_due = false;
+        fprintf(stderr, "controls: tap gave an order: the selection of %d cleared\n", CurrentObject.Count());
+        Unselect_All();
+    }
     ObjectClass *object = type_select;
     type_select = NULL;
     if (object == NULL) return;

@@ -27,6 +27,8 @@ void ra2_host_set_menu_fill(int mode);
 void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
 bool ra2_host_touch();
+void ra2_host_set_touch_hold(int ms);
+void ra2_host_set_touch_oneshot(bool on);
 
 // The host's fullscreen shortcut (host.cpp): Alt+Return on Windows, the Command key's on the Mac.
 // Linux (lane L7) names Alt+Return too: host.cpp takes it everywhere, and the desktop keeps the
@@ -90,6 +92,20 @@ const std::vector<Row> &rows()
         // the original's events. The Enhanced preset leaves it alone (a change of habit, not a look).
         {"controls", "Controls", "Modern: left click selects, right click orders, right drag scrolls.",
          {"classic", "modern"}, {"Classic", "Modern"}, true},
+        // Touch only (issue 15, a tester on the iPhone Duo): shown on a touch host (touch_only), each off by
+        // default and in the Original preset (One-shot orders, below, starts on). Clear selection after order: a tap that orders the selection
+        // leaves nothing selected, so the next tap selects afresh (ra2/glue/controls_native.inc,
+        // yr/glue/yr_enhancements.cpp). Long press time: the touch hold (platform/sdl/touch.cpp).
+        {"tapclear", "Clear selection after order", "After a tap orders the selection (move, attack, enter), it is unselected.",
+         {"off", "on"}, {"Off", "On"}, true},
+        {"holdtime", "Long press time", "How long a finger is held for the selection box, a right click or a cameo's.",
+         {"400", "300", "250", "200"}, {"400 ms", "300 ms", "250 ms", "200 ms"}, true},
+        // One-shot orders (PR 11 review): the toolbar's Fire, Move and A-Move turn off after one touch on the
+        // map (platform/sdl/host.cpp release_modes). On by default (the first value); the Original preset turns
+        // it off, so they stay on until tapped again, as the original toggles did. Add is never one-shot: it
+        // stays on so several units can be added one tap at a time.
+        {"oneshot", "One-shot orders", "Fire, Move and A-Move turn off after one tap on the map. Add stays on.",
+         {"on", "off"}, {"On", "Off"}, true},
         // Lane C16 (user, 2026-11-14): voxel vehicles and their shadows drawn at 2x the picture's
         // resolution (link/native_hd_vehicles.cpp); the game's own drawing is unchanged.
         // Lane C16 (user, 2026-11-14): the map zoom follows the wheel and a trackpad pinch (Mac,
@@ -110,7 +126,8 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
                                                                          {"zoomgestures", "off"}, {"menusize", "original"},
-                                                                         {"phonebar", "off"}};
+                                                                         {"phonebar", "off"},
+                                                                         {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
     return enhanced ? better : original;
@@ -185,6 +202,8 @@ void apply()
     ra2_host_set_picture_scaling(scaling == "nearest" ? 1 : scaling == "smooth" ? 2 : 0);
     ra2_host_set_vsync(current["vsync"] == "on");
     ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
+    ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
+    ra2_host_set_touch_oneshot(current["oneshot"] == "on");
 }
 
 void load()
@@ -212,9 +231,33 @@ void load()
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str(),
             current["menusize"].c_str());
+    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
 }
 
 bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_host_touch(); }
+
+// The rows a touch screen alone uses (issue 15): shown on a touch host only. A touch host leaves
+// Fullscreen off the page instead (it follows the display there: Automatic), so the page's rows fit.
+bool touch_only(const Row &r)
+{
+    std::string key = r.key;
+    return key == "tapclear" || key == "holdtime" || key == "oneshot";
+}
+// The rows the page shows, in order (the page's row i is shown()[i]; the Mod row follows them).
+const std::vector<const Row *> &shown()
+{
+    static std::vector<const Row *> list;
+    list.clear();
+    bool touch = ra2_host_touch();
+    for (const Row &r : rows()) {
+        if (touch_only(r) && !touch) continue;
+        if (touch && std::string(r.key) == "fullscreen") continue;
+        list.push_back(&r);
+    }
+    return list;
+}
+const Row &row_at(int i) { return *shown()[i]; }
 
 // The rows that name an input name the input of the platform the page runs on (user report,
 // 2026-11-16: the page spoke of gestures on the Mac and Windows): a touch screen's taps and
@@ -273,6 +316,10 @@ std::string preset_of(const std::map<std::string, std::string> &s)
     for (int e = 0; e < 2; ++e) {
         bool all = true;
         for (auto &kv : preset_values(e == 1)) {
+            // A mouse host's page has no touch rows: they do not decide its preset (One-shot orders
+            // starts on, and the Original preset turns it off).
+            const Row *r = find_row(kv.first);
+            if (r && touch_only(*r) && !ra2_host_touch()) continue;
             auto it = s.find(kv.first);
             if (it == s.end() || it->second != kv.second) all = false;
         }
@@ -338,12 +385,12 @@ void ra2_enhancements_mod_info(bool (*info)(const char *folder, std::string *nam
 // The page (link/native_enhancements.cpp) works on a pending copy: the dropdowns and the
 // presets edit it, ACCEPT applies and saves it, CANCEL drops it.
 extern "C" {
-int ra2_enh_rows(void) { return (int)rows().size() + (mod_row() ? 1 : 0); }
-static bool is_mod_row(int i) { return mod_row() && i == (int)rows().size(); }
+int ra2_enh_rows(void) { return (int)shown().size() + (mod_row() ? 1 : 0); }
+static bool is_mod_row(int i) { return mod_row() && i == (int)shown().size(); }
 const char *ra2_enh_label(int i)
 {
     if (is_mod_row(i)) return "Mod";
-    return i >= 0 && i < (int)rows().size() ? platform_label(rows()[i]) : "";
+    return i >= 0 && i < (int)shown().size() ? platform_label(row_at(i)) : "";
 }
 const char *ra2_enh_help(int i)
 {
@@ -359,10 +406,10 @@ const char *ra2_enh_help(int i)
                                                  : "Game files from a folder in Mods; saves kept per mod. From the next start.");
     if (i < 0 || i >= ra2_enh_rows())
         return "Native additions, not in the original. Each is off in the Original preset.";
-    if (automatic(rows()[i])) return "Fullscreen follows the display here.";
-    return platform_help(rows()[i]);
+    if (automatic(row_at(i))) return "Fullscreen follows the display here.";
+    return platform_help(row_at(i));
 }
-int ra2_enh_automatic(int i) { return i >= 0 && i < (int)rows().size() && automatic(rows()[i]); }
+int ra2_enh_automatic(int i) { return i >= 0 && i < (int)shown().size() && automatic(row_at(i)); }
 const char *ra2_enh_preset(void)
 {
     static std::string text;
@@ -387,9 +434,9 @@ void ra2_enh_begin(void)
             mod_titles[k] = name.empty() ? mod_names[k] : name;
             mod_descriptions[k] = description;
         }
-        std::string shown = "None";
-        for (const std::string &t : mod_titles) shown += ", " + t;
-        fprintf(stderr, "enhancements: Mod row: %s\n", shown.c_str());
+        std::string names = "None";
+        for (const std::string &t : mod_titles) names += ", " + t;
+        fprintf(stderr, "enhancements: Mod row: %s\n", names.c_str());
         pending["mod"] = mod_running;
     }
 }
@@ -399,14 +446,14 @@ int ra2_enh_value_count(int i)
 {
     if (is_mod_row(i)) return 1 + (int)mod_names.size();
     if (i < 0 || i >= ra2_enh_rows()) return 0;
-    return automatic(rows()[i]) ? 1 : (int)rows()[i].values.size();
+    return automatic(row_at(i)) ? 1 : (int)row_at(i).values.size();
 }
 const char *ra2_enh_value_name(int i, int k)
 {
     if (is_mod_row(i)) return k <= 0 ? "None" : k <= (int)mod_titles.size() ? mod_titles[k - 1].c_str() : "";
     if (i < 0 || i >= ra2_enh_rows() || k < 0 || k >= ra2_enh_value_count(i)) return "";
-    if (automatic(rows()[i])) return "Automatic";
-    return rows()[i].names[k].c_str();
+    if (automatic(row_at(i))) return "Automatic";
+    return row_at(i).names[k].c_str();
 }
 int ra2_enh_value_index(int i)
 {
@@ -414,8 +461,8 @@ int ra2_enh_value_index(int i)
         for (size_t k = 0; k < mod_names.size(); ++k) if (mod_names[k] == pending["mod"]) return (int)k + 1;
         return 0;
     }
-    if (i < 0 || i >= ra2_enh_rows() || automatic(rows()[i])) return 0;
-    const Row &r = rows()[i];
+    if (i < 0 || i >= ra2_enh_rows() || automatic(row_at(i))) return 0;
+    const Row &r = row_at(i);
     std::string v = value_of(pending, r);
     for (size_t k = 0; k < r.values.size(); ++k) if (r.values[k] == v) return (int)k;
     return 0;
@@ -426,8 +473,8 @@ void ra2_enh_set_value(int i, int k)
         if (k >= 0 && k <= (int)mod_names.size()) pending["mod"] = k == 0 ? "" : mod_names[k - 1];
         return;
     }
-    if (i < 0 || i >= ra2_enh_rows() || automatic(rows()[i])) return;
-    const Row &r = rows()[i];
+    if (i < 0 || i >= ra2_enh_rows() || automatic(row_at(i))) return;
+    const Row &r = row_at(i);
     if (k >= 0 && k < (int)r.values.size()) pending[r.key] = r.values[k];
 }
 void ra2_enh_set_preset(int enhanced) { set_value(pending, "preset", enhanced ? "enhanced" : "original"); }
@@ -446,6 +493,9 @@ void ra2_enh_accept(void)
     fprintf(stderr, "enhancements: accepted vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, fullscreen %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), full ? "on" : "off");
+    // Its own prefix: tests read the last line starting "enhancements: accepted" (yr/tests/yr_controls.py).
+    fprintf(stderr, "enhancements: touch settings: accepted one-shot orders %s, clear selection after order %s, long press %s ms\n",
+            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
     if (mod_row() && mod != mod_running) {
         fprintf(stderr, "enhancements: mod %s chosen (running %s)\n", mod.empty() ? "none" : mod.c_str(),
                 mod_running.empty() ? "none" : mod_running.c_str());
@@ -465,6 +515,13 @@ int ra2_enh_modern_controls(void)
 {
     load();
     return current["controls"] == "modern";
+}
+// Clear selection after order (issue 15; touch only): the map's left release asks at each touch tap
+// (ra2/glue/controls_native.inc, yr/glue/yr_enhancements.cpp). Off by default and in the Original preset.
+int ra2_enh_tap_clear(void)
+{
+    load();
+    return current["tapclear"] == "on";
 }
 // HD vehicles (lane C16): 0 off, 2 for 2x; a game takes it when it starts or loads
 // (link/native_hd_vehicles.cpp).
