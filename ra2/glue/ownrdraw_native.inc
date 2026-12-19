@@ -79,6 +79,7 @@ static int const RB_CONFIRM_MODE_DIALOG = 217;   // IDD_OPT_CONFIRM_MODE (langua
 // setting the same mode again (Change_Display_Mode takes the scale).
 extern "C" int ra2_enh_render_scale(void);
 extern "C" int ra2_enh_zoom_gestures(void);
+extern "C" int ra2_enh_render_scale_on(void);   // platform/sdl/enhancements.cpp
 bool ra2_enh_game_in_play();   // platform/sdl/enhancements.cpp: a game frame ran since the scenario started
 
 void RB_Widescreen_Check(void)
@@ -95,7 +96,7 @@ void RB_Widescreen_Check(void)
 		fprintf(stderr, "widescreen: %dx%d -> %dx%d for the window\n", cur_w, cur_h, w, h);
 	} else {
 		if (ra2_enh_game_in_play() || cur_w <= 0 || cur_h <= 0) return;
-		int wanted = ra2_enh_zoom_gestures() && cur_w >= 800 && cur_h >= 600 ? 2 : 1;
+		int wanted = ra2_enh_render_scale_on() && cur_w >= 800 && cur_h >= 600 ? 2 : 1;
 		if (wanted == scale) return;
 		w = cur_w;
 		h = cur_h;

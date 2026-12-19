@@ -1144,6 +1144,14 @@ int ra2_enh_zoom_gestures(void)
     load();
     return current["zoomgestures"] == "on";
 }
+// The render scale (Zoom gestures' zoom out below 1x, the game's screen twice the window's): not with the touch sidebar
+// or Native touch (Phone sidebar), whose layout takes the game's screen at the window's size (host.cpp update_layout;
+// the user's iPhone 2026-12-19: Native touch showed nothing with Zoom gestures on). Pinching in still zooms.
+extern "C" int ra2_enh_render_scale_on(void)
+{
+    load();
+    return ra2_enh_zoom_gestures() && ra2_enh_panel_points() == 0;
+}
 int ra2_enh_hd_vehicles(void)
 {
     load();

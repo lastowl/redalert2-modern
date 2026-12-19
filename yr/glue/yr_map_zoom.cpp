@@ -49,6 +49,7 @@ extern "C" __attribute__((weak)) void ra2_enh_map_view(int, int, int, int, int, 
 extern "C" __attribute__((weak)) void ra2_enh_map_show(double, double, double, double) {}
 extern "C" void ra2_enh_in_play(int on);
 extern "C" __attribute__((weak)) int ra2_enh_zoom_gestures(void) { return 0; }
+extern "C" __attribute__((weak)) int ra2_enh_render_scale_on(void) { return 0; }
 extern "C" __attribute__((weak)) void ra2_enh_set_render_scale(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_screen(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_box(int, int) {}
@@ -340,7 +341,7 @@ void Yr_Game_Mode_Size(int *w, int *h)
     }
     *w = Options.ScreenWidth;
     *h = Options.ScreenHeight;
-    if (!ra2_enh_zoom_gestures() || *w < 800 || *h < 600) return;
+    if (!ra2_enh_render_scale_on() || *w < 800 || *h < 600) return;
     *w = (*w - 168) * 2 + 168;
     *h = (*h - 32) * 2 + 32;
 }
@@ -389,7 +390,7 @@ void Yr_Art_Laid_Out(int width, int height)
 // with the close thumb cannot be opened again (the user's Duo report, 2026-11-21).
 int Yr_Command_Bar_Right(int width, int column_x)
 {
-    if (!ra2_enh_zoom_gestures() || Options.ScreenWidth < 800 || Options.ScreenHeight < 600) return column_x;
+    if (!ra2_enh_render_scale_on() || Options.ScreenWidth < 800 || Options.ScreenHeight < 600) return column_x;
     if (width != (Options.ScreenWidth - 168) * 2 + 168) return column_x;
     return column_x - (width - Options.ScreenWidth);
 }
