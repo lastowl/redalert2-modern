@@ -50,7 +50,7 @@ extern "C" void ra2_enh_set_preset(int);
 extern "C" void ra2_enh_accept(void);
 
 namespace {
-const int kEnhRows = 12;            // rows the template has (port/src/native_dialogs.cpp)
+const int kEnhRows = 13;            // rows the template has (port/src/native_dialogs.cpp)
 const int kEnhLabel = 0x7F20, kEnhDropdown = 0x7F10, kEnhPresetText = 0x7F40;
 const int kEnhOriginal = 0x7F00, kEnhEnhanced = 0x7F01, kEnhOk = 0x7F02, kEnhCancel = 0x7F03;
 const int kEnhHint = 0x695, kEnhTitle = 0x694, kEnhHeading = 0x7F7E, kEnhRowHelp = 0x7F70;

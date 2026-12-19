@@ -28,6 +28,7 @@ extern "C" int ra2_enh_zoom_gestures(void);
 bool ra2_enh_game_in_play();   // platform/sdl/enhancements.cpp: a game frame ran since the scenario started
 bool ra2_enh_loading_shown();  // platform/sdl/enhancements.cpp: a scenario's loading screen, before its first frame (P100)
 bool ra2_enh_dialog_box(int *w, int *h);   // platform/sdl/enhancements.cpp: the in-play dialogs' box (P100)
+extern "C" int ra2_enh_large_dialogs(void);   // platform/sdl/enhancements.cpp: In-game menu size, Larger (A3)
 // A scripted point "@ID..." as game pixels (port/src/run_progress.cpp asks the
 // skirmish harness); 0 when it has no answer.
 extern "C" int ra2port_resolve_point(const char *spec, int *x, int *y);
@@ -489,7 +490,7 @@ bool update_layout_scaled()
             if (boxed) {
                 dw = bw;
                 dh = bh;
-                if (menu_scale_fit) scale = SDL_min(usable.w / dw, usable.h / dh);
+                if (menu_scale_fit || ra2_enh_large_dialogs()) scale = SDL_min(usable.w / dw, usable.h / dh);
             }
             double px = usable.x + (usable.w - dw * scale) / 2, py = usable.y + (usable.h - dh * scale) / 2;
             picture = boxed ? hostos::Rect{px, py, pic_w * scale, pic_h * scale} : hostos::Rect{px, py, nominal_w * scale, nominal_h * scale};
@@ -705,7 +706,7 @@ void update_layout()
         // The in-play dialogs in a box at the screen's top left (lane P100): the box centred, at the picture's scale
         // (as the menus' 800x600 panel), or as large as the window holds with Menu fill's Scale to fit; only the box is
         // shown (the rest of the screen holds the last game frame).
-        if (menu_scale_fit) scale = SDL_min(usable.w / bw, usable.h / bh);
+        if (menu_scale_fit || ra2_enh_large_dialogs()) scale = SDL_min(usable.w / bw, usable.h / bh);   // In-game menu size: Larger (A3)
         split_scale = scale;
         double px = usable.x + (usable.w - bw * scale) / 2, py = usable.y + (usable.h - bh * scale) / 2;
         picture = hostos::Rect{px, py, pic_w * scale, pic_h * scale};

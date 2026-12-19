@@ -69,6 +69,12 @@ const std::vector<Row> &rows()
         // the screen holds, keeping its aspect (host.cpp update_layout), in both games.
         {"menufill", "Menu fill", "Menus on large screens: the bands show the menu blurred, or the menu is scaled to fit.",
          {"off", "backdrop", "fit"}, {"Off", "Blurred backdrop", "Scale to fit"}, true},
+        // Lane A3 (user, 2026-12-17, a Mi 9: the in-game menus' buttons hard to tap on a phone): Larger lays the
+        // menus in play out at 640x480 (the art's smallest layout, BKGDSM) and shows them as large as the screen holds,
+        // so their buttons are a quarter larger; play keeps its resolution (ra2/glue/zoom_native.inc dialog_box,
+        // yr/glue/yr_map_zoom.cpp Yr_Dialog_Screen, host.cpp update_layout). On by default on touch screens (default_value).
+        {"menusize", "In-game menu size", "The menus during play: Larger lays them out smaller and fills the screen's height, for bigger buttons.",
+         {"original", "large"}, {"Original", "Larger"}, true},
         // Lane A3 (user, 2026-12-18, the Mi 9: the sidebar's tabs, Repair and Sell about 3 mm even at 1.5x): large
         // buttons beside the sidebar for its tabs, Repair, Sell, Power and paging (host.cpp strip_rect; the games'
         // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
@@ -103,7 +109,8 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
     static const std::map<std::string, std::string> original = {{"vsync", "off"}, {"scaling", "sharp"}, {"uisize", "1"}, {"mapzoom", "1"},
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
-                                                                         {"zoomgestures", "off"}, {"phonebar", "off"}};
+                                                                         {"zoomgestures", "off"}, {"menusize", "original"},
+                                                                         {"phonebar", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
     return enhanced ? better : original;
@@ -144,6 +151,10 @@ const std::string &default_value(const Row &r)
     static const std::string on = "on";
     if (std::string(r.key) == "zoomgestures") return on;
 #endif
+    // Touch screens (lane A3, the user 2026-12-17: Android, iOS, any touch screen): the in-game menus larger, for
+    // fingers (the Original preset turns it off; mouse-only desktops keep the original).
+    static const std::string large = "large";
+    if (std::string(r.key) == "menusize" && ra2_host_touch()) return large;
     // A phone (lane A3, the user's Mi 9): the Phone sidebar's button strip for the sidebar's small buttons; the sidebar
     // itself stays 1x, its cameos two across and six down at 600 rows (the user: "at least a 2x6"; 1.5x showed 2x2).
     static const std::string strip = "strip";
@@ -197,9 +208,10 @@ void load()
         }
         store_set = nullptr;
     }
-    fprintf(stderr, "enhancements: vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, hd vehicles %s\n",
+    fprintf(stderr, "enhancements: vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, hd vehicles %s, in-game menus %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
-            current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str());
+            current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str(),
+            current["menusize"].c_str());
 }
 
 bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_host_touch(); }
@@ -524,6 +536,12 @@ extern "C" void ra2_enh_set_dialog_box(int w, int h)
 {
     dialog_box_w = w > 0 && h > 0 ? w : 0;
     dialog_box_h = w > 0 && h > 0 ? h : 0;
+}
+// In-game menu size (lane A3): the in-play dialogs at 640x480, shown as large as the window holds.
+extern "C" int ra2_enh_large_dialogs(void)
+{
+    load();
+    return current["menusize"] == "large" ? 1 : 0;
 }
 bool ra2_enh_dialog_box(int *w, int *h)
 {
