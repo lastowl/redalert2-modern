@@ -2014,7 +2014,72 @@ void draw_overlay(float density)
 // picture's scale. Not in play (dialogs in play included), not during a movie: those draw as
 // before. RA2_NATIVE_MENU_FILL=backdrop|off overrides the setting (tests). Returns whether it
 // drew the picture itself.
-SDL_Texture *menu_blur[4] = {nullptr, nullptr, nullptr, nullptr};
+SDL_Texture *menu_blur[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+// Wide bands (user report 2026-12-19 from a Xiaomi Mi 9, about 2.2:1: the in-game menu's right band showed the
+// sidebar enlarged and blurred beside the real one, read as a duplicate). The backdrop is the whole panel enlarged
+// to cover the window, so the wider the bands, the more of the panel's own shapes they show. It is kept where the
+// bands are thin; past kBlurBandShare (a band's width, or height, as a share of the window's: a 16:10 window with a
+// 4:3 panel the height of the window has 8%, 16:9 12.5%, the Mi 9 19%, 21:9 21%) the bands are filled from the
+// panel's edges instead: the panel reduced to 25x19 (its blur chain's fifth step) and drawn outward with its edge
+// texels clamped, so each band continues the colour of the panel's edge next to it with no shapes, darkened, and
+// darker still toward the window's edge.
+constexpr double kBlurBandShare = 0.10;
+// In play (the in-game menu and the other in-play dialogs in a box), the bands show the battlefield behind the
+// dialog, darkened and softened: the picture as it was before the dialog opened (the texture still holds the
+// last game frame when the first picture with a dialog arrives, present_now), copied once at half size.
+SDL_Texture *battle_back = nullptr;
+int battle_w = 0, battle_h = 0;
+bool battle_ok = false;
+void snapshot_battlefield()
+{
+    battle_ok = false;
+    if (!texture || !renderer || pic_w <= 0 || pic_h <= 0) return;
+    // The map alone (the tactical area: no sidebar, no command bar), so the bands do not show a second sidebar.
+    int full[4] = {0, 0, pic_w - kSidebarWidth, pic_h};
+    if (!ra2_enh_tactical_rect(full) || full[2] <= 0 || full[3] <= 0) {
+        full[0] = full[1] = 0;
+        full[2] = SDL_max(1, pic_w - kSidebarWidth);
+        full[3] = pic_h;
+    }
+    // Softened: reduced to a quarter in two halvings (linear), enlarged when drawn.
+    int w2 = SDL_max(1, full[2] / 2), h2 = SDL_max(1, full[3] / 2), w = SDL_max(1, full[2] / 4), h = SDL_max(1, full[3] / 4);
+    static SDL_Texture *half = nullptr;
+    static int half_w = 0, half_h = 0;
+    if (half && (half_w != w2 || half_h != h2)) {
+        SDL_DestroyTexture(half);
+        half = nullptr;
+    }
+    if (!half) {
+        half = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, w2, h2);
+        if (!half) return;
+        SDL_SetTextureScaleMode(half, SDL_SCALEMODE_LINEAR);
+        half_w = w2;
+        half_h = h2;
+    }
+    if (battle_back && (battle_w != w || battle_h != h)) {
+        SDL_DestroyTexture(battle_back);
+        battle_back = nullptr;
+    }
+    if (!battle_back) {
+        battle_back = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        if (!battle_back) return;
+        SDL_SetTextureScaleMode(battle_back, SDL_SCALEMODE_LINEAR);
+        battle_w = w;
+        battle_h = h;
+    }
+    SDL_Texture *old = SDL_GetRenderTarget(renderer);
+    SDL_ScaleMode mode_before = SDL_SCALEMODE_NEAREST;
+    SDL_GetTextureScaleMode(texture, &mode_before);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    SDL_SetRenderTarget(renderer, half);
+    SDL_FRect src = {(float)full[0], (float)full[1], (float)full[2], (float)full[3]};
+    SDL_RenderTexture(renderer, texture, &src, nullptr);
+    SDL_SetRenderTarget(renderer, battle_back);
+    SDL_RenderTexture(renderer, half, nullptr, nullptr);
+    SDL_SetRenderTarget(renderer, old);
+    SDL_SetTextureScaleMode(texture, mode_before);
+    battle_ok = true;
+}
 // The panel (game pixels): the menus' and the loading screen's 800x600 at the screen's centre, or the in-play dialogs'
 // box at its top left (lane P100).
 bool menu_fill_active(double panel[4])
@@ -2041,10 +2106,33 @@ bool fill_menu_bands(float density)
     double scale = picture.w / pic_w;
     double gx0 = p[0], gy0 = p[1], gw = p[2], gh = p[3];                // the panel in game pixels
     double wx0 = picture.x + gx0 * scale, wy0 = picture.y + gy0 * scale; // ... and in window points
+    double pw = gw * scale, ph = gh * scale;
     int ww = 0, wh = 0;
     SDL_GetWindowSize(window, &ww, &wh);
-    static const int sizes[4][2] = {{400, 300}, {200, 150}, {100, 75}, {50, 38}};
-    for (int i = 0; i < 4; ++i) {
+    if (ww <= 0 || wh <= 0) return false;
+    SDL_FRect whole = {0, 0, (float)(ww * density), (float)(wh * density)};
+    SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
+    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(pw * density), (float)(ph * density)};
+    int bw = 0, bh = 0;
+    if (battle_ok && battle_back && dialog_box_shown(&bw, &bh)) {
+        // The battlefield behind the in-play dialog: the last game frame covering the window, darkened.
+        double cover = SDL_max(ww / (double)battle_w, wh / (double)battle_h);
+        double cw = battle_w * cover, ch = battle_h * cover;
+        SDL_FRect back = {(float)((ww - cw) / 2 * density), (float)((wh - ch) / 2 * density), (float)(cw * density),
+                          (float)(ch * density)};
+        SDL_RenderTexture(renderer, battle_back, nullptr, &back);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+        SDL_RenderFillRect(renderer, &whole);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_RenderTexture(renderer, texture, &src, &panel);
+        return true;
+    }
+    double band = SDL_max(SDL_max(wx0, ww - wx0 - pw) / ww, SDL_max(wy0, wh - wy0 - ph) / wh);
+    bool edge = band > kBlurBandShare;
+    static const int sizes[5][2] = {{400, 300}, {200, 150}, {100, 75}, {50, 38}, {25, 19}};
+    int steps = edge ? 5 : 4;
+    for (int i = 0; i < steps; ++i) {
         if (!menu_blur[i]) {
             menu_blur[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, sizes[i][0], sizes[i][1]);
             if (menu_blur[i]) SDL_SetTextureScaleMode(menu_blur[i], SDL_SCALEMODE_LINEAR);
@@ -2055,11 +2143,10 @@ bool fill_menu_bands(float density)
     SDL_ScaleMode mode_before = SDL_SCALEMODE_NEAREST;
     SDL_GetTextureScaleMode(texture, &mode_before);
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < steps; ++i) {
         SDL_SetRenderTarget(renderer, menu_blur[i]);
         SDL_FRect to = {0, 0, (float)sizes[i][0], (float)sizes[i][1]};
         if (i == 0) {
-            SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
             SDL_RenderTexture(renderer, texture, &src, &to);
         } else {
             SDL_RenderTexture(renderer, menu_blur[i - 1], nullptr, &to);
@@ -2067,6 +2154,36 @@ bool fill_menu_bands(float density)
     }
     SDL_SetRenderTarget(renderer, old);
     SDL_SetTextureScaleMode(texture, mode_before);
+    if (edge) {
+        // A 4x4 grid of vertices (the window's edges and the panel's), the reduced panel mapped onto the panel's
+        // rectangle and clamped outside it; the colour darkens the fill, more at the window's edges.
+        float xs[4] = {0, panel.x, panel.x + panel.w, whole.w}, ys[4] = {0, panel.y, panel.y + panel.h, whole.h};
+        const float inner = 0.42f, outer = 0.18f;
+        SDL_Vertex v[16];
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 4; ++i) {
+                bool out_x = (i == 0 && panel.x > 0.5f) || (i == 3 && panel.x + panel.w < whole.w - 0.5f);
+                bool out_y = (j == 0 && panel.y > 0.5f) || (j == 3 && panel.y + panel.h < whole.h - 0.5f);
+                float c = inner * (out_x ? outer / inner : 1.0f) * (out_y ? outer / inner : 1.0f);
+                if (out_x && out_y) c = outer * 0.7f;
+                SDL_Vertex &e = v[j * 4 + i];
+                e.position = {xs[i], ys[j]};
+                e.color = {c, c, c, 1.0f};
+                e.tex_coord = {(xs[i] - panel.x) / panel.w, (ys[j] - panel.y) / panel.h};
+            }
+        int idx[54], n = 0;
+        for (int j = 0; j < 3; ++j)
+            for (int i = 0; i < 3; ++i) {
+                int a = j * 4 + i, b = a + 1, c = a + 4, d = a + 5;
+                int quad[6] = {a, b, c, b, d, c};
+                for (int k = 0; k < 6; ++k) idx[n++] = quad[k];
+            }
+        SDL_SetRenderTextureAddressMode(renderer, SDL_TEXTURE_ADDRESS_CLAMP, SDL_TEXTURE_ADDRESS_CLAMP);
+        SDL_RenderGeometry(renderer, menu_blur[4], v, 16, idx, n);
+        SDL_SetRenderTextureAddressMode(renderer, SDL_TEXTURE_ADDRESS_AUTO, SDL_TEXTURE_ADDRESS_AUTO);
+        SDL_RenderTexture(renderer, texture, &src, &panel);
+        return true;
+    }
     // Cover the whole window at the panel's aspect (4:3), centred: uniform scale, the overflow cut.
     double cover = SDL_max(ww / gw, wh / gh);
     double cw = gw * cover, ch = gh * cover;
@@ -2075,11 +2192,8 @@ bool fill_menu_bands(float density)
     SDL_RenderTexture(renderer, menu_blur[3], nullptr, &back);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
-    SDL_FRect whole = {0, 0, (float)(ww * density), (float)(wh * density)};
     SDL_RenderFillRect(renderer, &whole);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
-    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(gw * scale * density), (float)(gh * scale * density)};
     SDL_RenderTexture(renderer, texture, &src, &panel);
     return true;
 }
@@ -2147,6 +2261,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
     if (presents_frozen) return;
     last_present_ms = SDL_GetTicks();
     if (!texture || tex_w != width || tex_h != height) {
+        battle_ok = false;
         if (texture) SDL_DestroyTexture(texture);
         // The game's resolution (its DirectDraw display mode): the window
         // takes that size (in points; fullscreen keeps the display) and the
@@ -2186,6 +2301,10 @@ void present_now(const void *pixels, int width, int height, int pitch)
         int box_w = 0, box_h = 0;
         int menu_now = (menu_like() ? 1 : 0) | (ra2port_menu_shown() ? 2 : 0);
         if (dialog_box_shown(&box_w, &box_h)) menu_now |= 4 | box_w << 3 | box_h << 15;
+        // The battlefield behind the in-play dialogs (Menu fill): a menu opening in play, before this picture replaces
+        // the last game frame in the texture.
+        if (!ra2_enh_game_in_play()) battle_ok = false;
+        else if (menu_fill_on && (menu_now & 2) && menu_state >= 0 && !(menu_state & 2)) snapshot_battlefield();
         if (menu_now != menu_state) {
             menu_state = menu_now;
             layout_dirty = true;
