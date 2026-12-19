@@ -315,6 +315,10 @@ bool touch_at_first_touch = false;
 #endif
 bool touch_auto = false;
 bool system_toolbar = false;   // the iOS glass toolbar holds the toggles (hostos::toolbar_create; Scout1249)
+extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
+// Phone sidebar on (any of its three) on iOS: in play the glass toolbar is hidden and our drawn controls (the strip,
+// the touch sidebar, Native touch's bar) take its place, as on Android; menus and movies keep the system buttons.
+bool phone_bar_over_system() { return system_toolbar && ra2_enh_phone_bar() != 0; }
 struct Toggle { const char *label; int vk; bool on; };
 Toggle toggles[] = {{"FIRE", 0x11, false}, {"MOVE", 0x12, false}, {"ADD", 0x10, false}, {"A-MOVE", 0, false},
                     {"GUARD", 0, false}, {"KEYS", 0, false}, {"ESC", 0, false},
@@ -994,7 +998,7 @@ void update_layout()
     int panel_layout[12 + 4 * 24];
     int panel_slots = -1;
     int no_box_w = 0, no_box_h = 0;
-    double panel_w = touch_ui && !system_toolbar ? ra2_enh_panel_points() * units_per_point() : 0;
+    double panel_w = touch_ui ? ra2_enh_panel_points() * units_per_point() : 0;
     bool panel = panel_w > 0 && !split_on && ra2_enh_game_in_play() && !ra2port_menu_shown() && !ra2port::movie_playing() &&
                  !dialog_box_shown(&no_box_w, &no_box_h) && (panel_slots = ra2_native_sidebar_layout(panel_layout, 24)) >= 0;
     const bool native_on = panel && ra2_enh_phone_bar() == 3;
@@ -1249,7 +1253,7 @@ const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REP
 int strip_state[12];
 bool strip_shown()
 {
-    return touch_ui && !system_toolbar && controls == Controls::play && pic_w > 0 && ra2_enh_phone_bar() == 1 &&
+    return touch_ui && controls == Controls::play && pic_w > 0 && ra2_enh_phone_bar() == 1 &&
            ra2_native_sidebar_state(strip_state);
 }
 // Everything the touch sidebar (the command strip, the panel and its bar) draws from that is not the game's picture:
@@ -1260,7 +1264,7 @@ bool strip_shown()
 // update_layout/redraw.
 uint64_t native_panel_key()
 {
-    if (!touch_ui || system_toolbar) return 0;
+    if (!touch_ui || (system_toolbar && !phone_bar_over_system())) return 0;
     uint64_t key = (uint64_t)native_laid * 2u + (uint64_t)panel_laid + 4u * (uint64_t)controls;
     if ((!panel_laid && ra2_enh_phone_bar() != 1) || controls != Controls::play) return key;   // the panels, or the strip
     int state[sizeof strip_state / sizeof strip_state[0]] = {};
@@ -1326,7 +1330,7 @@ int shown_buttons(int *first)
 // The drawn control under a window point (an item, kSkipButton, kKeysButton), or -1.
 int toggle_at(float wx, float wy)
 {
-    if (!touch_ui || system_toolbar) return -1;
+    if (!touch_ui || (system_toolbar && !(phone_bar_over_system() && controls == Controls::play))) return -1;
     if (int item = strip_at(wx, wy); item >= 0) return kStripBase - item;
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
@@ -2240,7 +2244,7 @@ void show_controls()
             want == Controls::play ? "shown" : "hidden", want == Controls::menu && !keys_hidden(kKeysButton) ? "shown" : "hidden",
             want == Controls::movie ? "shown" : "hidden");
     if (system_toolbar) {
-        hostos::toolbar_show(want == Controls::play);
+        hostos::toolbar_show(want == Controls::play && !phone_bar_over_system());
         hostos::keys_button_show(want == Controls::menu);
         hostos::skip_button_show(want == Controls::movie);
         sync_toolbar();
@@ -2365,7 +2369,7 @@ void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
             // the item). Should UIKit also hand it to SDL's view, it must not become a tap
             // as well: a tap there would be a click on the map under the toolbar, with A-Move's
             // Ctrl+Shift held, an attack-move there (lane C8).
-            if (system_toolbar && hostos::toolbar_hit(wx, wy)) {
+            if (system_toolbar && !phone_bar_over_system() && hostos::toolbar_hit(wx, wy)) {
                 fprintf(stderr, "touch: finger on the toolbar: not the game's\n");
                 toggle_finger = f.fingerID;
                 return;
@@ -3431,7 +3435,7 @@ void draw_overlay(float density)
         SDL_SetRenderScale(renderer, 1, 1);
         return;
     }
-    if (!touch_ui || system_toolbar) return;
+    if (!touch_ui || (system_toolbar && !(phone_bar_over_system() && controls == Controls::play))) return;
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     if (native_laid) draw_native_bar_front(density);
     int first = 0, count = shown_buttons(&first);
@@ -3804,7 +3808,7 @@ bool hd_update(const void *pixels, int width, int height, int pitch)
 uint64_t overlay_key()
 {
     uint64_t key = (uint64_t)folded | (uint64_t)touch_ui << 1 | (uint64_t)system_toolbar << 2;
-    int first = 0, count = touch_ui && !system_toolbar ? shown_buttons(&first) : 0;
+    int first = 0, count = touch_ui && (!system_toolbar || (phone_bar_over_system() && controls == Controls::play)) ? shown_buttons(&first) : 0;
     key = key * 1000003u + (uint64_t)(first + 64);
     key = key * 1000003u + (uint64_t)count;
     for (int k = 0; k < count; ++k) {
@@ -3991,7 +3995,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
         }
     }
     // The touch sidebar (lane A3) is laid out once play shows a sidebar, and taken away with it (a dialog, the menus).
-    if (touch_ui && !system_toolbar && ra2_enh_panel_points() > 0) {
+    if (touch_ui && ra2_enh_panel_points() > 0) {
         int none[12], box_w = 0, box_h = 0;
         bool want = ra2_enh_game_in_play() && !ra2port_menu_shown() && !ra2port::movie_playing() &&
                     !dialog_box_shown(&box_w, &box_h) && ra2_native_sidebar_layout(none, 0) >= 0;
