@@ -2286,6 +2286,30 @@
    "old": "\t\t\tif (entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
    "new": "\t\t\tif (entry != NULL && entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
    "why": "aquasock's upstream PR #38 (taken early on play): a skirmish in any game mode but plain Battle read a null co-op campaign entry in LoadProgressMgr::Draw (SIGSEGV at 0x70); skip the block when the lookup found nothing, as the code already does for a non-co-op map."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\tif (surface) {\n\t\tfor (row = 0; row < state->YSize; row++) {\n",
+   "new": "\tif (surface) {\n\t\t// NATIVE: the shadow surface locked once for the whole draw (shadow_pixel), not twice a voxel column.\n\t\tunsigned char * shadow_base = (unsigned char *)surface->Lock();\n\t\tint shadow_stride = shadow_base != NULL ? surface->Stride() : 0;\n\t\tint shadow_bpp = shadow_base != NULL ? surface->Bytes_Per_Pixel() : 0;\n\t\tfor (row = 0; row < state->YSize; row++) {\n",
+   "why": "Native change (performance; same pixels): Draw_Shadow read the shadow surface with Get_Pixel, a Lock and an Unlock (virtual calls; DSurface's locks the DirectDraw surface each time) for every pixel it reads, two a voxel column. It now locks the surface once and reads the pixel where Lock(point) would point (the surface's start, point.Y * Stride() + point.X * Bytes_Per_Pixel(): BSurface's and DSurface's Lock); where Lock gives no pointer (XSurface's, a DSurface that cannot lock) it reads through Get_Pixel as before. With HD vehicles on, which renders every shadow again for its sub-pixel passes, Get_Pixel and the locks were a sixth of the game's time on a phone."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\t\t\t\t\tint pixel = surface->Get_Pixel(Point2D(pixel_x, pixel_y));\n\t\t\t\t\tint next = surface->Get_Pixel(Point2D(pixel_x + 1, pixel_y));\n",
+   "new": "\t\t\t\t\tint pixel = shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, pixel_x, pixel_y) : surface->Get_Pixel(Point2D(pixel_x, pixel_y));\n\t\t\t\t\tint next = shadow_base != NULL ? shadow_pixel(shadow_base, shadow_stride, shadow_bpp, pixel_x + 1, pixel_y) : surface->Get_Pixel(Point2D(pixel_x + 1, pixel_y));\n",
+   "why": "Native change (performance; same pixels): Draw_Shadow's reads, from the surface locked once (above)."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "\t\t\tstate->StartIndex = state->StrideY + row_index;\n\t\t}\n\t} else {\n",
+   "new": "\t\t\tstate->StartIndex = state->StrideY + row_index;\n\t\t}\n\t\tif (shadow_base != NULL) surface->Unlock();\n\t} else {\n",
+   "why": "Native change (performance; same pixels): the shadow surface's one lock (above) released after the draw."
+  },
+  {
+   "file": "src/voxlib.cpp",
+   "old": "inline void Draw_Shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top)\n",
+   "new": "// NATIVE: a pixel of a locked surface, where Lock(Point2D(x, y)) points (Draw_Shadow).\nstatic inline int shadow_pixel(unsigned char const * base, int stride, int bpp, int x, int y)\n{\n\tunsigned char const * pointer = base + y * stride + x * bpp;\n\treturn(bpp == 2 ? *(unsigned short const *)pointer : *pointer);\n}\n\ninline void Draw_Shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top)\n",
+   "why": "Native change (performance; same pixels): Draw_Shadow's read of the shadow surface locked once."
   }
  ]
 }
