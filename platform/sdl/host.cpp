@@ -181,7 +181,7 @@ hostos::Rect panel_buttons[3];   // POWER, UP, DOWN (strip items 6, 7, 8)
 // column at the map's left (Fire, Move, Add, Keys, Esc) sit at the end of the game's command bar, which is shown
 // larger for fingers (its own buttons as they are).
 struct NativePanel {
-    hostos::Rect panel, credits, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5];
+    hostos::Rect panel, credits, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5], scroll[2];
     hostos::Rect handle, game_cells[16], divider[2];
     int cells_shown = 0, game_count = 0;
     bool bar_open = false;
@@ -254,6 +254,8 @@ bool text_input_on = false;
 bool keys_dismissed = false;
 uintptr_t top_dialog = 0;      // the topmost dialog last seen (a change is a screen change)
 SDL_TouchID const script_touch = 0x5C5D;   // scripted fingers: coordinates in game pixels
+int strip_held = -1;                        // a scroll button held (strip item 9, 10): pressed, repeating
+uint64_t strip_held_ms = 0, strip_repeat_ms = 0;
 SDL_FingerID toggle_finger = 0;            // the finger that pressed a toggle (its gesture is the toggle's)
 Uint32 const kScriptedToolbar = SDL_EVENT_USER + 0x5C;   // input script "toolbar ITEM" (never pushed to SDL)
 Uint32 const kScriptedZoom = SDL_EVENT_USER + 0x5D;      // input script "zoom FACTOR X Y" (lane C16)
@@ -697,13 +699,21 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     int win_w = 0, win_h = 0;
     if (window && SDL_GetWindowSafeArea(window, &safe) && SDL_GetWindowSize(window, &win_w, &win_h) && win_h > 0)
         foot = SDL_max(foot, (win_h - (safe.y + safe.h)) * k * (usable.h / win_h) / k);
-    double cw = (iw - m) / 2, ch = cw * aspect, avail = Y + H - foot - y;
+    // The scroll column (the user): at the panel's right, Up over Down, each a row and a half tall; the cells' pair at
+    // the left, only as much narrower as the column needs.
+    const double scroll_w = 24 * k;
+    double cw = SDL_min((iw - m) / 2, (iw - scroll_w - 2 * m) / 2), ch = cw * aspect, avail = Y + H - foot - y;
     // As many rows as fit with cells at least 56 points wide; the cells then as large as those rows allow.
     int rows = (int)((avail + m) / (56 * k * aspect + m));
     if (rows < 1) rows = 1;
     ch = SDL_min(ch, (avail - (rows - 1) * m) / rows);
-    double cell_w = ch / aspect, cx = X + m + ((iw - m) / 2 - cell_w);   // the pair centred in the width
+    double cell_w = ch / aspect, cx = X + m + SDL_max(0.0, (iw - scroll_w - 2 * m) / 2 - cell_w);   // the pair against the column
     cw = cell_w;
+    {
+        double col_x = X + m + iw - scroll_w, col_h = rows * ch + (rows - 1) * m, half = (col_h - m) / 2;
+        np.scroll[0] = hostos::Rect{col_x, y, scroll_w, half};
+        np.scroll[1] = hostos::Rect{col_x, y + half + m, scroll_w, half};
+    }
     ra2_enh_set_cameo_rows(rows);
     int shown = SDL_min(slots, rows * 2);
     for (int s = 0; s < shown && s < 24; ++s) {
@@ -775,6 +785,8 @@ void layout_native_bar(double bar_h, double right, Add add)
 }
 bool region_to_game(float wx, float wy, float *gx, float *gy);   // below
 bool touch_snap(float *x, float *y);                              // below
+int strip_at(float wx, float wy);                                 // below
+extern const char *const kStripLabels[];                          // below
 // RA2_NATIVE_BAR_CHECK=1 (tests: native-touch-bar-taps): each of Native touch's bar cells, at its centre and near its
 // four corners, taken through region_to_game and the touch snap as a tap there is, must land on that cell's button of
 // the game's bar (the user's Mi 9: taps went to the wrong buttons). One line a cell, "ok" or "WRONG".
@@ -801,6 +813,17 @@ void native_bar_check()
         }
         fprintf(stderr, "host: native bar check: cell %d at %.0f,%.0f -> %.0f,%.0f, button %d,%d %dx%d: %s\n", j, c.x + c.w / 2,
                 c.y + c.h / 2, cx, cy, b[0], b[1], b[2], b[3], ok ? "ok" : "WRONG");
+    }
+    // The panel's drawn buttons: the tabs, Repair, Sell, Power and the scroll column, each at its centre and near its
+    // corners, must be that button (strip_at's item).
+    for (int item = 0; item < 11; ++item) {
+        if (item == 7 || item == 8) continue;   // the old panel's page buttons: not in Native touch
+        const hostos::Rect &c = item < 4 ? np.tabs[item] : item < 7 ? np.buttons[item - 4] : np.scroll[item - 9];
+        const float fx[5] = {0.5f, 0.1f, 0.9f, 0.1f, 0.9f}, fy[5] = {0.5f, 0.1f, 0.1f, 0.9f, 0.9f};
+        bool ok = c.w > 0 && c.h > 0;
+        for (int k = 0; k < 5 && ok; ++k)
+            if (strip_at((float)(c.x + c.w * fx[k]), (float)(c.y + c.h * fy[k])) != item) ok = false;
+        fprintf(stderr, "host: native panel check: %s at %.0f,%.0f %.0fx%.0f: %s\n", kStripLabels[item], c.x, c.y, c.w, c.h, ok ? "ok" : "WRONG");
     }
 }
 void update_layout()
@@ -1118,8 +1141,9 @@ hostos::Rect toggle_rect(int i)
 extern "C" __attribute__((weak)) int ra2_native_sidebar_state(int *) { return 0; }
 extern "C" __attribute__((weak)) void ra2_native_sidebar_command(int) {}
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
-constexpr int kStripItems = 9, kStripBase = -10;
-const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN"};
+constexpr int kStripItems = 11, kStripBase = -10;
+extern const char *const kStripLabels[];
+const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN", "ROW UP", "ROW DOWN"};
 int strip_state[12];
 bool strip_shown()
 {
@@ -1145,6 +1169,8 @@ int strip_at(float wx, float wy)
             if (in(np.tabs[i])) return i;
         for (int i = 0; i < 3; ++i)
             if (in(np.buttons[i])) return 4 + i;
+        for (int i = 0; i < 2; ++i)   // the scroll column: a row up, a row down (ra2_native_sidebar_command 9, 10)
+            if (in(np.scroll[i])) return 9 + i;
         return -1;
     }
     if (panel_laid && touch_ui && controls == Controls::play) {
@@ -2066,6 +2092,8 @@ void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
             int t = toggle_at(wx, wy);
             if (t != -1) {
                 toggle_finger = f.fingerID;
+                if (t == kStripBase - 9 || t == kStripBase - 10)   // a scroll button: pressed while held, repeating
+                    strip_held = kStripBase - t, strip_held_ms = strip_repeat_ms = SDL_GetTicks();
                 toolbar_tapped(t);
                 return;
             }
@@ -2080,7 +2108,7 @@ void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
             }
         }
         if (toggle_finger && f.fingerID == toggle_finger) {
-            if (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED) toggle_finger = 0;
+            if (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED) toggle_finger = 0, strip_held = -1;
             return;
         }
         window_to_game(wx, wy, &gx, &gy);
@@ -2596,7 +2624,7 @@ void rect(const SDL_FRect &r, SDL_Color c) { fill(r, 0, c, c); }
 // glow under a bright line. Fire (a crosshair), Move (four arrows), Add (a plus on a selection's corners), Keys (a
 // keyboard), Esc (the menu's three lines), Repair (a wrench), Sell (a dollar), Power (a bolt), the bar's handle (a
 // chevron, pointing where it moves the bar).
-enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle };
+enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle, row_up, row_down };
 struct Pen {
     SDL_FPoint o;
     float s, w;
@@ -2704,6 +2732,12 @@ void icon_shape(Icon icon, const Pen &p)
         p.seg(0.3f, -0.08f, 1.0f, -0.08f);
         break;
     }
+    case row_up: case row_down: {   // a chevron, up or down
+        float d = icon == row_up ? -1.f : 1.f;
+        const float a[6] = {-0.6f, -0.25f * d, 0, 0.3f * d, 0.6f, -0.25f * d};
+        p.poly(a, 3, false);
+        break;
+    }
     case close_bar: case open_bar: {
         float d = icon == close_bar ? -1.f : 1.f;
         const float a[6] = {-0.35f * d, -0.6f, 0.15f * d, 0, -0.35f * d, 0.6f};
@@ -2778,7 +2812,7 @@ void draw_native_icon_button(const hostos::Rect &r, float density, nt::Icon icon
         nt::fill(f, rad, nt::mix(native_accent(), {255, 255, 255, 255}, 0.1f), nt::mix(native_accent(), {0, 0, 0, 255}, 0.3f));
         nt::ring(f, rad, SDL_max(1.f, SDL_floorf(density)), {255, 255, 255, 80}, {0, 0, 0, 80});
     }
-    float size = SDL_min(f.w, f.h) * 0.56f;
+    float size = SDL_min(f.w * 0.85f, f.h * 0.56f);   // a narrow button (the scroll column): as wide as it allows
     SDL_Color core = on ? SDL_Color{255, 255, 255, 255} : dim ? nt::alpha(native_icon(), 90) : native_icon();
     SDL_Color glow = on ? SDL_Color{255, 255, 255, 60} : native_icon(dim ? 20 : 70);
     nt::icon(icon, f, size, core, glow);
@@ -2894,6 +2928,16 @@ void draw_native_front(float density)
             static const nt::Icon icons[3] = {nt::repair, nt::sell, nt::power};
             draw_native_icon_button(np.buttons[i], density, icons[i], strip_state[3 + i] != 0, false, true);
         }
+        // The scroll column: a row up, a row down; lit while held (a hold repeats a row every 160 ms after 400 ms), dimmed
+        // with nothing further that way (strip_state 6, 7).
+        const uint64_t t_now = SDL_GetTicks();
+        if (strip_held >= 9 && toggle_finger && strip_state[6 + strip_held - 9] && t_now - strip_held_ms > 400 && t_now - strip_repeat_ms > 160) {
+            strip_repeat_ms = t_now;
+            ra2_native_sidebar_command(strip_held);
+        }
+        for (int i = 0; i < 2; ++i)
+            draw_native_icon_button(np.scroll[i], density, i ? nt::row_down : nt::row_up, strip_held == 9 + i && toggle_finger,
+                                    !strip_state[6 + i], true);
         // The tabs: one segmented control; the active tab lit in the accent, a tab with nothing to build dimmed, a
         // tab in its flash edged in the accent.
         SDL_FRect t0 = device_rect(np.tabs[0], density), t3 = device_rect(np.tabs[3], density);
@@ -3614,7 +3658,8 @@ void script_parse_line(char *line)
             s.event.type = kScriptedToolbar;
             s.event.user.code = tokens.size() >= 3 ? atoi(tokens[2].c_str()) : -1;
             ok = (s.event.user.code >= 0 && s.event.user.code < kToggleCount) || s.event.user.code == kSkipButton
-                 || s.event.user.code == kKeysButton;
+                 || s.event.user.code == kKeysButton
+                 || (s.event.user.code <= kStripBase && s.event.user.code > kStripBase - kStripItems);   // the sidebar's drawn buttons
             if (ok) script_out->push_back(s);
             if (!ok) fprintf(stderr, "input-script: cannot read line %d %s\n", frame, action.c_str());
             return;

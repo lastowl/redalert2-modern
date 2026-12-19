@@ -358,6 +358,8 @@ static void Yr_Touch_Sidebar_Frame(void)
 			Map.Power_Mode_Control(-1);
 		} else if (command == 7 || command == 8) {
 			Map.Page(command == 7, -1);
+		} else if (command == 9 || command == 10) {
+			Map.Scroll(command == 9, -1);   // Native touch's scroll column: a row, as the mouse wheel over the strip
 		}
 		fprintf(stderr, "touch sidebar: command %d (tab %d, repair %d, sell %d, power %d)\n", command, Map.ActiveTabIndex,
 			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);

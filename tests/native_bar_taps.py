@@ -9,7 +9,9 @@ and moved taps that were on a button onto another; with Glass a tap on a cell's 
 A skirmish in a phone-shaped window (852x393 points) with Native touch, Solid and Glass, RA2_NATIVE_BAR_CHECK=1: the
 host takes each cell's centre and four points near its corners as a tap there is taken (region_to_game, then the
 tap zones) and logs whether each lands on that cell's own button of the game's bar (host.cpp native_bar_check).
-Passes when every cell is "ok" and there are at least 5 cells. Skipped (77) without the installed game.
+Passes when every cell is "ok" and there are at least 5 cells. The panel's drawn buttons too (the tabs, Repair, Sell,
+Power and the scroll column's ROW UP and ROW DOWN, added at the user's request): each at its centre and near its corners
+must be that button ("native panel check"). Skipped (77) without the installed game.
 
   native_bar_taps.py --game ra2|yr --binary <ra2-native|yr-native> --data-dir <game folder> [--game-exe <game.exe>] --work <dir>
 """
@@ -24,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_process  # noqa: E402
 
 CHECK = re.compile(r'^host: native bar check: cell (\d+) .*: (ok|WRONG)$', re.M)
+PANEL = re.compile(r'^host: native panel check: ([A-Z ]+) at .*: (ok|WRONG)$', re.M)
 
 
 def run(a, name, enh):
@@ -73,10 +76,18 @@ def main():
         for m in CHECK.finditer(text):
             cells[int(m.group(1))] = cells.get(int(m.group(1)), True) and m.group(2) == 'ok'
         print('%s: %d cells checked, %d wrong' % (style, len(cells), sum(1 for v in cells.values() if not v)))
-        for line in sorted(set(l for l in text.splitlines() if 'native bar check' in l)):
+        for line in sorted(set(l for l in text.splitlines() if 'native bar check' in l or 'native panel check' in l)):
             print('  ' + line)
         if len(cells) < 5:
             failures.append('%s: %d of the bar\'s cells checked (want at least 5)' % (style, len(cells)))
+        panel = {}
+        for m in PANEL.finditer(text):
+            panel[m.group(1)] = panel.get(m.group(1), True) and m.group(2) == 'ok'
+        for want in ('BLDG', 'DEF', 'INF', 'VEH', 'REPAIR', 'SELL', 'POWER', 'ROW UP', 'ROW DOWN'):
+            if want not in panel:
+                failures.append('%s: no check of the panel\'s %s' % (style, want))
+            elif not panel[want]:
+                failures.append('%s: a tap on the panel\'s %s lands elsewhere' % (style, want))
         for c, ok in sorted(cells.items()):
             if not ok:
                 failures.append('%s: a tap on cell %d lands on another button' % (style, c))
