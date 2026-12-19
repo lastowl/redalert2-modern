@@ -32,6 +32,9 @@ struct Output {
     bool (*snap)(float *x, float *y);
     // A held finger became a hold (lane A2: the host's haptic); may be null.
     void (*held)();
+    // A tap in a menu that missed every control by a little: moved onto the nearest one (lane A3: the host's
+    // touch_snap_menu); may be null.
+    bool (*menu_snap)(float *x, float *y);
 };
 
 // Pinch zoom (lane C16): two fingers whose span changes become a pinch while this is on (the

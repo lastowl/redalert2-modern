@@ -1466,6 +1466,43 @@ bool touch_snap(float *x, float *y)
     *y = (float)(b[1] + b[3] / 2);
     return true;
 }
+// The menus' tap zones (lane A3, the user's Mi 9: the menus' buttons are a few millimetres tall on a phone): a tap in a
+// menu or dialog that lands on none of its controls but within kMenuReach points of one is moved just inside the
+// nearest (ra2port_dialog_targets: the dialog on top, the controls a click can take). Points, not game pixels: the
+// reach is the same size on the glass whatever the picture's scale. Touch only, as the command bar's zones.
+extern "C" int ra2port_dialog_targets(int *out, int max);   // port/src/user32.cpp
+bool touch_snap_menu(float *x, float *y)
+{
+    constexpr float kMenuReach = 20;   // points (about 3 mm)
+    constexpr int kMax = 96;
+    if (!ra2port_menu_shown() || ra2port::movie_playing()) return false;
+    int r[4 * kMax];
+    int n = ra2port_dialog_targets(r, kMax);
+    if (n <= 0) return false;
+    float ax = 0, ay = 0, bx = 0, by = 0;
+    game_to_window(*x, *y, &ax, &ay);
+    game_to_window(*x + 100, *y, &bx, &by);
+    float per_game = (bx - ax) / 100;   // window units per game pixel
+    if (per_game <= 0) return false;
+    float per_point = (float)units_per_point();
+    float reach = kMenuReach * per_point / per_game;   // game pixels
+    int best = -1;
+    float best_d = 0;
+    for (int i = 0; i < n; ++i) {
+        const int *b = r + 4 * i;
+        float x0 = (float)b[0], y0 = (float)b[1], x1 = (float)(b[0] + b[2]), y1 = (float)(b[1] + b[3]);
+        if (*x >= x0 && *x < x1 && *y >= y0 && *y < y1) return false;   // on a control: the game's
+        float dx = SDL_max(SDL_max(x0 - *x, *x - x1), 0.0f), dy = SDL_max(SDL_max(y0 - *y, *y - y1), 0.0f);
+        float d = sqrtf(dx * dx + dy * dy);
+        if (best < 0 || d < best_d) { best = i; best_d = d; }
+    }
+    if (best < 0 || best_d > reach) return false;
+    const int *b = r + 4 * best;
+    float mx = SDL_min(2.0f, b[2] / 2.0f), my = SDL_min(2.0f, b[3] / 2.0f);
+    *x = SDL_clamp(*x, b[0] + mx, b[0] + b[2] - 1 - mx);
+    *y = SDL_clamp(*y, b[1] + my, b[1] + b[3] - 1 - my);
+    return true;
+}
 // A hold recognised (lane A2): a short vibration where the device has one (hostos::haptic). RA2_NATIVE_HAPTICS=0 turns
 // it off (the system's own touch feedback setting also does, on iOS and Android).
 bool haptics_on()
@@ -1484,7 +1521,7 @@ void touch_held()
     hostos::haptic(hostos::Haptic::hold);
 }
 const touch::Output touch_out = {touch_move, touch_button, touch_pan_logged, touch_wheel_logged, touch_zoom,
-                                 touch_team_button, touch_snap, touch_held};
+                                 touch_team_button, touch_snap, touch_held, touch_snap_menu};
 // An input script's point (test scaffolding): "@team=N" is the middle of command-bar team button N
 // (found through the same hook; lane Y15), anything else the port's and the game's resolvers.
 int script_resolve_point(const char *spec, int *x, int *y)
