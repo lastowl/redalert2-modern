@@ -69,6 +69,11 @@ const std::vector<Row> &rows()
         // the screen holds, keeping its aspect (host.cpp update_layout), in both games.
         {"menufill", "Menu fill", "Menus on large screens: the bands show the menu blurred, or the menu is scaled to fit.",
          {"off", "backdrop", "fit"}, {"Off", "Blurred backdrop", "Scale to fit"}, true},
+        // Lane A3 (user, 2026-12-18, the Mi 9: the sidebar's tabs, Repair and Sell about 3 mm even at 1.5x): large
+        // buttons beside the sidebar for its tabs, Repair, Sell, Power and paging (host.cpp strip_rect; the games'
+        // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
+        {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar for its tabs, Repair, Sell, Power and scrolling.",
+         {"off", "strip", "panel"}, {"Off", "Button strip", "Touch sidebar"}, true},
         // Lane C16 (user, 2026-11-14): Shift with a click on a build icon in the sidebar queues
         // five of it, Shift with a right click removes five (link/native_queue_five.cpp). Only
         // the clicks' own events repeat: the game's production events, so no simulation change.
@@ -98,7 +103,7 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
     static const std::map<std::string, std::string> original = {{"vsync", "off"}, {"scaling", "sharp"}, {"uisize", "1"}, {"mapzoom", "1"},
                                                                          {"menufill", "off"}, {"queuefive", "off"},
                                                                          {"controls", "classic"}, {"hdvehicles", "off"},
-                                                                         {"zoomgestures", "off"}};
+                                                                         {"zoomgestures", "off"}, {"phonebar", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
     return enhanced ? better : original;
@@ -132,12 +137,17 @@ const Row *find_row(const std::string &key)
 // Pinch zoom on the iPhone/iPad app, which starts on (the user, 2026-11-24, via the owner: the played
 // app is used with it on, and zooming the map out below 1x, to 0.5x, needs it: render scale 2,
 // ra2/glue/zoom_native.inc). The Original preset still turns it off; the Mac and Windows keep off.
+bool phone_sized = false;   // ra2_enh_phone_sized
 const std::string &default_value(const Row &r)
 {
 #if defined(TARGET_OS_IOS) && TARGET_OS_IOS
     static const std::string on = "on";
     if (std::string(r.key) == "zoomgestures") return on;
 #endif
+    // A phone (lane A3, the user's Mi 9): the Phone sidebar's button strip for the sidebar's small buttons; the sidebar
+    // itself stays 1x, its cameos two across and six down at 600 rows (the user: "at least a 2x6"; 1.5x showed 2x2).
+    static const std::string strip = "strip";
+    if (std::string(r.key) == "phonebar" && phone_sized && ra2_host_touch()) return strip;
     return r.values[0];
 }
 
@@ -260,6 +270,29 @@ std::string preset_of(const std::map<std::string, std::string> &s)
 }
 
 }  // namespace
+
+// The app's start (main.cpp, before the game's resolution is picked): a phone-sized screen. Its defaults change
+// for the rows the player has not set (lane A3: Game interface size 1.5x on a touch phone).
+extern "C" void ra2_enh_phone_sized(int phone)
+{
+    load();
+    phone_sized = phone != 0;
+    if (!phone_sized || !ra2_host_touch() || getenv("RA2_NATIVE_ENHANCEMENTS")) return;
+    for (const char *key : {"phonebar"}) {
+        if (store_get && !store_get((std::string("enh_") + key).c_str()).empty()) continue;
+        for (const Row &r : rows())
+            if (std::string(r.key) == key) current[key] = default_value(r);
+        fprintf(stderr, "enhancements: a phone: %s %s (not set by the player)\n", key, current[key].c_str());
+    }
+}
+// The touch command strip (lane A3, host.cpp): 0 off, 1 the button strip.
+extern "C" int ra2_enh_phone_bar(void)
+{
+    load();
+    return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "panel" ? 2 : 0;
+}
+// The touch sidebar's width in points (lane A3, host.cpp panel layout; main.cpp narrows the game by it): 0 without.
+extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : 0; }
 
 // Where the app keeps its settings (main.cpp, app mode); without it nothing is saved.
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *))
@@ -505,6 +538,7 @@ extern "C" int ra2_enh_sidebar_rows_for(int screen_height)
 {
     load();
     double ratio = atof(current["uisize"].c_str());
+    if (current["phonebar"] == "panel") ratio = 1.0;   // the touch sidebar shows the pieces larger itself (lane A3)
     int h = screen_height;
     if (render_scale > 1) {
         // The sidebar's rows shown render_scale (times the interface size) larger fill the map column's

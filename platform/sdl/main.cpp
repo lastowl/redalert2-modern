@@ -156,6 +156,8 @@ void enhancement_set(const char *key, const char *value)
 #ifdef RA2_NATIVE_GAME
 #include <string>
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enhancements.cpp
+extern "C" void ra2_enh_phone_sized(int phone);           // platform/sdl/enhancements.cpp
+extern "C" int ra2_enh_panel_points(void);               // platform/sdl/enhancements.cpp
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
 
 // A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
@@ -589,6 +591,7 @@ int main(int argc, char **argv)
                 double fw = 0, fh = 0;
                 if (sscanf(v, "%lfx%lf", &fw, &fh) == 2 && fw > 0 && fh > 0) r.w = fw, r.h = fh;
             }
+            ra2_enh_phone_sized(!app::large_screen(r.w, r.h));
             int gw = 0, gh = 0;
             app::game_resolution(r.w, r.h, gw, gh);
             // Game interface size (enhancements, C3): a sidebar column shown larger than the
@@ -600,6 +603,12 @@ int main(int argc, char **argv)
                     int narrower = ((int)(gw - 168 * (ratio - 1) + 0.5)) & ~7;
                     gw = narrower < 800 ? 800 : narrower;
                 }
+            }
+            // The touch sidebar (lane A3): a panel of the sidebar's pieces shown larger at the right; the map takes the rest
+            // of the width at the picture's scale, and the game's own sidebar column (168, not shown) is added to it.
+            if (int panel = ra2_enh_panel_points(); panel > 0 && r.w > panel + 300) {
+                int map_w = ((int)((r.w - panel) * gh / r.h)) & ~7;
+                gw = SDL_max(map_w, 632) + 168;
             }
             fprintf(stderr, "app: usable %.0fx%.0f points (window %dx%d): %s screen, play %dx%d\n", r.w, r.h, ww, wh,
                     app::large_screen(r.w, r.h) ? "large" : "phone-sized", gw, gh);

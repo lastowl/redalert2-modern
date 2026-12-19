@@ -161,6 +161,13 @@ bool menu_fill_on = false;        // the Menu fill enhancement (fill_menu_bands)
 bool menu_scale_fit = false;      // Menu fill: Scale to fit (update_layout)
 bool menu_like();                 // a menu, or a scenario's loading screen, is shown (below)
 bool dialog_box_shown(int *w, int *h);
+// The touch sidebar (lane A3, Phone sidebar: Touch sidebar): the sidebar's pieces as regions of the picture in a
+// panel at the right (update_layout, layout_panel), and its drawn Power and page buttons (window units).
+extern "C" __attribute__((weak)) int ra2_native_sidebar_layout(int *, int) { return -1; }
+extern "C" int ra2_enh_panel_points(void);   // platform/sdl/enhancements.cpp
+bool panel_laid = false;
+hostos::Rect panel_buttons[3];   // POWER, UP, DOWN (strip items 6, 7, 8)
+double units_per_point();   // below: window units per point
 
 // The touch controls (Scout1248): on where the screen is touched (iOS; Linux from its first touch,
 // touch_at_first_touch), or with RA2_NATIVE_TOUCH_UI=1 (tests). A column of toggles at the usable part's left edge:
@@ -581,6 +588,45 @@ bool update_layout_scaled()
     return true;
 }
 
+// The touch sidebar's panel (lane A3): at the usable area's right, panel_w wide, top to bottom: the sidebar's top
+// (radar, credits) as large as the rest leaves room for, the tab row, the visible cameo slots three to a row, and a row
+// of Repair and Sell (the game's buttons) with the drawn Power and page buttons. Each game piece is a region (add), so
+// taps there map back to the game's own button and the touch gestures (tap, hold, swipe over the sidebar) are the
+// game's as before.
+template <typename Add>
+void layout_panel(const int *lay, int slots, double panel_w, Add add)
+{
+    const double k = units_per_point(), g = 4 * k;
+    const double X = usable.x + usable.w - panel_w, W = panel_w, Y = usable.y, H = usable.h;
+    const double tab_h = 36 * k, bottom_h = 40 * k, min_top = 48 * k;
+    double cell_w = (W - 2 * g) / 3, cell_h = cell_w * 48 / 60;
+    if (slots > 0 && lay[14] > 0 && lay[15] > 0) cell_h = cell_w * lay[15] / lay[14];
+    int rows = (slots + 2) / 3;
+    while (rows > 1 && H - bottom_h - tab_h - rows * (cell_h + g) - 2 * g < min_top) --rows;
+    int shown = SDL_min(slots, rows * 3);
+    double top_h = H - bottom_h - tab_h - rows * (cell_h + g) - 2 * g;
+    // The sidebar's top: from its left edge to the tab row, its aspect kept, centred.
+    double sx = pic_w - kSidebarWidth, sh = lay[1] > 0 ? lay[1] : 0;
+    if (sh > 0 && top_h > 0) {
+        double f = SDL_min(W / kSidebarWidth, top_h / sh);
+        add(sx, 0, kSidebarWidth, sh, X + (W - kSidebarWidth * f) / 2, Y, kSidebarWidth * f, sh * f);
+    }
+    double y = Y + top_h + g;
+    add(lay[0], lay[1], lay[2], lay[3], X, y, W, tab_h);
+    y += tab_h + g;
+    for (int s = 0; s < shown; ++s) {
+        const int *b = lay + 12 + 4 * s;
+        add(b[0], b[1], b[2], b[3], X + (s % 3) * (cell_w + g), y + (s / 3) * (cell_h + g), cell_w, cell_h);
+    }
+    y = Y + H - bottom_h;
+    double bw = (W - 4 * g) / 5;
+    add(lay[4], lay[5], lay[6], lay[7], X, y, bw, bottom_h);
+    add(lay[8], lay[9], lay[10], lay[11], X + (bw + g), y, bw, bottom_h);
+    for (int i = 0; i < 3; ++i) panel_buttons[i] = hostos::Rect{X + (2 + i) * (bw + g), y, bw, bottom_h};
+    panel_laid = true;
+    log_layout("host: layout: touch sidebar %.0f,%.0f %.0fx%.0f: %d of %d cameo slots in %d rows, cells %.0fx%.0f, top %.0f\n",
+               X, Y, W, H, shown, slots, rows, cell_w, cell_h, top_h);
+}
 void update_layout()
 {
     layout_dirty = false;
@@ -643,6 +689,15 @@ void update_layout()
         fit_h = 600;
     }
     double scale = SDL_min(usable.w / fit_w, usable.h / fit_h);
+    // The touch sidebar (lane A3): in play, no dialog up; the map at the left at the height's scale, the panel right.
+    int panel_layout[12 + 4 * 24];
+    int panel_slots = -1;
+    int no_box_w = 0, no_box_h = 0;
+    double panel_w = touch_ui && !system_toolbar ? ra2_enh_panel_points() * units_per_point() : 0;
+    bool panel = panel_w > 0 && !split_on && ra2_enh_game_in_play() && !ra2port_menu_shown() && !ra2port::movie_playing() &&
+                 !dialog_box_shown(&no_box_w, &no_box_h) && (panel_slots = ra2_native_sidebar_layout(panel_layout, 24)) >= 0;
+    if (panel) scale = SDL_min((usable.w - panel_w) / (pic_w - kSidebarWidth), usable.h / pic_h);
+    panel_laid = false;
     split_scale = scale;
     regions.clear();
     int bw = 0, bh = 0;
@@ -665,7 +720,8 @@ void update_layout()
         log_layout("host: layout: %s %dx%d at the scale of %.0fx%.0f: picture %.0f,%.0f %.0fx%.0f in %.0fx%.0f\n",
                    ra2port_menu_shown() ? "menu" : "loading screen", pic_w, pic_h,
                    fit_w, fit_h, picture.x, picture.y, picture.w, picture.h, usable.w, usable.h);
-    if (split_on || zoom_on) {
+    if (panel) picture = hostos::Rect{usable.x, usable.y + (usable.h - pic_h * scale) / 2, pic_w * scale, pic_h * scale};
+    if (split_on || zoom_on || panel) {
         double map_w = pic_w - kSidebarWidth;
         auto add = [](double sx, double sy, double sw, double sh, double dx, double dy, double dw, double dh) {
             if (sw > 0 && sh > 0 && dw > 0 && dh > 0) regions.push_back(Region{sx, sy, sw, sh, dx, dy, dw, dh});
@@ -682,10 +738,14 @@ void update_layout()
         } else {
             add(0, 0, map_w, pic_h, px, py, map_w * scale, pic_h * scale);
         }
+        if (panel) {
+            layout_panel(panel_layout, panel_slots, panel_w, add);
+        } else {
         add(map_w, 0, kSidebarWidth, pic_h / split_ratio, px + map_w * scale, py, kSidebarWidth * split_ratio * scale, pic_h * scale);
         // The sidebar's place in the window (lane C16: the zoom never moves it; tests compare it).
         const Region &side = regions.back();
         log_layout("host: layout: map zoom %.3f, sidebar %.1f,%.1f %.1fx%.1f\n", map_zoom, side.dx, side.dy, side.dw, side.dh);
+        }
     }
     if (system_toolbar) hostos::keys_button_place(keys_rect());
 }
@@ -818,6 +878,48 @@ hostos::Rect toggle_rect(int i)
     int slot = touch_auto && i > kKeysToggle ? i - 1 : i;     // no gap where Keys is not shown
     return hostos::Rect{usable.x + edge, usable.y + edge + slot * (size + gap), size, size};
 }
+// The touch command strip (lane A3, the user's Mi 9: the sidebar's tabs, Repair and Sell about 3 mm on a phone): large
+// buttons in two columns left of the sidebar, in play with Phone sidebar on (enhancements). They queue the game's own
+// commands (ra2_native_sidebar_command: the tabs, Repair, Sell, Power, the cameo column a page up or down; the games'
+// sidebar glue runs them at the frame seam) and show its state (ra2_native_sidebar_state). Toggle ids -10 - item.
+extern "C" __attribute__((weak)) int ra2_native_sidebar_state(int *) { return 0; }
+extern "C" __attribute__((weak)) void ra2_native_sidebar_command(int) {}
+extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
+constexpr int kStripItems = 9, kStripBase = -10;
+const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN"};
+int strip_state[8];
+bool strip_shown()
+{
+    return touch_ui && !system_toolbar && controls == Controls::play && pic_w > 0 && ra2_enh_phone_bar() == 1 &&
+           ra2_native_sidebar_state(strip_state);
+}
+// One column left of the sidebar, the toggles' size and spacing (toggle_rect), mirroring their column at the left
+// (the user, 2026-12-18: a single column; the sidebar's own arrows page its cameos, so no page buttons here).
+constexpr int kStripShown = 7;   // the tabs, Repair, Sell, Power (the panel's drawn buttons are items 6 to 8)
+hostos::Rect strip_rect(int item)
+{
+    const double k = units_per_point();
+    const double size = 44 * k, gap = 6 * k, edge = 6 * k;
+    float side_x = 0, side_y = 0;
+    game_to_window((float)(pic_w - kSidebarWidth), 0, &side_x, &side_y);
+    return hostos::Rect{side_x - edge - size, usable.y + edge + item * (size + gap), size, size};
+}
+int strip_at(float wx, float wy)
+{
+    if (panel_laid && touch_ui && controls == Controls::play) {
+        for (int i = 0; i < 3; ++i) {
+            const hostos::Rect &r = panel_buttons[i];
+            if (wx >= r.x && wx < r.x + r.w && wy >= r.y && wy < r.y + r.h) return 6 + i;
+        }
+        return -1;
+    }
+    if (!strip_shown()) return -1;
+    for (int i = 0; i < kStripShown; ++i) {
+        hostos::Rect r = strip_rect(i);
+        if (wx >= r.x && wx < r.x + r.w && wy >= r.y && wy < r.y + r.h) return i;
+    }
+    return -1;
+}
 // The drawn controls shown now: the toggles (play), or one floating button (-2, -3).
 int shown_buttons(int *first)
 {
@@ -830,6 +932,7 @@ int shown_buttons(int *first)
 int toggle_at(float wx, float wy)
 {
     if (!touch_ui || system_toolbar) return -1;
+    if (int item = strip_at(wx, wy); item >= 0) return kStripBase - item;
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
         int i = first + k;
@@ -1395,6 +1498,16 @@ void press_toggle(int i);
 // touched: the input script's and RA2_NATIVE_TOOLBAR_TAPS' taps on one do nothing.
 void toolbar_tapped(int i)
 {
+    if (i <= kStripBase && i > kStripBase - kStripItems) {
+        int item = kStripBase - i;
+        if (controls != Controls::play) {
+            fprintf(stderr, "host: strip %s tapped while hidden: nothing\n", kStripLabels[item]);
+            return;
+        }
+        fprintf(stderr, "host: strip %s tapped\n", kStripLabels[item]);
+        ra2_native_sidebar_command(item);
+        return;
+    }
     if (i == kSkipButton || i == kKeysButton) {
         bool shown = controls == (i == kSkipButton ? Controls::movie : Controls::menu) && !keys_hidden(i);
         if (!shown) {
@@ -2121,6 +2234,59 @@ void draw_overlay(float density)
         SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
         SDL_SetRenderScale(renderer, 1, 1);
     }
+    // The touch sidebar's drawn buttons (lane A3): Power lit red while on, a page button with nowhere to go dimmed.
+    if (panel_laid && touch_ui && controls == Controls::play && ra2_native_sidebar_state(strip_state)) {
+        const float upp = (float)units_per_point();
+        for (int i = 0; i < 3; ++i) {
+            const hostos::Rect &r = panel_buttons[i];
+            SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
+            bool lit = i == 0 && strip_state[5], dim = i > 0 && !strip_state[6 + (i - 1)];
+            if (lit) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
+            else SDL_SetRenderDrawColor(renderer, 0, 0, 0, dim ? 90 : 150);
+            SDL_RenderFillRect(renderer, &box);
+            SDL_SetRenderDrawColor(renderer, 230, 200, 60, dim ? 90 : 230);
+            SDL_RenderRect(renderer, &box);
+            const char *label = kStripLabels[6 + i];
+            float tw = 8.0f * (float)strlen(label);
+            float text_scale = density * std::min(1.25f * upp, ((float)r.w - 6 * upp) / tw);
+            SDL_SetRenderScale(renderer, text_scale, text_scale);
+            if (dim) SDL_SetRenderDrawColor(renderer, 120, 110, 60, 255);
+            SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
+            SDL_SetRenderScale(renderer, 1, 1);
+        }
+    }
+    // The touch command strip (lane A3): the active tab and a mode that is on lit red, a tab flashing (a building or
+    // superweapon ready) lit yellow in its flash, a tab without cameos and a page button with nowhere to go dimmed.
+    if (strip_shown()) {
+        const float upp = (float)units_per_point();
+        for (int i = 0; i < kStripShown; ++i) {
+            hostos::Rect r = strip_rect(i);
+            SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
+            bool lit = false, flash = false, dim = false;
+            if (i < 4) {
+                lit = strip_state[0] == i;
+                flash = (strip_state[2] >> i) & 1;
+                dim = !((strip_state[1] >> i) & 1);
+            } else if (i < 7) {
+                lit = strip_state[3 + (i - 4)] != 0;
+            } else {
+                dim = !strip_state[6 + (i - 7)];
+            }
+            if (lit) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
+            else if (flash) SDL_SetRenderDrawColor(renderer, 200, 170, 20, 210);
+            else SDL_SetRenderDrawColor(renderer, 0, 0, 0, dim ? 90 : 150);
+            SDL_RenderFillRect(renderer, &box);
+            SDL_SetRenderDrawColor(renderer, 230, 200, 60, dim ? 90 : 230);
+            SDL_RenderRect(renderer, &box);
+            const char *label = kStripLabels[i];
+            float tw = 8.0f * (float)strlen(label);
+            float text_scale = density * std::min(1.25f * upp, ((float)r.w - 6 * upp) / tw);
+            SDL_SetRenderScale(renderer, text_scale, text_scale);
+            if (dim) SDL_SetRenderDrawColor(renderer, 120, 110, 60, 255);
+            SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
+            SDL_SetRenderScale(renderer, 1, 1);
+        }
+    }
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
@@ -2314,6 +2480,13 @@ void present_now(const void *pixels, int width, int height, int pitch)
         int full[4];
         bool zoom = !ra2port_menu_shown() && !ra2port::movie_playing() && ra2_enh_map_shown(pic_w, pic_h, show, full);
         if (zoom != zoom_on || (zoom && ra2_enh_map_generation() != zoom_generation)) layout_dirty = true;
+    }
+    // The touch sidebar (lane A3) is laid out once play shows a sidebar, and taken away with it (a dialog, the menus).
+    if (touch_ui && !system_toolbar && ra2_enh_panel_points() > 0) {
+        int none[12], box_w = 0, box_h = 0;
+        bool want = ra2_enh_game_in_play() && !ra2port_menu_shown() && !ra2port::movie_playing() &&
+                    !dialog_box_shown(&box_w, &box_h) && ra2_native_sidebar_layout(none, 0) >= 0;
+        if (want != panel_laid) layout_dirty = true;
     }
     if (layout_dirty) update_layout();
     if (pixels) SDL_UpdateTexture(texture, nullptr, pixels, pitch);
