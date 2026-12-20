@@ -77,11 +77,13 @@ const std::vector<Row> &rows()
         // yr/glue/yr_map_zoom.cpp Yr_Dialog_Screen, host.cpp update_layout). On by default on touch screens (default_value).
         {"menusize", "In-game menu size", "The menus during play: Larger lays them out smaller and fills the screen's height, for bigger buttons.",
          {"original", "large"}, {"Original", "Larger"}, true},
-        // Lane A3 (user, 2026-12-18, the Mi 9: the sidebar's tabs, Repair and Sell about 3 mm even at 1.5x): large
-        // buttons beside the sidebar for its tabs, Repair, Sell, Power and paging (host.cpp strip_rect; the games'
-        // ra2_native_sidebar_state and _command). On by default on a touch phone (ra2_enh_phone_sized).
-        {"phonebar", "Phone sidebar", "On a phone: large buttons beside the sidebar, the sidebar as a touch panel, or a touch sidebar of its own.",
-         {"off", "strip", "panel", "native"}, {"Off", "Button strip", "Touch sidebar", "Native touch"}, true},
+        // Lane A3 (user, 2026-12-18, the Mi 9: the sidebar's tabs, Repair and Sell about 3 mm even at 1.5x): Button
+        // strip, large buttons beside the game's sidebar for its tabs, Repair, Sell, Power and paging (host.cpp
+        // strip_rect; the games' ra2_native_sidebar_state and _command); Native touch (2026-12-19), a sidebar and
+        // command bar of our own (host.cpp layout_native). Native touch by default on a touch phone (default_value).
+        // Touch screens only (touch_only).
+        {"phonebar", "Phone sidebar", "On a phone: large buttons beside the game's sidebar, or Native touch, a sidebar and command bar made for touch.",
+         {"off", "strip", "native"}, {"Off", "Button strip", "Native touch"}, true},
         // Lane A3 (the user 2026-12-19, "more modern"): Native touch's panels solid graphite, or glass (the command bar
         // over the map see-through). host.cpp nt::style.
         {"nativestyle", "Native touch style", "With Phone sidebar on Native touch: its panels solid graphite, or glass (the bar over the map see-through).",
@@ -204,6 +206,11 @@ void set_value(std::map<std::string, std::string> &s, const std::string &key, co
         return;
     }
     const Row *r = find_row(key);
+    // The early Touch sidebar (a panel of the game's own sidebar pieces) became Native touch.
+    if (key == "phonebar" && value == "panel") {
+        s[key] = "native";
+        return;
+    }
     if (r && valid(*r, value)) s[key] = value;
 }
 
@@ -242,8 +249,8 @@ void load()
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), current["hdvehicles"].c_str(),
             current["menusize"].c_str());
-    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms\n",
-            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str());
+    fprintf(stderr, "enhancements: touch settings: one-shot orders %s, clear selection after order %s, long press %s ms, phone sidebar %s\n",
+            current["oneshot"].c_str(), current["tapclear"].c_str(), current["holdtime"].c_str(), current["phonebar"].c_str());
     fprintf(stderr, "enhancements: bug fixes %s\n", current["bugfixes"].c_str());
 }
 
@@ -254,7 +261,7 @@ bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_
 bool touch_only(const Row &r)
 {
     std::string key = r.key;
-    return key == "tapclear" || key == "holdtime" || key == "oneshot";
+    return key == "tapclear" || key == "holdtime" || key == "oneshot" || key == "phonebar" || key == "nativestyle";
 }
 // The rows the page shows, in order (the page's row i is shown()[i]; the Mod row follows them).
 const std::vector<const Row *> &shown()
@@ -356,14 +363,14 @@ extern "C" void ra2_enh_phone_sized(int phone)
         fprintf(stderr, "enhancements: a phone: %s %s (not set by the player)\n", key, current[key].c_str());
     }
 }
-// The touch command strip (lane A3, host.cpp): 0 off, 1 the button strip.
+// The Phone sidebar (lane A3, host.cpp): 0 off, 1 the button strip, 3 Native touch.
 extern "C" int ra2_enh_phone_bar(void)
 {
     load();
-    return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "panel" ? 2 : current["phonebar"] == "native" ? 3 : 0;
+    return current["phonebar"] == "strip" ? 1 : current["phonebar"] == "native" ? 3 : 0;
 }
-// The touch sidebar's width in points (lane A3, host.cpp panel layout; main.cpp narrows the game by it): 0 without.
-extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 2 ? 204 : ra2_enh_phone_bar() == 3 ? 172 : 0; }
+// Native touch's sidebar width in points (lane A3, host.cpp layout_native; main.cpp narrows the game by it): 0 without.
+extern "C" int ra2_enh_panel_points(void) { return ra2_enh_phone_bar() == 3 ? 172 : 0; }
 // Native touch's style (host.cpp nt::style): 0 solid, 1 glass.
 extern "C" int ra2_enh_native_style(void)
 {
@@ -570,8 +577,8 @@ int ra2_enh_zoom_gestures(void)
     load();
     return current["zoomgestures"] == "on";
 }
-// The render scale (Zoom gestures' zoom out below 1x, the game's screen twice the window's): not with the touch sidebar
-// or Native touch (Phone sidebar), whose layout takes the game's screen at the window's size (host.cpp update_layout;
+// The render scale (Zoom gestures' zoom out below 1x, the game's screen twice the window's): not with Native touch
+// (Phone sidebar), whose layout takes the game's screen at the window's size (host.cpp update_layout;
 // the user's iPhone 2026-12-19: Native touch showed nothing with Zoom gestures on). Pinching in still zooms.
 extern "C" int ra2_enh_render_scale_on(void)
 {
@@ -660,7 +667,7 @@ extern "C" int ra2_enh_sidebar_rows_for(int screen_height)
 {
     load();
     double ratio = atof(current["uisize"].c_str());
-    if (current["phonebar"] == "panel" || current["phonebar"] == "native") ratio = 1.0;   // the touch sidebar shows the pieces larger itself (lane A3)
+    if (current["phonebar"] == "native") ratio = 1.0;   // Native touch shows the pieces larger itself (lane A3)
     int h = screen_height;
     if (render_scale > 1) {
         // The sidebar's rows shown render_scale (times the interface size) larger fill the map column's
