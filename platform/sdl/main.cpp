@@ -216,7 +216,6 @@ extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enha
 extern "C" void ra2_enh_phone_sized(int phone);           // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_panel_points(void);               // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_bar_points(void);
-extern "C" int ra2_enh_phone_bar(void);                  // platform/sdl/enhancements.cpp                 // platform/sdl/enhancements.cpp
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
 
 // A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
@@ -1105,7 +1104,7 @@ int main(int argc, char **argv)
             // (ra2port_set_display_modes). The game starts at the sharpest (the screen's own pixels) until the
             // player picks another in Options; that pick (RA2.INI's mode differing from the one written here
             // last, "res_auto") is kept at later starts while the screen still lists it.
-            // The touch sidebar (lane A3): a panel of the sidebar's pieces shown larger at the right; the map takes the rest
+            // Native touch (lane A3): a sidebar of its own at the right; the map takes the rest
             // of the width at the picture's scale, and the game's own sidebar column (168, not shown) is added to it.
             // Every mode listed (and the automatic pick) is that width for its lines.
             auto fit_panel = [&](int &gw, int gh) {
@@ -1114,8 +1113,7 @@ int main(int argc, char **argv)
                     // Glass (Native touch style): the bar over the map's foot, the map (above the game's own bar) the whole height.
                     int bar = ra2_enh_bar_points();
                     int map_w = bar > 0 ? ((int)((r.w - panel) * (gh - 32) / (r.h - bar))) & ~7
-                              : ra2_enh_phone_bar() == 3 ? ((int)((r.w - panel) * (gh - 32) / r.h)) & ~7
-                                                         : ((int)((r.w - panel) * gh / r.h)) & ~7;
+                                        : ((int)((r.w - panel) * (gh - 32) / r.h)) & ~7;
                     gw = SDL_max(map_w, 632) + 168;
                 }
             };

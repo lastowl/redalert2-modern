@@ -83,6 +83,11 @@ def main():
     if not re.search(r'^enhancements: vsync on, .* controls classic, ', text, re.M):
         failures.append('phone: the first start\'s controls are not Classic (Balanced)')
 
+    # The early Touch sidebar (Phone sidebar "panel") was removed: a setting still naming it is Native touch.
+    text = run(a, 'old-touch-sidebar', '', {'RA2_NATIVE_TOUCH_FIRST': '0', 'RA2_NATIVE_ENHANCEMENTS': 'phonebar=panel'}, 8)
+    if not re.search(r'^enhancements: touch settings: .*, phone sidebar native$', text, re.M):
+        failures.append('old Touch sidebar setting: not read as Native touch')
+
     for name, y in BUTTONS.items():
         script = 's1+1500 click 720 388\ns2+2500 click 720 304\ns3+2500 click 720 %d\ns3+3000 click 720 220\n' % y
         text = run(a, 'page-' + name.lower(), script, {'RA2_NATIVE_TOUCH_FIRST': '0'}, 40)
@@ -97,7 +102,7 @@ def main():
     for f in failures:
         print('FAIL:', f)
     if not failures:
-        print('PASS: the three presets and the first start (desktop Original, phone Balanced)')
+        print('PASS: the three presets, the first start (desktop Original, phone Balanced) and the old Touch sidebar setting')
     return 1 if failures else 0
 
 
