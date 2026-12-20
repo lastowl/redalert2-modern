@@ -2358,6 +2358,12 @@
    "old": "\t\tDSurface::ViewBounds.Width - 6);",
    "new": "\t\tDSurface::ViewBounds.Width - 6 - Yr_Message_Inset(0, DSurface::ViewBounds));",
    "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/spawnmanager.cpp",
+   "old": "\tint delay = (Owner->Strength > 0 && Owner->IsActive) ? 0 : RegenRate;",
+   "new": "\tif (!GameActive) {\n\t\tfor (int index = SpawnedNodes.Count() - 1; index >= 0; index--) {\n\t\t\tSpawnedNodes[index]->Status = SPAWN_DEAD;\n\t\t\tSpawnedNodes[index]->Unit = 0;\n\t\t}\n\t\treturn;\n\t}\n\tint delay = (Owner->Strength > 0 && Owner->IsActive) ? 0 : RegenRate;",
+   "why": "Native fix (the user's iPad, 2026-12-20: a crash leaving a Mental Omega game for the launcher): at the game's end Prog_End clears GameActive and then deletes the objects left from the last game; a carrier's deletion reaches KillNodes through Detach (SpawnManagerClass::UnlinkPointer), which sent its airborne spawns to Kamikaze::Add and so AircraftClass::Crash, whose landing-zone search (FootClass::Is_LZ_Clear) read the map already freed. ~SpawnManagerClass already skips KillNodes once GameActive is false; this gives the other route the same rule: the nodes are only marked dead, and the spawns are deleted with every other object. In play (GameActive true) nothing changes."
   }
 ]
 }
