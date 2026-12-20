@@ -34,6 +34,7 @@
 #include "convert.h"
 #include "scenario.h"
 #include "session.h"
+#include "multiplayer.h"
 #include "command.h"
 #include "_command.h"
 #include "conquer.h"
@@ -396,6 +397,13 @@ static void Yr_Touch_Sidebar_Frame(void)
 			Map.Page(command == 7, -1);
 		} else if (command == 9 || command == 10) {
 			Map.Scroll(command == 9, -1);   // Native touch's scroll column: a row, as the mouse wheel over the strip
+		} else if (command == 11) {
+			// The sidebar's Diplomacy/Briefing button (Native touch's header): as RadarClass::AI takes its input 0x80F2.
+			if (Session.Type != GAME_NORMAL && !((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.MPGameMode && Session.MPGameMode->vt_entry_08() && Session.MPGameMode->vt_entry_04())) {
+				SpecialDialog = SDLG_SPECIAL;
+			} else {
+				SpecialDialog = SpecialDialogType(9);
+			}
 		}
 		fprintf(stderr, "touch sidebar: command %d (tab %d, repair %d, sell %d, power %d)\n", command, Map.ActiveTabIndex,
 			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);

@@ -8,6 +8,9 @@
 // (platform/sdl/touch.cpp): the bar's own buttons, TabClass::Get_Button for the Team01..Team03 commands, while the bar is
 // open (IsThumbActive).
 // ---------------------------------------------------------------------------------------------
+#include "session.h"        // Native touch's Diplomacy/Briefing button (RB_Touch_Sidebar_Frame command 11)
+#include "multiplayer.h"
+
 extern "C" int ra2_native_team_button_at(int x, int y)
 {
 	if (!Map.IsThumbActive) return 0;
@@ -141,6 +144,13 @@ void RB_Touch_Sidebar_Frame(void)
 			Map.Page(command == 7, -1);
 		} else if (command == 9 || command == 10) {
 			Map.Scroll(command == 9, -1);   // Native touch's scroll column: a row, as the mouse wheel over the strip
+		} else if (command == 11) {
+			// The sidebar's Diplomacy/Briefing button (Native touch's header): as RadarClass::AI takes its input 0x80F2.
+			if (Session.Type != GAME_NORMAL && !((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.MPGameMode && Session.MPGameMode->vt_entry_08() && Session.MPGameMode->vt_entry_04())) {
+				SpecialDialog = SDLG_SPECIAL;
+			} else {
+				SpecialDialog = SpecialDialogType(9);
+			}
 		}
 		fprintf(stderr, "touch sidebar: command %d (tab %d, repair %d, sell %d, power %d)\n", command, Map.ActiveTabIndex,
 			Map.IsRepairMode, Map.IsSellMode, Map.IsPowerMode);
