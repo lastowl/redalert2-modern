@@ -80,6 +80,8 @@ def main():
         failures.append("phone: the first start was not on Balanced")
     if not re.search(r'^enhancements: vsync on, scaling smooth, .* hd vehicles off(, .*)?$', text, re.M):
         failures.append('phone: the first start\'s settings are not Balanced\'s')
+    if not re.search(r'^enhancements: vsync on, .* controls classic, ', text, re.M):
+        failures.append('phone: the first start\'s controls are not Classic (Balanced)')
 
     for name, y in BUTTONS.items():
         script = 's1+1500 click 720 388\ns2+2500 click 720 304\ns3+2500 click 720 %d\ns3+3000 click 720 220\n' % y

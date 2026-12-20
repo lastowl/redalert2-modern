@@ -145,9 +145,22 @@ const std::map<std::string, std::string> &preset_values(int preset)
                                                                          {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
     static const std::map<std::string, std::string> better = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
                                                                        {"queuefive", "on"}, {"hdvehicles", "2"}};
-    static const std::map<std::string, std::string> balanced = {{"vsync", "on"}, {"scaling", "smooth"}, {"menufill", "backdrop"},
-                                                                         {"queuefive", "on"}, {"hdvehicles", "off"}};
-    return preset == kEnhanced ? better : preset == kBalanced ? balanced : original;
+    // Balanced (the user 2026-12-20, "my ideal settings", from their iPhone): Enhanced's look without HD vehicles, the
+    // original's Classic controls, one-shot orders and tap-clear off; on a touch screen also the larger in-game menus,
+    // Zoom gestures and Native touch (solid). A mouse host keeps its original menus, wheel and sidebar.
+    static const std::map<std::string, std::string> balanced = {{"vsync", "on"}, {"scaling", "smooth"}, {"uisize", "1"}, {"mapzoom", "1"},
+                                                                         {"menufill", "backdrop"}, {"queuefive", "on"},
+                                                                         {"controls", "classic"}, {"hdvehicles", "off"},
+                                                                         {"tapclear", "off"}, {"holdtime", "400"}, {"oneshot", "off"}};
+    static const std::map<std::string, std::string> balanced_touch = [] {
+        std::map<std::string, std::string> m = balanced;
+        m["menusize"] = "large";
+        m["zoomgestures"] = "on";
+        m["phonebar"] = "native";
+        m["nativestyle"] = "solid";
+        return m;
+    }();
+    return preset == kEnhanced ? better : preset == kBalanced ? (ra2_host_touch() ? balanced_touch : balanced) : original;
 }
 
 std::map<std::string, std::string> current, pending;
@@ -205,8 +218,9 @@ const std::string &default_value(const Row &r)
     if (std::string(r.key) == "menusize" && ra2_host_touch()) return large;
     // A phone (lane A3, the user's Mi 9): the Phone sidebar's button strip for the sidebar's small buttons; the sidebar
     // itself stays 1x, its cameos two across and six down at 600 rows (the user: "at least a 2x6"; 1.5x showed 2x2).
-    static const std::string strip = "strip";
-    if (std::string(r.key) == "phonebar" && phone_sized && ra2_host_touch()) return strip;
+    // Since 2026-12-20 (the user's Balanced, "my ideal settings"): Native touch, as Balanced has it.
+    static const std::string native = "native";
+    if (std::string(r.key) == "phonebar" && phone_sized && ra2_host_touch()) return native;
     return r.values[0];
 }
 
