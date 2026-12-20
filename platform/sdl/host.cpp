@@ -182,7 +182,7 @@ bool panel_laid = false;   // Native touch's panel is laid out (layout_native)
 // column at the map's left (Fire, Move, Add, Keys, Esc) sit at the end of the game's command bar, which is shown
 // larger for fingers (its own buttons as they are).
 struct NativePanel {
-    hostos::Rect panel, credits, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5], scroll[2];
+    hostos::Rect panel, credits, status, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5], scroll[2];
     hostos::Rect handle, game_cells[16], divider[2];
     int cells_shown = 0, game_count = 0;
     bool bar_open = false;
@@ -707,7 +707,10 @@ void layout_native(const int *lay, int slots, double panel_w, Add add)
     // top and bottom rows clear the curve 20 points from the edge.
     const double cr = corner_radius(), edge = cr > 0 ? SDL_max(20 * k, m) : m, right_in = corner_clear(cr, edge);
     double y = Y + edge, iw = W - 2 * m - right_in;
-    np.credits = hostos::Rect{X + m, y, iw, 24 * k};
+    // The header: the game's Diplomacy (Briefing in a campaign) button at the left (the sidebar's own, above its radar,
+    // that Native touch covers), the credits at the right.
+    np.status = hostos::Rect{X + m, y, 34 * k, 24 * k};
+    np.credits = hostos::Rect{X + m + 34 * k + m, y, iw - 34 * k - m, 24 * k};
     y += 24 * k + m;
     int info[12] = {0};
     bool have = ra2_native_sidebar_info(info) && info[2] > 0 && info[3] > 0;
@@ -852,11 +855,11 @@ void native_bar_check()
         fprintf(stderr, "host: native bar check: cell %d at %.0f,%.0f -> %.0f,%.0f, button %d,%d %dx%d: %s\n", j, c.x + c.w / 2,
                 c.y + c.h / 2, cx, cy, b[0], b[1], b[2], b[3], ok ? "ok" : "WRONG");
     }
-    // The panel's drawn buttons: the tabs, Repair, Sell, Power and the scroll column, each at its centre and near its
-    // corners, must be that button (strip_at's item).
-    for (int item = 0; item < 11; ++item) {
+    // The panel's drawn buttons: the tabs, Repair, Sell, Power, the scroll column and the Diplomacy/Briefing button, each
+    // at its centre and near its corners, must be that button (strip_at's item).
+    for (int item = 0; item < 12; ++item) {
         if (item == 7 || item == 8) continue;   // the old panel's page buttons: not in Native touch
-        const hostos::Rect &c = item < 4 ? np.tabs[item] : item < 7 ? np.buttons[item - 4] : np.scroll[item - 9];
+        const hostos::Rect &c = item < 4 ? np.tabs[item] : item < 7 ? np.buttons[item - 4] : item < 11 ? np.scroll[item - 9] : np.status;
         const float fx[5] = {0.5f, 0.1f, 0.9f, 0.1f, 0.9f}, fy[5] = {0.5f, 0.1f, 0.1f, 0.9f, 0.9f};
         bool ok = c.w > 0 && c.h > 0;
         for (int k = 0; k < 5 && ok; ++k)
@@ -1176,9 +1179,9 @@ hostos::Rect toggle_rect(int i)
 extern "C" __attribute__((weak)) int ra2_native_sidebar_state(int *) { return 0; }
 extern "C" __attribute__((weak)) void ra2_native_sidebar_command(int) {}
 extern "C" int ra2_enh_phone_bar(void);   // platform/sdl/enhancements.cpp
-constexpr int kStripItems = 11, kStripBase = -10;
+constexpr int kStripItems = 12, kStripBase = -10;
 extern const char *const kStripLabels[];
-const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN", "ROW UP", "ROW DOWN"};
+const char *const kStripLabels[kStripItems] = {"BLDG", "DEF", "INF", "VEH", "REPAIR", "SELL", "POWER", "UP", "DOWN", "ROW UP", "ROW DOWN", "STATUS"};
 int strip_state[12];
 bool strip_shown()
 {
@@ -1232,6 +1235,11 @@ int strip_at(float wx, float wy)
             if (in(np.buttons[i])) return 4 + i;
         for (int i = 0; i < 2; ++i)   // the scroll column: a row up, a row down (ra2_native_sidebar_command 9, 10)
             if (in(np.scroll[i])) return 9 + i;
+        // The Diplomacy/Briefing button (11), its touch area up to the screen's top edge.
+        hostos::Rect st = np.status;
+        st.h += st.y - usable.y;
+        st.y = usable.y;
+        if (in(st)) return 11;
         return -1;
     }
     if (!strip_shown()) return -1;
@@ -2831,7 +2839,7 @@ void rect(const SDL_FRect &r, SDL_Color c) { fill(r, 0, c, c); }
 // glow under a bright line. Fire (a crosshair), Move (four arrows), Add (a plus on a selection's corners), Keys (a
 // keyboard), Esc (the menu's three lines), Repair (a wrench), Sell (a dollar), Power (a bolt), the bar's handle (a
 // chevron, pointing where it moves the bar).
-enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle, row_up, row_down };
+enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle, row_up, row_down, status };
 struct Pen {
     SDL_FPoint o;
     float s, w;
@@ -2943,6 +2951,14 @@ void icon_shape(Icon icon, const Pen &p)
         const float right[8] = {0.72f, -0.05f, 0.95f, -0.05f, 0.95f, 0.88f, 0.72f, 0.88f};
         p.poly(left, 4, true);
         p.poly(right, 4, true);
+        break;
+    }
+    case status: {   // a flag on its pole: the game's Diplomacy (Briefing) screen
+        p.seg(-0.6f, -0.95f, -0.6f, 0.95f);
+        const float f[8] = {-0.6f, -0.9f, 0.85f, -0.9f, 0.45f, -0.5f, 0.85f, -0.1f};
+        const float g[4] = {0.85f, -0.1f, -0.6f, -0.1f};
+        p.poly(f, 4, false);
+        p.poly(g, 2, false);
         break;
     }
     case row_up: case row_down: {   // a chevron, up or down
@@ -3326,7 +3342,8 @@ void draw_native_front(float density)
     char money[24];
     snprintf(money, sizeof money, "%d", native_info[4]);
     float pad = native_px(4, density);
-    native_label(cr, native_text::semibold, native_px(8.5f, density), "CREDITS", kInkDim, -1, 0.16f, false, pad);
+    draw_native_icon_button(np.status, density, nt::status, strip_held == 11 && toggle_finger, false, true);
+    nt::flush();   // the button's face and flag are batched: drawn now, ahead of the amount
     const native_text::Text &amount = native_text::get(renderer, native_text::bold, native_px(20, density), money, 0, true);
     native_label(cr, native_text::bold, native_px(20, density), money, kInk, 1, 0, true, pad);
     native_label(SDL_FRect{cr.x, cr.y, cr.w - pad - amount.w - native_px(2, density), cr.h}, native_text::bold, native_px(14, density), "$",
