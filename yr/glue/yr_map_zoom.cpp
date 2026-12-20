@@ -50,6 +50,7 @@ extern "C" __attribute__((weak)) void ra2_enh_map_show(double, double, double, d
 extern "C" void ra2_enh_in_play(int on);
 extern "C" __attribute__((weak)) int ra2_enh_zoom_gestures(void) { return 0; }
 extern "C" __attribute__((weak)) int ra2_enh_render_scale_on(void) { return 0; }
+extern "C" __attribute__((weak)) void ra2_enh_message_inset(int, int, int, int, int *dx, int *dy) { *dx = *dy = 0; }
 extern "C" __attribute__((weak)) void ra2_enh_set_render_scale(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_screen(int) {}
 extern "C" __attribute__((weak)) void ra2_enh_set_dialog_box(int, int) {}
@@ -557,4 +558,13 @@ float Yr_Chrono_Swirl_Centre(int axis, int size)
 float Yr_Chrono_Swirl_Radius2(float original)
 {
     return swirl_on ? swirl_r2 : original;
+}
+
+// The message list's place (display.cpp Set_View_Dimensions, scenario.cpp's load; native fixups): in from the screen's
+// rounded corners by as many game pixels as the host asks (axis 0 across, 1 down); 0 without rounded corners.
+int Yr_Message_Inset(int axis, Rect const & view)
+{
+    int dx = 0, dy = 0;
+    ra2_enh_message_inset(view.X, view.Y, view.Width, view.Height, &dx, &dy);
+    return axis ? dy : dx;
 }

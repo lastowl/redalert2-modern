@@ -1931,6 +1931,30 @@
    "old": "\treturn (SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50 * 2;\n",
    "new": "\treturn Yr_Cameo_Rows((SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50) * 2;\n",
    "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\tSession.Messages.Init(\n\t\tTacticalRect.X + 3, TacticalRect.Y,\n",
+   "new": "\tint Yr_Message_Inset(int axis, Rect const & view);   // NATIVE: glue/yr_map_zoom.cpp (rounded corners)\n\tSession.Messages.Init(\n\t\tTacticalRect.X + 3 + Yr_Message_Inset(0, TacticalRect), TacticalRect.Y + Yr_Message_Inset(1, TacticalRect),   // NATIVE: rounded corners\n",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\t\tTacticalRect.Width - 6);",
+   "new": "\t\tTacticalRect.Width - 6 - Yr_Message_Inset(0, TacticalRect));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\tSession.Messages.Init(\n\t\tTacticalRect.X + 3, TacticalRect.Y,\n",
+   "new": "\tint Yr_Message_Inset(int axis, Rect const & view);   // NATIVE: glue/yr_map_zoom.cpp (rounded corners)\n\tSession.Messages.Init(\n\t\tTacticalRect.X + 3 + Yr_Message_Inset(0, TacticalRect), TacticalRect.Y + Yr_Message_Inset(1, TacticalRect),   // NATIVE: rounded corners\n",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tTacticalRect.Width - 6);",
+   "new": "\t\tTacticalRect.Width - 6 - Yr_Message_Inset(0, TacticalRect));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
   }
  ]
 }
