@@ -2337,6 +2337,40 @@
    "old": "\t\tfriend class BeaconClass; // RA2: Draw_On_Radar (0x0042DE20) reads RadarRect\n",
    "new": "\t\tfriend class BeaconClass; // RA2: Draw_On_Radar (0x0042DE20) reads RadarRect\n\t\tfriend void RB_Radar_Rect(int * r);   // NATIVE (lane A3): glue/tab_native.inc, the touch sidebar's radar well\n",
    "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the host shows the radar's picture in its own well, so it needs where the radar is drawn (RadarRect, private)."
+  },
+  {
+   "file": "src/display.cpp",
+   "after_includes": "int RB_Message_Inset(int axis, Rect const & view);   /* native: glue/zoom_native.inc (rounded corners) */",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\t\tTacticalRect.X + 3, TacticalRect.Y,     // x,y for messages\n",
+   "new": "\t\tTacticalRect.X + 3 + RB_Message_Inset(0, TacticalRect), TacticalRect.Y + RB_Message_Inset(1, TacticalRect),     // x,y for messages (native: rounded corners)\n",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\t\tMAX_MESSAGE_LENGTH - 14,            // max for trimming overflow\n\t\tTacticalRect.Width - 6);",
+   "new": "\t\tMAX_MESSAGE_LENGTH - 14,            // max for trimming overflow\n\t\tTacticalRect.Width - 6 - RB_Message_Inset(0, TacticalRect));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "after_includes": "int RB_Message_Inset(int axis, Rect const & view);   /* native: glue/zoom_native.inc (rounded corners) */",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tTacticalRect.X + 3, TacticalRect.Y,\t// x,y for messages",
+   "new": "\t\tTacticalRect.X + 3 + RB_Message_Inset(0, TacticalRect), TacticalRect.Y + RB_Message_Inset(1, TacticalRect),\t// x,y for messages (native: rounded corners)",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tMAX_MESSAGE_LENGTH - 14,\t\t\t// max for trimming overflow\n\t\tTacticalRect.Width - 6);",
+   "new": "\t\tMAX_MESSAGE_LENGTH - 14,\t\t\t// max for trimming overflow\n\t\tTacticalRect.Width - 6 - RB_Message_Inset(0, TacticalRect));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/zoom_native.inc RB_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
   }
 ]
 }

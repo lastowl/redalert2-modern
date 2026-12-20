@@ -769,6 +769,8 @@ void layout_panel(const int *lay, int slots, double panel_w, Add add)
 // usable-area units. The map still takes the whole window; only Native touch's pieces keep clear.
 double corner_radius()
 {
+    // Tests: RA2_NATIVE_TEST_CORNER_RADIUS=<points> stands for a phone's rounded corners on a window without them.
+    if (const char *v = getenv("RA2_NATIVE_TEST_CORNER_RADIUS")) return atof(v) * units_per_point();
     SDL_Rect safe;
     int win_w = 0, win_h = 0;
     if (!window || !SDL_GetWindowSafeArea(window, &safe) || !SDL_GetWindowSize(window, &win_w, &win_h) || win_w <= 0 || win_h <= 0) return 0;
@@ -782,6 +784,40 @@ double corner_clear(double r, double d)
     if (r <= 0 || d >= r) return 0;
     double e = r - SDL_max(0.0, d);
     return r - SDL_sqrt(r * r - e * e);
+}
+// The games' message list (Session.Messages, drawn at the map's top left; the user's iPhone 2026-12-20: its first
+// line cut by the rounded corner): how far in (dx) and down (dy) in game pixels it starts, for a map view tac (game
+// pixels, the command bar's 32 rows below it) on this window; 0, 0 without rounded corners (corner_radius). The first
+// line's top 10 points below the screen's top, in from the corner as far as the curve needs there.
+bool nt_glass();
+void message_inset(int tac_x, int tac_y, int tac_w, int tac_h, int *dx, int *dy)
+{
+    *dx = *dy = 0;
+    const double r = corner_radius();
+    if (r <= 0 || tac_w <= 0 || tac_h <= 0) return;
+    const double k = units_per_point(), rows = tac_y + tac_h + 32.0, cols = tac_x + tac_w + (double)kSidebarWidth;
+    // Window units per game pixel, as update_layout shows play: Native touch's map at its height less the bar (Solid),
+    // else the whole picture fitted (centred across when the height decides).
+    double s, left = usable.x;
+    if (touch_ui && ra2_enh_phone_bar() == 3) {
+        s = (usable.h - (nt_glass() ? 0 : 40 * k)) / (rows - 32);
+    } else {
+        s = SDL_min(usable.w / cols, usable.h / rows);
+        left += SDL_max(0.0, (usable.w - cols * s) / 2);
+    }
+    if (s <= 0) return;
+    const double top = 10 * k;                                   // the first line's top, below the screen's
+    const double map_top = usable.y + tac_y * s, map_left = left + tac_x * s;
+    const double down = SDL_max(0.0, usable.y + top - map_top);
+    const double in = SDL_max(0.0, usable.x + corner_clear(r, top) - (map_left + 3 * s));
+    *dx = (int)SDL_ceil(in / s);
+    *dy = (int)SDL_ceil(down / s);
+    static int logged_dx = -1, logged_dy = -1;
+    if (*dx != logged_dx || *dy != logged_dy) {
+        logged_dx = *dx;
+        logged_dy = *dy;
+        fprintf(stderr, "host: rounded corners (%.0f points): the message list %d,%d game pixels in\n", r / k, *dx, *dy);
+    }
 }
 // Native touch's panel (lane A3): at the usable area's right, panel_w wide, top to bottom in the original's order.
 template <typename Add>
@@ -5110,6 +5146,11 @@ bool ra2_sdl_host_fullscreen() { return fullscreen_latched || is_fullscreen(); }
 
 // Lane C18: the left button's last press was a touch's (link/native_modern_controls.cpp).
 extern "C" int ra2_host_touch_click(void) { return left_press_touch ? 1 : 0; }
+// The games' message list away from rounded corners (message_inset; ra2/glue/zoom_native.inc, yr/glue/yr_map_zoom.cpp).
+extern "C" void ra2_enh_message_inset(int tac_x, int tac_y, int tac_w, int tac_h, int *dx, int *dy)
+{
+    message_inset(tac_x, tac_y, tac_w, tac_h, dx, dy);
+}
 
 // Widescreen (lane Y8, user report 2026-11-16; link/native_widescreen.cpp asks at the shell's idle
 // step): the game mode for the window's aspect, when it differs from the current one (cur_w x

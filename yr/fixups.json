@@ -2334,6 +2334,30 @@
    "old": "\t\tif (VisibleRect.Width != Options.ShellWidth && VisibleRect.Height != Options.ShellHeight) {\n",
    "new": "\t\tif (VisibleRect.Width != Options.ShellWidth || VisibleRect.Height != Options.ShellHeight) {   /* NATIVE (lane A3) */\n",
    "why": "Bug fix (original quirk, gamemd.exe 0x006842F0 has it): Toggle_Display_Mode going back to the menus switched to the shell's 800x600 only when both the width and the height differed (&&). The original's modes never shared a side with 800x600, but a phone plays at a width by 600 (lane A3, Android: 1200x600 on a Xiaomi Mi 9, 1376x600 at 21:9), so after a game the menus stayed at the play size with their controls laid out for 800x600 at the left and the backdrop missing. Either side differing switches back (||)."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\tSession.Messages.Init(\n\t\tDSurface::ViewBounds.X + 3, DSurface::ViewBounds.Y,\n",
+   "new": "\tint Yr_Message_Inset(int axis, Rect const & view);   // NATIVE: glue/yr_map_zoom.cpp (rounded corners)\n\tSession.Messages.Init(\n\t\tDSurface::ViewBounds.X + 3 + Yr_Message_Inset(0, DSurface::ViewBounds), DSurface::ViewBounds.Y + Yr_Message_Inset(1, DSurface::ViewBounds),   // NATIVE: rounded corners\n",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "\t\tDSurface::ViewBounds.Width - 6);",
+   "new": "\t\tDSurface::ViewBounds.Width - 6 - Yr_Message_Inset(0, DSurface::ViewBounds));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\tSession.Messages.Init(\n\t\tDSurface::ViewBounds.X + 3, DSurface::ViewBounds.Y,\n",
+   "new": "\tint Yr_Message_Inset(int axis, Rect const & view);   // NATIVE: glue/yr_map_zoom.cpp (rounded corners)\n\tSession.Messages.Init(\n\t\tDSurface::ViewBounds.X + 3 + Yr_Message_Inset(0, DSurface::ViewBounds), DSurface::ViewBounds.Y + Yr_Message_Inset(1, DSurface::ViewBounds),   // NATIVE: rounded corners\n",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tDSurface::ViewBounds.Width - 6);",
+   "new": "\t\tDSurface::ViewBounds.Width - 6 - Yr_Message_Inset(0, DSurface::ViewBounds));",
+   "why": "Native addition (the user's iPhone 16 Pro Max, 2026-12-20: the in-game messages' first line cut by the screen's rounded top-left corner; not original behaviour): the message list (Session.Messages.Init's x, y and width) starts in from the corner by what the host asks (glue/yr_map_zoom.cpp Yr_Message_Inset, platform/sdl/host.cpp ra2_enh_message_inset); 0 without rounded corners, the original's place."
   }
- ]
+]
 }

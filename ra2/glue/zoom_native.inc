@@ -422,3 +422,13 @@ void RB_Dialog_Screen_Load(bool before)
 	relayout_art(w, h, before ? RB_Sidebar_Height(h) : h);
 	if (before) fprintf(stderr, "zoom: in-game load at the screen's %dx%d (the dialogs' %dx%d)\n", w, h, dialog_w, dialog_h);
 }
+
+// The message list's place (display.cpp Set_View_Dimensions, scenario.cpp's load; native fixups): in from the screen's
+// rounded corners by as many game pixels as the host asks (axis 0 across, 1 down); 0 without rounded corners.
+extern "C" void ra2_enh_message_inset(int tac_x, int tac_y, int tac_w, int tac_h, int * dx, int * dy);   // platform/sdl/host.cpp
+int RB_Message_Inset(int axis, Rect const & view)
+{
+	int dx = 0, dy = 0;
+	ra2_enh_message_inset(view.X, view.Y, view.Width, view.Height, &dx, &dy);
+	return axis ? dy : dx;
+}
