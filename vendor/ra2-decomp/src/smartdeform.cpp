@@ -54,8 +54,61 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x006B2390 SYMBOL
 // _$E41
+static int _ramp_corners0[NUM_CORNERS] = {00, 00, 00, 00};
 
-extern int * _ramp_corners[RAMP_COUNT];
+/// Standard (two corners high).
+static int _ramp_corners1[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, 00};
+static int _ramp_corners2[NUM_CORNERS] = {00, 00, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT};
+static int _ramp_corners3[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners4[NUM_CORNERS] = {RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, 00, 00};
+
+/// Tile outside corners (one corner high).
+static int _ramp_corners5[NUM_CORNERS] = {00, 00, RAMP_HALF_HEIGHT, 00};
+static int _ramp_corners6[NUM_CORNERS] = {00, 00, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners7[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, 00, 00};
+static int _ramp_corners8[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, 00, 00};
+
+/// Tile inside corners (three corners high).
+static int _ramp_corners9[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT};
+static int _ramp_corners10[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT};
+static int _ramp_corners11[NUM_CORNERS] = {RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners12[NUM_CORNERS] = {RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, RAMP_HALF_HEIGHT, 00};
+
+/// Steep (two corners high, one corner double high).
+static int _ramp_corners13[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, RAMP_FULL_HEIGHT, RAMP_HALF_HEIGHT};
+static int _ramp_corners14[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT, RAMP_FULL_HEIGHT};
+static int _ramp_corners15[NUM_CORNERS] = {RAMP_FULL_HEIGHT, RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners16[NUM_CORNERS] = {RAMP_HALF_HEIGHT, RAMP_FULL_HEIGHT, RAMP_HALF_HEIGHT, 00};
+
+/// Double ramps (two corners high, alternating).
+static int _ramp_corners17[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners18[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT, 00};
+static int _ramp_corners19[NUM_CORNERS] = {00, RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT};
+static int _ramp_corners20[NUM_CORNERS] = {RAMP_HALF_HEIGHT, 00, RAMP_HALF_HEIGHT, 00};
+
+int * _ramp_corners[RAMP_COUNT] = {
+	_ramp_corners0,
+	_ramp_corners1,
+	_ramp_corners2,
+	_ramp_corners3,
+	_ramp_corners4,
+	_ramp_corners5,
+	_ramp_corners6,
+	_ramp_corners7,
+	_ramp_corners8,
+	_ramp_corners9,
+	_ramp_corners10,
+	_ramp_corners11,
+	_ramp_corners12,
+	_ramp_corners13,
+	_ramp_corners14,
+	_ramp_corners15,
+	_ramp_corners16,
+	_ramp_corners17,
+	_ramp_corners18,
+	_ramp_corners19,
+	_ramp_corners20
+};
 
 struct DeformPointStruct {
 	DeformPointStruct(void)
@@ -111,9 +164,9 @@ struct UndoInfoStruct {
 };
 
 // SYNTHETIC: GAMEMD 0x006B23B0 SYMBOL
-// _$E198
+// _$E191
 // SYNTHETIC: GAMEMD 0x006B23F0 SYMBOL
-// _$E196
+// _$E189
 DynamicVectorClass<UndoInfoStruct> UndoRecords;
 
 bool Commit_Deform_Grid(Cell center, bool forced);
@@ -835,13 +888,11 @@ int Get_Deformable_Cell_Corners(CellClass * cellptr, int direction)
 // ?ID@?$VectorClass@UUndoInfoStruct@@@@UAEHABUUndoInfoStruct@@@Z
 // TEMPLATE: GAMEMD 0x006B4620
 // ?ID@?$VectorClass@UUndoInfoStruct@@@@UAEHPBUUndoInfoStruct@@@Z
-template class VectorClass<UndoInfoStruct>;
 
 // TEMPLATE: GAMEMD 0x006B4650
 // ?Resize@?$DynamicVectorClass@UUndoInfoStruct@@@@UAE_NHPBUUndoInfoStruct@@@Z
 // TEMPLATE: GAMEMD 0x006B4760
 // ?ID@?$DynamicVectorClass@UUndoInfoStruct@@@@UAEHABUUndoInfoStruct@@@Z
-template class DynamicVectorClass<UndoInfoStruct>;
 
 // SYNTHETIC: GAMEMD 0x006B47A0
 // ??_G?$VectorClass@UUndoInfoStruct@@@@UAEPAXI@Z

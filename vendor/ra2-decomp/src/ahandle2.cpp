@@ -4,45 +4,43 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
+#include "geometry.h"
 #include "ahandle.h"
 #include <ctype.h>
 #include <math.h>
 #include "dsaudio.h"
 #include "assert.h"
-#include "globals.h"
 #include "goptions.h"
-#include "geometry.h"
 
 // SYNTHETIC: GAMEMD 0x00412660 SYMBOL
-// _$E10
+// _$E2
 // SYNTHETIC: GAMEMD 0x00412690 SYMBOL
-// _$E13
+// _$E5
 // SYNTHETIC: GAMEMD 0x004126B0 SYMBOL
-// _$E16
+// _$E8
 // SYNTHETIC: GAMEMD 0x004126D0 SYMBOL
-// _$E19
+// _$E11
 // SYNTHETIC: GAMEMD 0x004126F0 SYMBOL
-// _$E22
+// _$E14
 // SYNTHETIC: GAMEMD 0x00412710 SYMBOL
-// _$E25
+// _$E17
 // SYNTHETIC: GAMEMD 0x00412730 SYMBOL
-// _$E28
+// _$E20
 // SYNTHETIC: GAMEMD 0x00412770 SYMBOL
-// _$E31
+// _$E23
 // SYNTHETIC: GAMEMD 0x004127A0 SYMBOL
-// _$E34
+// _$E26
 // SYNTHETIC: GAMEMD 0x004127D0 SYMBOL
-// _$E37
+// _$E29
 // SYNTHETIC: GAMEMD 0x00412800 SYMBOL
-// _$E40
+// _$E32
 // SYNTHETIC: GAMEMD 0x00412810 SYMBOL
-// _$E43
+// _$E35
 // SYNTHETIC: GAMEMD 0x00412830 SYMBOL
-// _$E46
+// _$E38
 // SYNTHETIC: GAMEMD 0x00412850 SYMBOL
-// _$E49
-const Rect RECT_NONE_2(0, 0, 0, 0);
-
+// _$E41
 #include "foot.h"
 
 inline AircraftTrackerClass::~AircraftTrackerClass(void)
@@ -51,23 +49,22 @@ inline AircraftTrackerClass::~AircraftTrackerClass(void)
 }
 
 // SYNTHETIC: GAMEMD 0x00412870 SYMBOL
-// _$E79
+// _$E75
 AircraftTrackerClass AircraftTracker;
 
 // SYNTHETIC: GAMEMD 0x004128F0 SYMBOL
-// _$E77
-
+// _$E73
 #include "swizzle.h"
 #include "cell.h"
 #include "targetcell.h"
 #include "_map.h"
 
-void __cdecl FUN_004068E0(char const * text, ...);
+#include "dbgprint.h"
 
 // FUNCTION: GAMEMD 0x004129B0
 void __fastcall Tracker_Debug_String(char const * text)
 {
-	FUN_004068E0(text);
+	DebugString(text);
 }
 
 // FUNCTION: GAMEMD 0x004129C0
@@ -314,6 +311,8 @@ void AircraftTrackerClass::Update(TechnoClass * foot, Cell oldcell, Cell newcell
 	}
 }
 
+// FUNCTION: GAMEMD 0x00413A30
+// ?As_Cell@Coord@@QBE?AVCell@@XZ
+
 // TEMPLATE: GAMEMD 0x00413A70
 // ?Add@?$DynamicVectorClass@PAVTechnoClass@@@@QAE_NABQAVTechnoClass@@@Z
-template class DynamicVectorClass<TechnoClass *>;

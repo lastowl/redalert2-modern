@@ -2968,3 +2968,32 @@ or 3 (16 or 24 in the picture), at the test's black limit (a channel above 24). 
 99.9% lit at 1024x768, so the backdrop's least share went from 90% to 98% (a backdrop cut off as P100's report had it
 still fails: 17% of the tiles and the whole command bar). The loading screen's row check keeps the old limit. P103's
 "no in-play dialog box laid out" came from main's build/mac/yr-native of 2026-11-28, which predates lane P100.
+
+## Lane P113 (2026-12-19): the vendor pin moved to ra2-decomp 3b739e32
+
+`vendor/ra2-decomp` is gibbo101/ra2-decomp `3b739e32a621c535ecd3353657958deb3a0e8954` ("Merge PR #1319", 994 commits
+after e6d7bf2b), copied by `tools/update_yr_vendor.sh` from redalert2-decomp branch lane-p113 (e0e2c5e2f7; the PINs
+take the landed hash if the owner's merge changes it). vendor/tibsun unchanged (upstream still pins dbfbfbfa); licences
+unchanged. Upstream now defines most of gamemd.exe's data in source at the original addresses (yr_data.py defines 44
+globals, was about 1,500) and moved functions into per-object units (mpbattle, mpmegawealth, radsite, blit, lcwuncmp...).
+
+**MultiplayerGameMode's slots**: upstream 2521f18d gives the base vt_entry_04/08 the bodies at 0x005C0E30/0x005C0E40
+(false, mpbattle.cpp) and 0x005D6320/0x005D6330 to vt_entry_60/64: lane P111's row is retired and
+glue/mpgamemode_native.inc deleted (upstream defines every base virtual it held).
+**Rows**: 54 retired (49 text rows and the 5 glue appends below with P111's row among them) because upstream now does what they did (typed pointers, Map's members, sized tables,
+TacticalRect, the radar button, the ion storm call, base-member calls, Point2D, ...); 29 re-anchored on moved or
+renamed text (FUN_004068E0 -> DebugString, INI_RA2MD -> RA2MDINI, blowfish.cpp -> blit.cpp, lcwstraw.cpp ->
+lcwuncmp.cpp, ViewBounds -> TacticalRect, the audio views without the pads upstream folded into AudioAttribs and
+AudioServiceInfo, ...); 5 new (LParam's definition, bignum::Remainder, wcsdup, a Wstring through %s, the
+extern-template Intersect<int>). The ldprgmgr.cpp null guard (#38) still applies and is kept. Lane Y11's three backdrop-art rows (FUN_0060CF00's stores at the record's 32-bit offsets 0x74/0xE0/0xE4) also take upstream's new *(ConvertClass **)/*(SHPStruct **) spellings: without that the Options and Enhancements backdrops drew noise (one-game-menu-backdrop).
+**Glue removed** (now upstream's): drive_native.inc and ship_native.inc (the track tables, identical), multiplayer_native.inc
+(the initialisers' Allocate), wsproto_native.inc (the CRC members), beacon_native.inc (Drawing::Intersect),
+map_zones_native.inc's LastAdjacentZone and BridgeSideFacings, yr_lan.cpp's OriginalCheats loader, yr_twins.cpp's
+SystemTimerClass operators, LParam and IsColorChangePending. Renamed: the spotlight and colour-adjust asm stand-ins
+(Brighten_Color_*, MMX_Brighten_Color_*, Adjust_Color_*) and DebugStringNoPrefix.
+**Data**: globals.tsv: MouseThread is now the MouseThreadInfo record at 0x00B78138 (was its handle, 0x00B78154);
+MouseMutex and five command indices added (so DAT_00B78168, issue 16's lock guard, and the harness's command lookups
+reach upstream's storage), and CPUModel and four DirectX IIDs. member_aliases.tsv regenerated (4 rows: upstream
+reads the rest by member). yr/sdk/atlbase.h: a minimal ATL::CComPtr for webbrowser.cpp; port/src
+win32_unimplemented.cpp: ImmAssociateContext (winstub.cpp's IME handling). Link closure 54 (was 84; the rest are
+Westwood Online and unused asm).

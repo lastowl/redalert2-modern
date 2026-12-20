@@ -13,13 +13,14 @@
 #include "globals.h"
 #include "goptions.h"
 #include "dsurface.h"
+#include "_rect.h"
 #include "surface.h"
 #include "win.h"
 
 // SYNTHETIC: GAMEMD 0x007B84B0 SYMBOL
 // _$E2
 
-void __cdecl FUN_004068E0(char const * format, ...);
+#include "dbgprint.h"
 
 struct MouseThreadInfo {
 	volatile int Stop;
@@ -28,6 +29,8 @@ struct MouseThreadInfo {
 	int Pad;
 	volatile __int64 Delay;
 	volatile int Running;
+	HANDLE ThreadHandle;
+	DWORD ThreadID;
 
 	void Reset(void)
 	{
@@ -39,32 +42,21 @@ struct MouseThreadInfo {
 	}
 };
 
-extern MouseThreadInfo DAT_00B78138;
-extern WWMouseClass * _Mouse;
-extern HANDLE DAT_00B78168;
-extern int MouseThreadActive;
-extern HANDLE MouseThread;
-extern DWORD DAT_00B78158;
+MouseThreadInfo MouseThread;
+bool AllowNegativeY = false;
+WWMouseClass * _Mouse = NULL;
+HANDLE MouseMutex = NULL;
+int MouseThreadActive = 0;
+bool ForceMouseUpdate = false;
+
 #include "_surface.h"
-extern int DAT_00886FB8;
-extern ConvertClass * FileSystem_MOUSE_PAL;
+extern ConvertClass * MouseDrawer;
 
-#line 1274 "D:\\ra2mdpost\\wwmous.cpp"
-static inline void Block_Mouse(void)
-{
-	if (WaitForSingleObject(DAT_00B78168, 10000) == WAIT_TIMEOUT) {
-		FUN_004068E0("Warning: Probable deadlock occurred on MouseMutex. %s, line %d\n", __FILE__, __LINE__);
-	}
-}
-
-static inline void Hide_System_Cursor(void)
-{
-	::ShowCursor(FALSE);
-}
+static void Block_Mouse(void);
 
 static inline void Unblock_Mouse(void)
 {
-	ReleaseMutex(DAT_00B78168);
+	ReleaseMutex(MouseMutex);
 }
 
 // FUNCTION: GAMEMD 0x007B84D0
@@ -82,22 +74,22 @@ DWORD WINAPI Mouse_Thread(void * param);
 void __cdecl Start_Mouse_Thread(void)
 {
 	char message[1024];
-	if (DAT_00B78168 == 0) {
-		DAT_00B78168 = CreateMutexA(0, 0, 0);
+	if (MouseMutex == 0) {
+		MouseMutex = CreateMutexA(0, 0, 0);
 	}
-	if (MouseThreadActive == 0 && DAT_00B78168 != 0) {
-		DAT_00B78138.Reset();
-		MouseThread = CreateThread(0, 0x1000, Mouse_Thread, &DAT_00B78138, 0, &DAT_00B78158);
-		if (MouseThread != 0) {
+	if (MouseThreadActive == 0 && MouseMutex != 0) {
+		MouseThread.Reset();
+		MouseThread.ThreadHandle = CreateThread(0, 0x1000, Mouse_Thread, &MouseThread, 0, &MouseThread.ThreadID);
+		if (MouseThread.ThreadHandle != 0) {
 			MouseThreadActive = 1;
-			if (SetThreadPriority(MouseThread, 15) == 0) {
+			if (SetThreadPriority(MouseThread.ThreadHandle, 15) == 0) {
 				FormatMessageA(0x1000, 0, GetLastError(), 0, message, 0x400, 0);
-				FUN_004068E0("Unable to change the priority of the mouse thread - %s\n", message);
-				while (DAT_00B78138.Done == 0) {
+				DebugString("Unable to change the priority of the mouse thread - %s\n", message);
+				while (MouseThread.Done == 0) {
 					Sleep(0);
 				}
-				WaitForSingleObject(MouseThread, 5000);
-				CloseHandle(MouseThread);
+				WaitForSingleObject(MouseThread.ThreadHandle, 5000);
+				CloseHandle(MouseThread.ThreadHandle);
 				MouseThreadActive = 0;
 			}
 		}
@@ -126,20 +118,20 @@ DWORD WINAPI Mouse_Thread(void * param)
 }
 
 // FUNCTION: GAMEMD 0x007B86B0
-void __cdecl FUN_007B86B0(void)
+void FUN_007B86B0(void)
 {
 	if (MouseThreadActive != 0) {
-		DAT_00B78138.Stop = 1;
-		while (DAT_00B78138.Done == 0) {
+		MouseThread.Stop = 1;
+		while (MouseThread.Done == 0) {
 			Sleep(0);
 		}
-		WaitForSingleObject(MouseThread, 5000);
-		CloseHandle(MouseThread);
+		WaitForSingleObject(MouseThread.ThreadHandle, 5000);
+		CloseHandle(MouseThread.ThreadHandle);
 		MouseThreadActive = 0;
 	}
-	if (DAT_00B78168 != 0) {
-		CloseHandle(DAT_00B78168);
-		DAT_00B78168 = 0;
+	if (MouseMutex != 0) {
+		CloseHandle(MouseMutex);
+		MouseMutex = 0;
 	}
 }
 
@@ -174,7 +166,7 @@ WWMouseClass::WWMouseClass(DSurface * surface, HWND window) :
 	MouseYHot = Rect0.Y + Rect0.Height / 2;
 	_Mouse = this;
 	Unblock_Mouse();
-	Hide_System_Cursor();
+	::ShowCursor(FALSE);
 }
 
 // FUNCTION: GAMEMD 0x007B88D0
@@ -214,7 +206,7 @@ void WWMouseClass::Calc_Confining_Rect(void)
 	ClientToScreen(hWnd, &bottomright);
 	Rect rect(topleft.x, topleft.y, bottomright.x - topleft.x, bottomright.y - topleft.y);
 	Rect0 = rect;
-	FUN_004068E0("Calc_Confining_Rect(%d,%d,%d,%d)\n", topleft.x, topleft.y, bottomright.x - topleft.x, bottomright.y - topleft.y);
+	DebugString("Calc_Confining_Rect(%d,%d,%d,%d)\n", topleft.x, topleft.y, bottomright.x - topleft.x, bottomright.y - topleft.y);
 }
 
 // FUNCTION: GAMEMD 0x007B89F0
@@ -336,7 +328,7 @@ void WWMouseClass::Draw_Mouse(::Surface * surface, bool issidebarsurface)
 	if (!Is_Hidden() && Is_Captured() && surface != 0 && surface != Surface) {
 		if (issidebarsurface) {
 			if (Options.IsSidebarOnRight) {
-				xoffset = -DSurface::ViewBounds.Width;
+				xoffset = -TacticalRect.Width;
 			} else {
 				xoffset = 0;
 			}
@@ -344,10 +336,10 @@ void WWMouseClass::Draw_Mouse(::Surface * surface, bool issidebarsurface)
 			savedregion = &Rect3;
 		} else {
 			if (!Options.IsSidebarOnRight) {
-				if (-SidebarSurface->Get_Width() > surface->Get_Width() - DAT_00886FB8) {
+				if (-SidebarSurface->Get_Width() > surface->Get_Width() - VisibleRect.Width) {
 					xoffset = -SidebarSurface->Get_Width();
 				} else {
-					xoffset = surface->Get_Width() - DAT_00886FB8;
+					xoffset = surface->Get_Width() - VisibleRect.Width;
 				}
 			} else {
 				xoffset = 0;
@@ -400,15 +392,15 @@ void WWMouseClass::Erase_Mouse(::Surface * surface, bool issidebarsurface)
 // FUNCTION: GAMEMD 0x007B93F0
 void WWMouseClass::Raw_Draw_Mouse(DSurface * surface, int xoffset, int yoffset)
 {
-	if (Image != 0 && surface != 0 && FileSystem_MOUSE_PAL != 0) {
+	if (Image != 0 && surface != 0 && MouseDrawer != 0) {
 		Rect rect = Rect1;
 		rect.X += xoffset;
 		rect.Y += yoffset;
 		BSurface mdata(rect.Width, rect.Height, 1, Image->GetPixels(ImageFrameIndex));
 		if (surface == Surface) {
-			Blit_Block(*surface, *FileSystem_MOUSE_PAL, mdata, Rect(0, 0, rect.Width, rect.Height), Point2D(rect.X, rect.Y), Rect0);
+			Blit_Block(*surface, *MouseDrawer, mdata, Rect(0, 0, rect.Width, rect.Height), Point2D(rect.X, rect.Y), Rect0);
 		} else {
-			Blit_Block(*surface, *FileSystem_MOUSE_PAL, mdata, Rect(0, 0, rect.Width, rect.Height), Point2D(rect.X, rect.Y), surface->Get_Rect());
+			Blit_Block(*surface, *MouseDrawer, mdata, Rect(0, 0, rect.Width, rect.Height), Point2D(rect.X, rect.Y), surface->Get_Rect());
 		}
 	}
 }
@@ -469,7 +461,7 @@ void WWMouseClass::Hide_Mouse(void)
 void WWMouseClass::Capture_Mouse(void)
 {
 	if (this != 0 && !Is_Captured()) {
-		FUN_004068E0("Capture_Mouse()\n");
+		DebugString("Capture_Mouse()\n");
 		Block_Mouse();
 		field_10 = true;
 		if (!Is_Hidden()) {
@@ -484,7 +476,7 @@ void WWMouseClass::Capture_Mouse(void)
 void WWMouseClass::Release_Mouse(void)
 {
 	if (this != 0 && Is_Captured()) {
-		FUN_004068E0("Release_Mouse()\n");
+		DebugString("Release_Mouse()\n");
 		Block_Mouse();
 		field_10 = false;
 		if (!Is_Hidden()) {
@@ -501,8 +493,6 @@ void WWMouseClass::Conditional_Hide_Mouse(Rect region)
 	Hide_Mouse();
 }
 
-extern bool AllowNegativeY;
-extern bool DAT_00B78170;
 int __fastcall FUN_0053E720(void);
 
 // FUNCTION: GAMEMD 0x007B9D80
@@ -565,20 +555,26 @@ void WWMouseClass::Process_Mouse(void)
 			field_1C = x;
 			field_20 = y;
 		}
-		if (!Surface->entry_64() && !DAT_00B78170) {
+		if (!Surface->entry_64() && !ForceMouseUpdate) {
 			MouseX = x;
 			MouseY = y;
-			DAT_00B78170 = true;
+			ForceMouseUpdate = true;
 		} else {
-			Update_Mouse_Position(x, y, DAT_00B78170);
-			DAT_00B78170 = false;
+			Update_Mouse_Position(x, y, ForceMouseUpdate);
+			ForceMouseUpdate = false;
 		}
 		Unblock_Mouse();
 	}
 }
 
 // FUNCTION: GAMEMD 0x007BA2C0
-// ?Block_Mouse@@YIXXZ
+#line 1274 "D:\\ra2mdpost\\wwmous.cpp"
+static void Block_Mouse(void)
+{
+	if (WaitForSingleObject(MouseMutex, 10000) == WAIT_TIMEOUT) {
+		DebugString("Warning: Probable deadlock occurred on MouseMutex. %s, line %d\n", __FILE__, __LINE__);
+	}
+}
 
 // FUNCTION: GAMEMD 0x007BA2F0
 void __cdecl FUN_007BA2F0(void)
@@ -588,6 +584,24 @@ void __cdecl FUN_007BA2F0(void)
 
 // SYNTHETIC: GAMEMD 0x007BA300
 // ??_GMouse@@UAEPAXI@Z
+
+// FUNCTION: GAMEMD 0x007BA320
+// WWMouseClass::Is_Hidden
+
+// FUNCTION: GAMEMD 0x007BA330
+// WWMouseClass::Is_Captured
+
+// FUNCTION: GAMEMD 0x007BA340
+// WWMouseClass::Get_Mouse_X
+
+// FUNCTION: GAMEMD 0x007BA350
+// WWMouseClass::Get_Mouse_Y
+
+// FUNCTION: GAMEMD 0x007BA360
+// WWMouseClass::Get_Mouse_Point
+
+// FUNCTION: GAMEMD 0x007BA380
+// WWMouseClass::Set_Mouse_Point
 
 // SYNTHETIC: GAMEMD 0x007BA3A0
 // ??_GWWMouseClass@@UAEPAXI@Z

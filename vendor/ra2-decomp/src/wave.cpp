@@ -7,6 +7,7 @@
 #include "always.h"
 #include "geometry.h"
 #include "rect.h"
+#include "tracker.h"
 #include "wave.h"
 #include "_logic.h"
 #include "_map.h"
@@ -24,13 +25,12 @@
 #include "goptions.h"
 #include "logic.h"
 #include "overtype.h"
-#include "rules.h"
 #include "scenario.h"
+#include "rules.h"
 #include "sun.h"
 #include "swizzle.h"
 #include "tactical.h"
 #include "techno.h"
-#include "tracker.h"
 #include "vector.h"
 #include "warhead.h"
 #include "weapon.h"
@@ -64,7 +64,6 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x0075E930 SYMBOL
 // _$E41
-
 enum {
 	_RADIUS_TABLE_SIZE = 300,
 	_SINE_TABLE_SIZE = 500,
@@ -72,14 +71,14 @@ enum {
 	_INTENSITY_TABLE_OFFSET = 110,
 };
 
-extern unsigned short RadiusTable[_RADIUS_TABLE_SIZE][_RADIUS_TABLE_SIZE];
+unsigned short RadiusTable[_RADIUS_TABLE_SIZE][_RADIUS_TABLE_SIZE];
 extern short SineTable[_SINE_TABLE_SIZE];
-extern short SineTable2[496];
+short SineTable2[496];
 extern int IntensityTable[_INTENSITY_TABLE_SIZE];
-extern bool _tables_calculated;
+bool _tables_calculated;
 
-static const float WaveLengthFactor[] = { 1.0f, 1.05f, 1.05f, 1.0f };
 const float WaveStep = 0.05f;
+static const float WaveLengthFactor[] = { 1.0f, 1.05f, 1.05f, 1.0f };
 
 FacingType Facing_Between_Points(Point2D const & pt1, Point2D const & pt2);
 
@@ -106,7 +105,7 @@ WaveClass::WaveClass(Coord const & source_coord, Coord const & target_coord, Tec
 	}
 
 	Create_ID();
-	Array.Add(this);
+	Waves.Add(this);
 
 	if (!_tables_calculated) {
 		Init_Statics();
@@ -145,7 +144,7 @@ WaveClass::WaveClass(void) :
 	Source(NULL),
 	AffectedCells(5)
 {
-	Array.Add(this);
+	Waves.Add(this);
 
 	if (!_tables_calculated) {
 		Init_Statics();
@@ -156,7 +155,7 @@ WaveClass::WaveClass(void) :
 WaveClass::~WaveClass(void)
 {
 	Detach_This_From_All(this, true);
-	Array.Delete(this);
+	Waves.Delete(this);
 	AffectedCells.Clear();
 }
 
@@ -217,7 +216,7 @@ void WaveClass::Init_Statics(void)
 // FUNCTION: GAMEMD 0x0075F140
 void WaveClass::Init_Offset_Tables(void)
 {
-	int stride = DSurface::Temp->Stride() >> 1;
+	int stride = LogicalSurface->Stride() >> 1;
 
 	DirectionStrides[FACING_N]		= -stride;
 	DirectionStrides[FACING_NE]	= 1 - stride;
@@ -1232,8 +1231,7 @@ void WaveClass::Draw_NonMagnetic(Coord const & source_coord, Coord const & targe
 }
 
 // SYNTHETIC: GAMEMD 0x00762060 SYMBOL
-// _$E138
-
+// _$E131
 // FUNCTION: GAMEMD 0x00762070
 void WaveClass::Draw_Magnetic(Coord const & source_coord, Coord const & target_coord)
 {
@@ -1339,8 +1337,7 @@ void WaveClass::Draw_Magnetic(Coord const & source_coord, Coord const & target_c
 }
 
 // SYNTHETIC: GAMEMD 0x00762AE0 SYMBOL
-// _$E140
-
+// _$E133
 // FUNCTION: GAMEMD 0x00762AF0
 void WaveClass::Update_Wave(void)
 {
@@ -1431,4 +1428,7 @@ RTTIType WaveClass::Fetch_RTTI(void) const
 // ??0?$DynamicVectorClass@PAVCellClass@@@@QAE@IPBQAVCellClass@@@Z
 // TEMPLATE: GAMEMD 0x00763330
 // ?Add@?$DynamicVectorClass@PAVCellClass@@@@QAE_NABQAVCellClass@@@Z
-template class DynamicVectorClass<CellClass *>;
+
+int IntensityTable[_INTENSITY_TABLE_SIZE];
+
+short SineTable[_SINE_TABLE_SIZE];

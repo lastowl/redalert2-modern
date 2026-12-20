@@ -5,8 +5,8 @@
 
 #include "always.h"
 #include "rect.h"
-#include "geometry.h"
 #include "foot.h"
+#include "geometry.h"
 #include "_astar.h"
 #include "_map.h"
 #include "astar.h"
@@ -18,7 +18,6 @@
 
 // SYNTHETIC: GAMEMD 0x004CB990 SYMBOL
 // _$E2
-
 // SYNTHETIC: GAMEMD 0x004CB9B0 SYMBOL
 // _$E5
 

@@ -22,37 +22,39 @@
 #include <cmath>
 #include "geometry.h"
 
+VQHandle * CurrentVQ;
+
 // SYNTHETIC: GAMEMD 0x005BF5C0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x005BF5E0 SYMBOL
-// _$E67
+// _$E9
 // SYNTHETIC: GAMEMD 0x005BF610 SYMBOL
-// _$E70
+// _$E12
 // SYNTHETIC: GAMEMD 0x005BF630 SYMBOL
-// _$E73
+// _$E15
 // SYNTHETIC: GAMEMD 0x005BF650 SYMBOL
-// _$E76
+// _$E18
 // SYNTHETIC: GAMEMD 0x005BF670 SYMBOL
-// _$E79
+// _$E21
 // SYNTHETIC: GAMEMD 0x005BF690 SYMBOL
-// _$E82
+// _$E24
 // SYNTHETIC: GAMEMD 0x005BF6B0 SYMBOL
-// _$E85
+// _$E27
 // SYNTHETIC: GAMEMD 0x005BF6F0 SYMBOL
-// _$E88
+// _$E30
 // SYNTHETIC: GAMEMD 0x005BF720 SYMBOL
-// _$E91
+// _$E33
 // SYNTHETIC: GAMEMD 0x005BF750 SYMBOL
-// _$E94
+// _$E36
 // SYNTHETIC: GAMEMD 0x005BF780 SYMBOL
-// _$E97
+// _$E39
 // SYNTHETIC: GAMEMD 0x005BF790 SYMBOL
-// _$E100
+// _$E42
 // SYNTHETIC: GAMEMD 0x005BF7B0 SYMBOL
-// _$E103
+// _$E45
 
 int MovieInt1 = 0;
-extern MovieHandle * CurrentMovieHandle;
+MovieHandle * CurrentMovieHandle;
 namespace Game { bool __fastcall IsMoviePlaying(void); void __fastcall BlitMovie(void); }
 
 extern int FUN_00407000(void);
@@ -61,7 +63,7 @@ extern int FUN_00407000(void);
 // _$E108
 // SYNTHETIC: GAMEMD 0x005BF810 SYMBOL
 // _$E106
-DynamicVectorClass<char const *> DAT_00ABF390;
+DynamicVectorClass<char const *> Movies;
 
 // FUNCTION: GAMEMD 0x005BF850
 void * Movie_Lock_Surface(void)
@@ -590,7 +592,7 @@ bool __fastcall Movie_Find_Movie_File(char const * name, char * out, bool unused
 	return(false);
 }
 
-void __cdecl FUN_004068E0(char const *, ...);
+#include "dbgprint.h"
 
 // FUNCTION: GAMEMD 0x005C07D0
 MovieHandle * __fastcall OwnerDraw_InitMovieHandle(char const * name, Surface * surface, Rect * bounds)
@@ -607,7 +609,7 @@ MovieHandle * __fastcall OwnerDraw_InitMovieHandle(char const * name, Surface * 
 	}
 	char * ext = strrchr(buffer, '.');
 	if (ext != NULL && strcmpi(ext, ".bik") == 0) {
-		FUN_004068E0("Play_Movie() as Bink!\n");
+		DebugString("Play_Movie() as Bink!\n");
 		BinkHandle * bink = new BinkHandle(buffer, surface);
 		return(new BinkMovieHandle(bink));
 	}
@@ -620,12 +622,11 @@ MovieHandle * __fastcall OwnerDraw_InitMovieHandle(char const * name, Surface * 
 }
 
 
-extern int CurrentVQAMovie;
 
 // FUNCTION: GAMEMD 0x005C0980
 bool __fastcall Game::IsMoviePlaying(void)
 {
-	return(CurrentVQAMovie != 0 || CurrentMovieHandle != NULL);
+	return(CurrentVQ != NULL || CurrentMovieHandle != NULL);
 }
 
 // FUNCTION: GAMEMD 0x005C09A0
@@ -645,11 +646,9 @@ void __fastcall Game::BlitMovie(void)
 // ?ID@?$DynamicVectorClass@PBD@@UAEHPBQBD@Z
 // TEMPLATE: GAMEMD 0x005C0AC0
 // ?GetItem@?$VectorClass@PBD@@UBEPBDH@Z
-template class DynamicVectorClass<MovieHandle *>;
 
 // TEMPLATE: GAMEMD 0x005C0AD0
 // ??8?$VectorClass@PBD@@UBE_NABV0@@Z
-template class VectorClass<MovieHandle *>;
 
 // TEMPLATE: GAMEMD 0x005C0B10
 // ?Resize@?$VectorClass@PBD@@UAE_NHPBQBD@Z
@@ -659,7 +658,6 @@ template class VectorClass<MovieHandle *>;
 // ?ID@?$VectorClass@PBD@@UAEHABQBD@Z
 // TEMPLATE: GAMEMD 0x005C0C30
 // ?ID@?$VectorClass@PBD@@UAEHPBQBD@Z
-template class VectorClass<char const *>;
 
 // TEMPLATE: GAMEMD 0x005C0C50
 // ?Resize@?$DynamicVectorClass@PBD@@UAE_NHPBQBD@Z
@@ -669,197 +667,3 @@ template class VectorClass<char const *>;
 // ??_G?$VectorClass@PBD@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005C0D80
 // ??_G?$DynamicVectorClass@PBD@@UAEPAXI@Z
-template class DynamicVectorClass<char const *>;
-
-#include "mpbattle.h"
-
-// FUNCTION: GAMEMD 0x005C0DD0
-MultiplayerBattle::MultiplayerBattle(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex) :
-	MultiplayerGameMode(title, tooltip, inifile, mapfilter, aiallowed, modeindex)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0E10
-MultiplayerBattle::~MultiplayerBattle(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0E20
-bool MultiplayerBattle::vt_entry_40(void)
-{
-	return(true);
-}
-
-// FUNCTION: GAMEMD 0x005C0E30
-bool MultiplayerBattle::vt_entry_04(void)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0E40
-bool MultiplayerBattle::vt_entry_08(void)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0E50
-bool MultiplayerBattle::vt_entry_0C(WideWstring * error)
-{
-	return(true);
-}
-
-// FUNCTION: GAMEMD 0x005C0E60
-void MultiplayerBattle::vt_entry_20(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0E70
-void MultiplayerBattle::vt_entry_24(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0E80
-void MultiplayerBattle::vt_entry_38(HWND dialog)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0E90
-bool MultiplayerBattle::vt_entry_58(int index, DynamicVectorClass<int> picks, char const * map, char const * name)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0EB0
-bool MultiplayerBattle::vt_entry_54(int index, DynamicVectorClass<int> picks)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0ED0
-bool MultiplayerBattle::vt_entry_5C(unsigned a, unsigned b, unsigned c)
-{
-	return(true);
-}
-
-// FUNCTION: GAMEMD 0x005C0EE0
-bool MultiplayerBattle::vt_entry_68(void)
-{
-	return(true);
-}
-
-// FUNCTION: GAMEMD 0x005C0EF0
-void MultiplayerBattle::vt_entry_74(unsigned a, unsigned b)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F00
-void MultiplayerBattle::vt_entry_78(HWND dialog)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F10
-void MultiplayerBattle::vt_entry_90(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F20
-void MultiplayerBattle::vt_entry_94(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F30
-int MultiplayerBattle::vt_entry_98(void)
-{
-	return(-1);
-}
-
-// FUNCTION: GAMEMD 0x005C0F40
-void MultiplayerBattle::vt_entry_9C(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F50
-void MultiplayerBattle::vt_entry_A0(bool playerWon)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F60
-void MultiplayerBattle::vt_entry_A4(unsigned a)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F70
-bool MultiplayerBattle::vt_entry_A8(void)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0F80
-void MultiplayerBattle::vt_entry_AC(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0F90
-void MultiplayerBattle::vt_entry_B0(void)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C0FA0
-bool MultiplayerBattle::vt_entry_B4(DynamicVectorClass<int> list, int * out)
-{
-	return(false);
-}
-
-// FUNCTION: GAMEMD 0x005C0FC0
-int MultiplayerBattle::vt_entry_B8(void)
-{
-	return(0);
-}
-
-// FUNCTION: GAMEMD 0x005C0FD0
-bool MultiplayerBattle::vt_entry_BC(void)
-{
-	return(true);
-}
-
-// SYNTHETIC: GAMEMD 0x005C0FE0
-// ??_GMultiplayerBattle@@UAEPAXI@Z
-
-unsigned char __stdcall FUN_005D8C90(int index);
-unsigned char __stdcall FUN_005D8CB0(int index);
-WideWstring __fastcall WideWstring_FromInt(int value);
-
-class MultiplayerBattleTeam : public MultiplayerTeam
-{
-	public:
-		MultiplayerBattleTeam(WideWstring const & title, int index);
-		virtual bool IsTeamIncluded(int index);
-		virtual bool SetPlayerTeam(int player);
-};
-
-// FUNCTION: GAMEMD 0x005C1010
-MultiplayerBattleTeam::MultiplayerBattleTeam(WideWstring const & title, int index) :
-	MultiplayerTeam(title, index)
-{
-}
-
-// FUNCTION: GAMEMD 0x005C1030
-MultiplayerTeam * __fastcall Create_Battle_Team(int index)
-{
-	return(new MultiplayerBattleTeam(WideWstring_FromInt(index), index));
-}
-
-// FUNCTION: GAMEMD 0x005C1090
-bool MultiplayerBattleTeam::IsTeamIncluded(int index)
-{
-	return(FUN_005D8C90(index) ? true : false);
-}
-
-// FUNCTION: GAMEMD 0x005C10B0
-bool MultiplayerBattleTeam::SetPlayerTeam(int player)
-{
-	return(FUN_005D8CB0(player) ? true : false);
-}
-
-// SYNTHETIC: GAMEMD 0x005C10D0
-// ??_GMultiplayerBattleTeam@@UAEPAXI@Z

@@ -5,10 +5,10 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "brain.h"
 #include "crc.h"
 #include "ftimer.h"
-#include "globals.h"
 #include "noinit.h"
 #include "sun.h"
 #include "swizzle.h"
@@ -225,5 +225,3 @@ HRESULT BrainClass::Load(IStream * stream)
 
 // TEMPLATE: GAMEMD 0x0043ACB0
 // ??_G?$VectorClass@PAVNeuronClass@@@@UAEPAXI@Z
-
-template class VectorClass<NeuronClass *>;

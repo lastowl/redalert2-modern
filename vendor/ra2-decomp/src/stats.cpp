@@ -47,6 +47,7 @@
 
 bool GameTimerInUse;
 int GameEndTime;
+void * PacketLater = NULL;
 
 struct PacketEntry {
 	int Kind;
@@ -150,10 +151,10 @@ void Queue_Send(void)
 #include "win.h"
 #include <winsock.h>
 
-extern HouseClass * DAT_00AC1198;
+extern HouseClass * ObserverHouse;
 extern int WestwoodOnline_GameID;
 extern int WestwoodOnline_GameSKU_TS;
-extern int DAT_00B73814;
+namespace Game { namespace Network { extern int GameStockKeepingUnit; } }
 extern int WestwoodOnline_Tournament;
 extern int g_PingsSent;
 extern int g_PingsReceived;
@@ -164,8 +165,8 @@ extern Wstring g_NickName;
 extern unsigned char DAT_00A8F900;
 extern char DAT_00B77CE8[];
 extern int DAT_00B75F5C;
-namespace DirectDrawWrap { extern LPDIRECTDRAW lpDD; }
-void __cdecl FUN_004068E0(char const * format, ...);
+extern LPDIRECTDRAW DirectDrawObject;
+#include "dbgprint.h"
 rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name);
 
 enum {
@@ -224,11 +225,11 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 	static char field_player_memory[5]				= { "MEM?" };
 	static char field_player_video_memory[5]		= { "VID?" };
 
-	if (DAT_00AC1198 != NULL && PlayerPtr == DAT_00AC1198) {
+	if (ObserverHouse != NULL && PlayerPtr == ObserverHouse) {
 		return;
 	}
 
-	FUN_004068E0("Sending game results.  SawCompletion=%d\n", Session.SawGameCompletion);
+	DebugString("Sending game results.  SawCompletion=%d\n", Session.SawGameCompletion);
 
 	stats.Add_Field("IDNO", (unsigned int)WestwoodOnline_GameID);
 
@@ -237,7 +238,7 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 		if (wdt) {
 			stats.Add_Field("GSKU", (unsigned int)WestwoodOnline_GameSKU_TS);
 		} else {
-			stats.Add_Field("GSKU", (unsigned int)DAT_00B73814);
+			stats.Add_Field("GSKU", (unsigned int)Game::Network::GameStockKeepingUnit);
 		}
 	} else {
 		stats.Add_Field("GSKU", (unsigned int)WestwoodOnline_GameSKU_TS);
@@ -274,7 +275,7 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 	HouseClass *houses[MAX_PLAYERS];
 	for (int h = 0; h < Houses.Count(); h++) {
 		HouseClass *ptr = Houses[h];
-		if (ptr->IsHuman && ptr != DAT_00AC1198) {
+		if (ptr->IsHuman && ptr != ObserverHouse) {
 			houses[playercount] = ptr;
 			playercount++;
 		}
@@ -551,10 +552,10 @@ void __fastcall Send_Statistics_Packet(bool wdt)
 		}
 
 		field_player_video_memory[3] = digit;
-		if (statsid == house && DirectDrawWrap::lpDD != NULL) {
+		if (statsid == house && DirectDrawObject != NULL) {
 			DDCAPS video_capabilities;
 			video_capabilities.dwSize = sizeof(video_capabilities);
-			if (DD_OK == DirectDrawWrap::lpDD->GetCaps(&video_capabilities, NULL)) {
+			if (DD_OK == DirectDrawObject->GetCaps(&video_capabilities, NULL)) {
 				int video_memory = video_capabilities.dwVidMemTotal;
 				video_memory += 1024*1024 - 1;
 				video_memory &= 0xfff00000;
@@ -613,9 +614,10 @@ void Register_Game_End_Time(void)
 
 // SYNTHETIC: GAMEMD 0x006C8840
 // ??_G?$rc_ptr@VPlayerProfile@@@@UAEPAXI@Z
-template class rc_ptr<PlayerProfile>;
 
 // TEMPLATE: GAMEMD 0x006C8870
 // ?shrinkVector@?$ArrayList@UPacketEntry@@@@AAEDXZ
 // TEMPLATE: GAMEMD 0x006C8900
 // ?growVector@?$ArrayList@UPacketEntry@@@@AAEDXZ
+
+bool ConnectionLost;

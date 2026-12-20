@@ -16,19 +16,15 @@ class ColorScheme;
 class Surface;
 class ConvertClass;
 
-class ProgressNotifier
+class ProgressScreenClass : private INoticeSource
 {
-	public:
-		virtual void Set_Callback(INoticeSink * callback);
-
 		INoticeSink * Callback;
-};
 
-class ProgressScreenClass : public ProgressNotifier
-{
 	public:
 		ProgressScreenClass(void);
 		~ProgressScreenClass(void);
+
+		virtual void Set_Callback(INoticeSink * callback) override;
 
 		void Initialize(double progress, char count, void * dialog);
 		void End(void);
@@ -39,7 +35,7 @@ class ProgressScreenClass : public ProgressNotifier
 		ColorScheme * Loading_Scheme(void) const;
 
 		ColorScheme * Player_Scheme(int index);
-		void Set_Graphic_Data(char const * progbar, char const * background, int string);
+		void Set_Graphic_Data(char const * progbar, char const * background, ConvertClass * drawer);
 		void Set_Layout(Point2D pt, wchar_t const * title, bool usedialog, bool flag);
 		void Set_Field78(int value);
 		void Bar_Size(int * width, int * height);
@@ -75,7 +71,7 @@ class ProgressScreenClass : public ProgressNotifier
 		Point2D Pos;
 		bool Field70;
 		bool Field71;
-		int Field74;
+		ConvertClass * GraphicDrawer;
 		int Field78;
 		int Percentage;
 		int Side;

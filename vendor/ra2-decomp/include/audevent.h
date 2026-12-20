@@ -9,7 +9,7 @@
 #include "audlock.h"
 #include "audtimer.h"
 
-class VocClass;
+class VocEvent;
 struct AudioCache;
 struct AudioCacheItem;
 struct AudioChannel;
@@ -51,7 +51,7 @@ enum AudioEventState
 #define AUDIO_EVENT_CTRL_DECAY 0x40
 #define AUDIO_EVENT_CTRL_AMBIENT 0x80
 
-void __cdecl FUN_004068E0(char const * fmt, ...);
+void __cdecl DebugString(char const * fmt, ...);
 
 class AudioEvent
 {
@@ -66,15 +66,13 @@ class AudioEvent
 		volatile int flags;
 		volatile int state;
 		volatile int nextState;
-		VocClass * eclass;
+		VocEvent * eclass;
 		AudioCacheItem * item[MAX_AUDIO_EVENT_SAMPLES];
 		int numItems;
 		int currentItem;
 		AudioChannel * channel;
 		unsigned : 32;
 		AudioAttribs attribs;
-		unsigned : 32;
-		unsigned : 32;
 		int stamp;
 		volatile unsigned delay;
 		volatile TimeStamp timeOut;
@@ -96,4 +94,4 @@ class AudioEvent
 		unsigned : 32;
 };
 
-AudioEvent * __fastcall AudioEventCreate(VocClass * eclass);
+AudioEvent * __fastcall AudioEventCreate(VocEvent * eclass);

@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "rect.h"
 #include "geometry.h"
 #include "progress.h"
 #include "gscreen.h"
@@ -22,57 +23,52 @@
 #include "_convert.h"
 
 // SYNTHETIC: GAMEMD 0x00642770 SYMBOL
-// _$E41
-
+// _$E2
 struct FileSystem {
 	static void * __fastcall LoadWholeFileEx(char const * name, bool & allocated);
 };
 void __fastcall Load_Title_Page(char const * name, bool visible);
 Surface * __fastcall FUN_004E3560(int index);
 Rect __fastcall Get_Title_Screen_Area(void);
-BitFont * __fastcall FUN_004A60D0(int flags);
 wchar_t * __fastcall Narrow_To_Wide(char const * text);
-void __fastcall OwnerDraw_GetRectangle(HWND window, Rect * rect);
+BOOL Get_Display_Rect(HWND window, LPRECT rect);
 void __fastcall FUN_0072A9E0(Rect * rect, int amount);
-void __fastcall FUN_004F4780(bool flag, Surface * surface, bool other);
+void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *rect);
 extern Surface * AlternateSurface;
-extern wchar_t DAT_00887734[];
-
 #include "srfcache.h"
 
 // SYNTHETIC: GAMEMD 0x00642790 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x006427C0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x006427E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006427C0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x00642800 SYMBOL
+// SYNTHETIC: GAMEMD 0x006427E0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x00642820 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642800 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x00642840 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642820 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x00642860 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642840 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x006428A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642860 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x006428D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006428A0 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x00642900 SYMBOL
+// SYNTHETIC: GAMEMD 0x006428D0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x00642930 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642900 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x00642940 SYMBOL
+// SYNTHETIC: GAMEMD 0x00642930 SYMBOL
 // _$E35
-
+// SYNTHETIC: GAMEMD 0x00642940 SYMBOL
+// _$E38
 ProgressScreenClass Progress;
 
 // SYNTHETIC: GAMEMD 0x00642960 SYMBOL
-// _$E38
+// _$E41
 // SYNTHETIC: GAMEMD 0x00642980 SYMBOL
-// _$E98
+// _$E91
 // SYNTHETIC: GAMEMD 0x006429A0 SYMBOL
-// _$E96
+// _$E89
 // FUNCTION: GAMEMD 0x006429E0
 // ProgressScreenClass::ProgressScreenClass
 ProgressScreenClass::ProgressScreenClass(void) :
@@ -202,7 +198,7 @@ ColorScheme * ProgressScreenClass::Player_Scheme(int index)
 
 // FUNCTION: GAMEMD 0x00642C20
 // ProgressScreenClass::Set_Graphic_Data
-void ProgressScreenClass::Set_Graphic_Data(char const * progbar, char const * background, int string)
+void ProgressScreenClass::Set_Graphic_Data(char const * progbar, char const * background, ConvertClass * drawer)
 {
 	if (progbar != 0) {
 		if (Buffer != 0) {
@@ -218,7 +214,7 @@ void ProgressScreenClass::Set_Graphic_Data(char const * progbar, char const * ba
 				Background = (int)background;
 				Load_Title_Page(background, false);
 			}
-			Field74 = string;
+			GraphicDrawer = drawer;
 		}
 	}
 }
@@ -275,7 +271,7 @@ void ProgressScreenClass::Dialog_Size(int * width, int * height)
 // Font_Cell_Size
 void __fastcall Font_Cell_Size(int * width, int * height)
 {
-	BitFont * font = FUN_004A60D0(0x46);
+	BitFont * font = Font_From_TPF((TextPrintType)0x46);
 	wchar_t text[16];
 	for (int i = 0; i < 15; i++) {
 		text[i] = *Narrow_To_Wide("W");
@@ -386,8 +382,8 @@ void ProgressScreenClass::Draw_Bar(Point2D pos, double ratio, Surface * surface,
 	} else {
 		drawer = (ConvertClass *)scheme->Converter;
 	}
-	if (Field74 != 0) {
-		drawer = (ConvertClass *)Field74;
+	if (GraphicDrawer != 0) {
+		drawer = GraphicDrawer;
 	}
 	if (Field71) {
 		RGBClass color = scheme->HSV;
@@ -488,10 +484,10 @@ void ProgressScreenClass::Display_Progress(Point2D xpt)
 	if (IsActive && Buffer != 0) {
 		Point2D pt;
 		if (Dialog != 0) {
-			Rect rect;
+			RECT rect;
 			HWND item = GetDlgItem((HWND)Dialog, 0x639);
-			OwnerDraw_GetRectangle(item, &rect);
-			pt = Point2D(rect.X, rect.Y);
+			Get_Display_Rect(item, &rect);
+			pt = Point2D(rect.left, rect.top);
 			Draw_Bar(pt, Get_Current_Progress(0), AlternateSurface, 0);
 			return;
 		}
@@ -504,7 +500,7 @@ void ProgressScreenClass::Display_Progress(Point2D xpt)
 			ColorScheme * scheme;
 			if (Session.Type == 0) {
 				if (name == 0) {
-					name = DAT_00887734;
+					name = L"";
 				}
 				scheme = Side_Scheme();
 			} else {
@@ -520,7 +516,7 @@ void ProgressScreenClass::Display_Progress(Point2D xpt)
 				Draw_Player(scheme, Session.Players[i]->Name, &pt, i, Field70);
 			}
 		}
-		FUN_004F4780(true, HiddenSurface, false);
+		Update_Visible_Surface(true, HiddenSurface, false);
 	}
 }
 
@@ -593,8 +589,8 @@ void ProgressScreenClass::Clear_Dialog(void)
 }
 
 // FUNCTION: GAMEMD 0x00643E80
-// ProgressNotifier::Set_Callback
-void ProgressNotifier::Set_Callback(INoticeSink * callback)
+// ProgressScreenClass::Set_Callback
+void ProgressScreenClass::Set_Callback(INoticeSink * callback)
 {
 	Callback = callback;
 }

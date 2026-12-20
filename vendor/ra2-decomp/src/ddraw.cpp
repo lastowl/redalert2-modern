@@ -18,12 +18,21 @@
 // SYNTHETIC: GAMEMD 0x004A3C10 SYMBOL
 // _$E2
 
+bool WindowedMode;
+
 static PALETTEENTRY PaletteEntries[256];
 
 static LPDIRECTDRAWPALETTE	PalettePtr;
 
 static bool CanVblankSync = true;
+
+LPDIRECTDRAW DirectDrawObject = NULL;
 static bool FirstPaletteSet = false;
+LPDIRECTDRAWSURFACE PaletteSurface = NULL;
+bool SurfacesRestored = false;
+int VideoModeWidth = 0;
+int VideoModeHeight = 0;
+int VideoModeBitsPerPixel = 0;
 
 int (*DirectDrawErrorHandler)(HRESULT error) = NULL;
 
@@ -562,7 +571,6 @@ int * EnumDisplayModes(DWORD minw, DWORD minh, DWORD maxw, DWORD maxh, DWORD bit
 
 // TEMPLATE: GAMEMD 0x004A4AD0
 // ?Clear@?$DynamicVectorClass@PAU_DDSURFACEDESC@@@@UAEXXZ
-template class DynamicVectorClass<DDSURFACEDESC *>;
 
 // TEMPLATE: GAMEMD 0x004A4B00
 // ?ID@?$DynamicVectorClass@PAU_DDSURFACEDESC@@@@UAEHPBQAU_DDSURFACEDESC@@@Z
@@ -599,3 +607,5 @@ template class DynamicVectorClass<DDSURFACEDESC *>;
 
 // TEMPLATE: GAMEMD 0x004A4E30
 // ??0?$VectorClass@PAU_DDSURFACEDESC@@@@QAE@HPBQAU_DDSURFACEDESC@@@Z
+
+unsigned char CurrentPalette[768];

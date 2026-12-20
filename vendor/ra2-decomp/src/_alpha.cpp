@@ -5,12 +5,16 @@
 
 #include "always.h"
 
-#include "_alpha.h"
+#include "alphalighting.h"
+
+class ABuffer;
+
+unsigned char DAT_00816844 = 1;
 
 // SYNTHETIC: GAMEMD 0x0040AD60 SYMBOL
-// _$E8
+// _$E5
 // SYNTHETIC: GAMEMD 0x0040AD80 SYMBOL
-// _$E6
+// _$E3
 AlphaLightingRemapInitClass AlphaLightingRemapInit;
 
 ABuffer * AlphaBuffer;

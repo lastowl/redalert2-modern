@@ -12,6 +12,7 @@
 #include "foot.h"
 #include "globals.h"
 #include "notify.h"
+#include "tracker.h"
 #include "swizzle.h"
 #include "_map.h"
 #include "cell.h"
@@ -25,7 +26,6 @@
 #include "scenario.h"
 #include <new.h>
 
-namespace Unsorted { extern bool ScenarioStarted; }
 
 // SYNTHETIC: GAMEMD 0x00628F80 SYMBOL
 // _$E2
@@ -54,11 +54,11 @@ namespace Unsorted { extern bool ScenarioStarted; }
 // SYNTHETIC: GAMEMD 0x00629150 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00629170 SYMBOL
-// _$E47
+// _$E46
 // SYNTHETIC: GAMEMD 0x00629190 SYMBOL
-// _$E129
+// _$E122
 // SYNTHETIC: GAMEMD 0x006291D0 SYMBOL
-// _$E127
+// _$E120
 DynamicVectorClass<ParasiteClass *> Parasites;
 
 // FUNCTION: GAMEMD 0x00629210
@@ -119,7 +119,7 @@ void ParasiteClass::Clear_Grapple(void)
 		GrappleAnim = NULL;
 	}
 	if (GrappleAnimGotInvalid) {
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(this);
+		AnimPtrTracker.Delete(this);
 		GrappleAnimGotInvalid = false;
 	}
 }
@@ -131,7 +131,7 @@ HRESULT STDMETHODCALLTYPE ParasiteClass::Load(IStream * stream)
 	if (result >= 0) {
 		new (this) ParasiteClass(NoInitClass());
 		if (GrappleAnim != NULL) {
-			PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+			AnimPtrTracker.Add(this);
 		}
 		Swizzle_Pointer(&Owner);
 		Swizzle_Pointer(&Victim);
@@ -188,8 +188,8 @@ bool ParasiteClass::UpdateGrapple(void)
 			return true;
 		}
 		if (GrappleAnim != NULL) {
-			GrappleAnim->Animation.Set_Rate(128);
-			GrappleAnim->Animation.Set_Stage(GrappleAnimFrame + base + dir.As_Dir8() * 10);
+			GrappleAnim->Set_Rate(128);
+			GrappleAnim->Set_Stage(GrappleAnimFrame + base + dir.As_Dir8() * 10);
 		}
 	}
 	return false;
@@ -224,7 +224,7 @@ void ParasiteClass::UpdateSquid(void)
 					AnimClass * grapple = new AnimClass(type, coord, 0, 1, ShapeFlags_Type(0x600), 0, false);
 					if (grapple != NULL) {
 						GrappleAnim = grapple;
-						PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+						AnimPtrTracker.Add(this);
 					}
 				}
 			}
@@ -387,7 +387,7 @@ void ParasiteClass::Detach(AbstractClass const * target, bool all)
 		return;
 	}
 	if (target == Victim) {
-		if (!Unsorted::ScenarioStarted) {
+		if (!ScenarioActive) {
 			Victim = NULL;
 			return;
 		}
@@ -510,6 +510,32 @@ bool ParasiteClass::CanInfect(FootClass * victim) const
 	}
 }
 
+// FUNCTION: GAMEMD 0x0062A980
+void ParasiteClass::TryInfect(FootClass * target)
+{
+	Clear_Grapple();
+	DamageDeliveryTimer = 0;
+	if (!CanInfect(target)) {
+		if (!Owner->Unlimbo(Map[Owner->LastAdjacencyCell].Center_Coord(), DIR_N)) {
+			Owner->Delete_Me();
+			return;
+		}
+		Owner->vt_entry_48C(false, false, false, NULL);
+		Map.RevealArea3(Coord(Owner->Position), Owner->LastSightRange - 3, Owner->LastSightRange + 2, 0);
+		if (!Owner->HaveMegaMission()) {
+			Owner->Assign_Target(NULL);
+			Owner->Assign_Destination(NULL, true);
+		}
+		Owner->Enter_Idle_Mode(false, true);
+		return;
+	}
+	Coord position;
+	position = Coord(target->Position);
+	Owner->Locomotion->Force_Track(-1, position);
+	target->ParasiteEatingMe = Owner;
+	Victim = target;
+}
+
 // FUNCTION: GAMEMD 0x0062AB40
 bool ParasiteClass::CanExistOnVictimCell(void) const
 {
@@ -628,7 +654,6 @@ RTTIType ParasiteClass::Fetch_RTTI(void) const
 
 // TEMPLATE: GAMEMD 0x0062B070
 // ?Clear@?$DynamicVectorClass@PAVParasiteClass@@@@UAEXXZ
-template class DynamicVectorClass<ParasiteClass *>;
 
 // TEMPLATE: GAMEMD 0x0062B0A0
 // ?ID@?$DynamicVectorClass@PAVParasiteClass@@@@UAEHPBQAVParasiteClass@@@Z
@@ -659,33 +684,6 @@ template class DynamicVectorClass<ParasiteClass *>;
 
 // SYNTHETIC: GAMEMD 0x0062B330
 // ??_G?$VectorClass@PAVParasiteClass@@@@UAEPAXI@Z
-template class VectorClass<ParasiteClass *>;
 
 // SYNTHETIC: GAMEMD 0x0062B380
 // ??_G?$DynamicVectorClass@PAVParasiteClass@@@@UAEPAXI@Z
-
-// FUNCTION: GAMEMD 0x0062A980
-void ParasiteClass::TryInfect(FootClass * target)
-{
-	Clear_Grapple();
-	DamageDeliveryTimer = 0;
-	if (!CanInfect(target)) {
-		if (!Owner->Unlimbo(Map[Owner->LastAdjacencyCell].Center_Coord(), DIR_N)) {
-			Owner->Delete_Me();
-			return;
-		}
-		Owner->vt_entry_48C(false, false, false, NULL);
-		Map.RevealArea3(Coord(Owner->Position), Owner->LastSightRange - 3, Owner->LastSightRange + 2, 0);
-		if (!Owner->HaveMegaMission()) {
-			Owner->Assign_Target(NULL);
-			Owner->Assign_Destination(NULL, true);
-		}
-		Owner->Enter_Idle_Mode(false, true);
-		return;
-	}
-	Coord position;
-	position = Coord(target->Position);
-	Owner->Locomotion->Force_Track(-1, position);
-	target->ParasiteEatingMe = Owner;
-	Victim = target;
-}

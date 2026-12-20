@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "geometry.h"
 #include "theme.h"
 #include "ccfile.h"
 #include "ccini.h"
@@ -15,7 +16,6 @@
 #include "houstype.h"
 #include "incdec.h"
 #include "session.h"
-#include "geometry.h"
 #include "house.h"
 #include "scenario.h"
 #include "vector.h"
@@ -25,43 +25,41 @@
 #include <stdlib.h>
 
 // SYNTHETIC: GAMEMD 0x00720230 SYMBOL
-// _$E37
+// _$E2
 // SYNTHETIC: GAMEMD 0x00720260 SYMBOL
-// _$E40
+// _$E5
 // SYNTHETIC: GAMEMD 0x00720280 SYMBOL
-// _$E43
+// _$E8
 // SYNTHETIC: GAMEMD 0x007202A0 SYMBOL
-// _$E46
+// _$E11
 // SYNTHETIC: GAMEMD 0x007202C0 SYMBOL
-// _$E49
+// _$E14
 // SYNTHETIC: GAMEMD 0x007202E0 SYMBOL
-// _$E52
+// _$E17
 // SYNTHETIC: GAMEMD 0x00720300 SYMBOL
-// _$E55
+// _$E20
 // SYNTHETIC: GAMEMD 0x00720340 SYMBOL
-// _$E58
+// _$E23
 // SYNTHETIC: GAMEMD 0x00720370 SYMBOL
-// _$E61
+// _$E26
 // SYNTHETIC: GAMEMD 0x007203A0 SYMBOL
-// _$E64
+// _$E29
 // SYNTHETIC: GAMEMD 0x007203D0 SYMBOL
-// _$E67
+// _$E32
 // SYNTHETIC: GAMEMD 0x007203E0 SYMBOL
-// _$E70
+// _$E35
 // SYNTHETIC: GAMEMD 0x00720400 SYMBOL
-// _$E73
+// _$E38
 // SYNTHETIC: GAMEMD 0x00720420 SYMBOL
-// _$E15
+// _$E54
 
 
 extern int FUN_00407000(void);
 extern AudioDevice * AudioGetDevice(void);
-extern int __fastcall FUN_004790A0(int timeout);
-extern void __cdecl FUN_004068E0(char const * format, ...);
-extern char DAT_00889F64[];
-extern char DAT_00B0F1F8[];
-extern bool DAT_00A8ED64;
-extern bool DAT_0089E3A0;
+#include "cd.h"
+extern void __cdecl DebugString(char const * format, ...);
+char DAT_00B0F1F8[_MAX_FNAME + _MAX_EXT];
+extern bool Debug_Quiet;
 extern AudioAttribs * AudioScoreAttribs;
 extern AudioAttribs * AudioFadeAttribs;
 
@@ -84,7 +82,7 @@ bool ThemeControl::Fill_In(CCINIClass & ini)
 {
 	ini.Reset();
 	if (ini.Is_Present(Name)) {
-		ini.Get_String(Name, "Sound", DAT_00889F64, Sound, sizeof(Sound));
+		ini.Get_String(Name, "Sound", "", Sound, sizeof(Sound));
 		char * ptr = Sound;
 		while (*ptr == '$' || *ptr == '#') {
 			ptr++;
@@ -109,7 +107,7 @@ void ThemeClass::Init_Themes(CCINIClass & ini)
 	int count = ini.Entry_Count("Themes");
 	for (int i = 0; i < count; i++) {
 		char name[32];
-		if (ini.Get_String("Themes", ini.Get_Entry("Themes", i), DAT_00889F64, name, sizeof(name))) {
+		if (ini.Get_String("Themes", ini.Get_Entry("Themes", i), "", name, sizeof(name))) {
 
 			ThemeType theme = From_Name(name);
 			if (theme == THEME_NONE) {
@@ -155,7 +153,7 @@ void ThemeClass::Scan(void)
 {
 	char name[512];
 
-	if (ScoresPresent && FUN_00407000() && !DAT_00A8ED64) {
+	if (ScoresPresent && FUN_00407000() && !Debug_Quiet) {
 		for (ThemeType theme = THEME_FIRST; theme < Themes.Count(); theme++) {
 			_makepath(name, NULL, NULL, Themes[theme]->Sound, ".WAV");
 			CCFileClass file(name);
@@ -207,12 +205,12 @@ wchar_t const * ThemeClass::Full_Name(ThemeType theme) const
 // FUNCTION: GAMEMD 0x007209D0
 void ThemeClass::AI(void)
 {
-	if (FUN_00407000() && !DAT_00A8ED64) {
+	if (FUN_00407000() && !Debug_Quiet) {
 		if (ScoresPresent && Volume > 0 && !Still_Playing()) {
 			if (Pending != THEME_NONE && Pending != THEME_QUIET && !ScenarioInit) {
 				if (Pending == THEME_PICK_ANOTHER) {
 					Pending = Next_Song(Score);
-					FUN_004068E0("Theme::AI(Next song = %d)\n", Pending);
+					DebugString("Theme::AI(Next song = %d)\n", Pending);
 				}
 				Play_Song(Pending);
 				Pending = THEME_PICK_ANOTHER;
@@ -261,12 +259,12 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
 void ThemeClass::Queue_Song(ThemeType theme)
 {
 	if (!ScoresPresent) return;
-	if (!FUN_00407000() || DAT_00A8ED64) return;
+	if (!FUN_00407000() || Debug_Quiet) return;
 
 	Pending = theme;
 	if (theme == THEME_NONE || theme == THEME_PICK_ANOTHER || theme == Score) return;
 
-	FUN_004068E0("Theme::QueueSong(%d)\n", theme);
+	DebugString("Theme::QueueSong(%d)\n", theme);
 	if (Still_Playing() == true) {
 		if (Stream) AudioStreamerFadeOut(Stream);
 		IsFading = true;
@@ -276,14 +274,14 @@ void ThemeClass::Queue_Song(ThemeType theme)
 // FUNCTION: GAMEMD 0x00720BB0
 int ThemeClass::Play_Song(ThemeType theme)
 {
-	if (ScoresPresent && FUN_00407000() && !DAT_00A8ED64) {
+	if (ScoresPresent && FUN_00407000() && !Debug_Quiet) {
 		if (Still_Playing() && Score == theme) return(Current);
 		Stop(false);
 		IsFading = false;
 		if (theme != THEME_NONE && theme != THEME_QUIET) {
 			if (theme > THEME_NONE && Volume > 0) {
 				Score = theme;
-				int cd = DAT_0089E3A0 ? 0 : FUN_004790A0(0);
+				int cd = CD::Is_Override_Swap() ? 0 : CD::Get_Current_Disk(0);
 				if (Stream && cd > -1) {
 					AudioStreamerPlayWAV(Stream, Theme_File_Name(theme), 1);
 					Current = theme;
@@ -293,7 +291,7 @@ int ThemeClass::Play_Song(ThemeType theme)
 						Theme.Queue_Song(theme);
 					}
 				}
-				FUN_004068E0("Theme::PlaySong(%d) - %s\n", Score, IsRepeat == true || Themes[theme]->Repeat == true ? "Repeating" : "Playing");
+				DebugString("Theme::PlaySong(%d) - %s\n", Score, IsRepeat == true || Themes[theme]->Repeat == true ? "Repeating" : "Playing");
 				if (IsRepeat == true || Themes[theme]->Repeat == true) {
 					Pending = theme;
 				}
@@ -312,7 +310,7 @@ char const * ThemeClass::Theme_File_Name(ThemeType theme)
 		_makepath(DAT_00B0F1F8, NULL, NULL, Themes[theme]->Sound, ".WAV");
 		return(DAT_00B0F1F8);
 	}
-	return(DAT_00889F64);
+	return("");
 }
 
 // FUNCTION: GAMEMD 0x00720E50
@@ -334,13 +332,13 @@ void ThemeClass::Fade_Stream(void)
 // FUNCTION: GAMEMD 0x00720EA0
 void ThemeClass::Stop(bool fade)
 {
-	if (ScoresPresent && FUN_00407000() && !DAT_00A8ED64 && Current != -1) {
+	if (ScoresPresent && FUN_00407000() && !Debug_Quiet && Current != -1) {
 		if (fade && Still_Playing() == true) {
-			FUN_004068E0("Theme::Stop(%d) - Fading\n", Score);
+			DebugString("Theme::Stop(%d) - Fading\n", Score);
 			if (Stream) AudioStreamerFadeOut(Stream);
 			IsFading = true;
 		} else {
-			FUN_004068E0("Theme::Stop(%d)\n", Score);
+			DebugString("Theme::Stop(%d)\n", Score);
 			if (Stream) AudioStreamerStop(Stream);
 		}
 		Current = -1;
@@ -352,8 +350,8 @@ void ThemeClass::Stop(bool fade)
 // FUNCTION: GAMEMD 0x00720F70
 void ThemeClass::Suspend(void)
 {
-	if (ScoresPresent && FUN_00407000() && !DAT_00A8ED64 && Current != -1) {
-		FUN_004068E0("Theme::Suspend(%d)\n", Score);
+	if (ScoresPresent && FUN_00407000() && !Debug_Quiet && Current != -1) {
+		DebugString("Theme::Suspend(%d)\n", Score);
 		if (Stream) AudioStreamerStop(Stream);
 		Current = -1;
 		Pending = Score;
@@ -452,7 +450,6 @@ void ThemeClass::Set_Volume(int volume)
 
 // TEMPLATE: GAMEMD 0x007212B0
 // ?Clear@?$DynamicVectorClass@PAUThemeControl@@@@UAEXXZ
-template class DynamicVectorClass<ThemeControl *>;
 
 // TEMPLATE: GAMEMD 0x007212E0
 // ?ID@?$DynamicVectorClass@PAUThemeControl@@@@UAEHPBQAUThemeControl@@@Z
@@ -466,4 +463,3 @@ template class DynamicVectorClass<ThemeControl *>;
 // SYNTHETIC: GAMEMD 0x007213E0
 // ??_G?$DynamicVectorClass@PAUThemeControl@@@@UAEPAXI@Z
 
-template class VectorClass<ThemeControl *>;

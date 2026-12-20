@@ -4,9 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "coopcamp.h"
-#include "globals.h"
 #include "goptions.h"
 #include "house.h"
 #include "scenario.h"
@@ -48,10 +48,12 @@
 // SYNTHETIC: GAMEMD 0x0046D2F0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0046D310 SYMBOL
-// _$E55
+// _$E49
 
-extern int DAT_0089E050;
-extern int DAT_0081B1E8;
+int DAT_0089E050;
+char * CampScoreHostPCX = "wolhost.pcx";
+char * CampScoreAcceptPCX = "wolacpt.pcx";
+int DAT_0081B1E8 = -1;
 
 #include "campaignscore.h"
 
@@ -85,7 +87,7 @@ void __fastcall FUN_0046D360(wchar_t * buffer, int seconds)
 
 bool __fastcall FUN_005E93F0(NodeNameType * slot);
 bool __fastcall Is_AI_Entry(NodeNameType * slot);
-extern bool DAT_0089E000[8];
+bool DAT_0089E000[8];
 
 // FUNCTION: GAMEMD 0x0046D400
 void __fastcall FUN_0046D400(int count)
@@ -136,7 +138,7 @@ extern NodeNameType * LobbyWaitingEntry;
 extern NodeNameType * LobbyObserverEntry;
 
 bool Is_Host(void);
-void __cdecl FUN_004068E0(char const * format, ...);
+#include "dbgprint.h"
 char * __fastcall FUN_007350C0(wchar_t const * text);
 HWND WS_Find_Dialog(int id);
 
@@ -147,7 +149,7 @@ void FUN_0046D4A0(void)
 	packet.Command = (NetCommandType)0x32;
 	strcpy(packet.Name, Session.Handle);
 	if (Is_Host()) {
-		FUN_004068E0("Sending Campaign Options...\n");
+		DebugString("Sending Campaign Options...\n");
 		packet.CampaignOptions.Difficulty = (char)Options.CampDifficulty;
 		for (int i = 0; i < 8; i++) {
 			if (Session.Slots[i] != NULL && Session.Slots[i] != LobbyOpenEntry && Session.Slots[i] != LobbyClosedEntry) {
@@ -158,13 +160,13 @@ void FUN_0046D4A0(void)
 				packet.CampaignOptions.Color[i] = packet.CampaignOptions.Country[i] = packet.CampaignOptions.Start[i] = -1;
 			}
 			char * name = FUN_007350C0(Session.Slots[i]->Name);
-			FUN_004068E0("Player %i %s: Start %i, Country %i, Color %i\n", i, name, packet.CampaignOptions.Start[i], packet.CampaignOptions.Country[i], packet.CampaignOptions.Color[i]);
+			DebugString("Player %i %s: Start %i, Country %i, Color %i\n", i, name, packet.CampaignOptions.Start[i], packet.CampaignOptions.Country[i], packet.CampaignOptions.Color[i]);
 			packet.CampaignOptions.AICountry[i] = Session.Options.AISlots.Countries[i];
 			packet.CampaignOptions.AIColor[i] = Session.Options.AISlots.Colors[i];
 			packet.CampaignOptions.AIDifficulty[i] = Session.Options.AISlots.Difficulties[i];
 			packet.CampaignOptions.AIStart[i] = Session.Options.AISlots.Starts[i];
 			packet.CampaignOptions.AIAlly[i] = Session.Options.AISlots.Allies[i];
-			FUN_004068E0("AI %i: Difficulty %i, Country %i, Color %i, Start %i, Ally %i\n", i, packet.CampaignOptions.AIDifficulty[i], packet.CampaignOptions.AICountry[i], packet.CampaignOptions.AIColor[i], packet.CampaignOptions.AIStart[i], packet.CampaignOptions.AIAlly[i]);
+			DebugString("AI %i: Difficulty %i, Country %i, Color %i, Start %i, Ally %i\n", i, packet.CampaignOptions.AIDifficulty[i], packet.CampaignOptions.AICountry[i], packet.CampaignOptions.AIColor[i], packet.CampaignOptions.AIStart[i], packet.CampaignOptions.AIAlly[i]);
 		}
 		for (int j = 1; j < 8; j++) {
 			if (Session.Slots[j] != NULL && FUN_005E93F0(Session.Slots[j])) {
@@ -180,7 +182,7 @@ bool FUN_0046D650(void)
 {
 	bool changed = false;
 	if (Session.GPacket.Command == 0x32) {
-		FUN_004068E0("Decoding Campaign Options...\n");
+		DebugString("Decoding Campaign Options...\n");
 		int difficulty = Session.GPacket.CampaignOptions.Difficulty;
 		if (Options.CampDifficulty != difficulty) {
 			changed = true;
@@ -212,7 +214,7 @@ bool FUN_0046D650(void)
 				Session.Slots[i]->Set_Color(color);
 			}
 			char * name = FUN_007350C0(Session.Slots[i]->Name);
-			FUN_004068E0("Player %i %s: Start %i, Country %i, Color %i\n", i, name, Session.Slots[i]->Get_Start(), Session.Slots[i]->Get_Country(), Session.Slots[i]->Get_Color());
+			DebugString("Player %i %s: Start %i, Country %i, Color %i\n", i, name, Session.Slots[i]->Get_Start(), Session.Slots[i]->Get_Country(), Session.Slots[i]->Get_Color());
 			if (Session.Options.AISlots.Countries[i] != Session.GPacket.CampaignOptions.AICountry[i]) {
 				changed = true;
 			}
@@ -233,7 +235,7 @@ bool FUN_0046D650(void)
 				changed = true;
 			}
 			Session.Options.AISlots.Allies[i] = Session.GPacket.CampaignOptions.AIAlly[i];
-			FUN_004068E0("AI %i: Difficulty %i, Country %i, Color %i, Start %i, Ally %i\n", i, Session.Options.AISlots.Difficulties[i], Session.Options.AISlots.Countries[i], Session.Options.AISlots.Colors[i], Session.Options.AISlots.Starts[i], Session.Options.AISlots.Allies[i]);
+			DebugString("AI %i: Difficulty %i, Country %i, Color %i, Start %i, Ally %i\n", i, Session.Options.AISlots.Difficulties[i], Session.Options.AISlots.Countries[i], Session.Options.AISlots.Colors[i], Session.Options.AISlots.Starts[i], Session.Options.AISlots.Allies[i]);
 		}
 	}
 	return changed;
@@ -326,7 +328,7 @@ void CampaignScoreClass::FUN_0046DA70(void)
 	int count = Houses.Count();
 	for (int i = 0; i < count; i++) {
 		HouseClass * house = Houses[i];
-		if (house && house->Class->IsMultiplayPassive != true && house->FUN_0050B730()) {
+		if (house && house->Class->IsMultiplayPassive != true && house->Is_Human_Player()) {
 			int index = Session.NumScores++;
 			Session.Score[index].Wins = 0;
 			wcscpy(Session.Score[index].Name, house->UIName);
@@ -358,7 +360,7 @@ void CampaignScoreClass::FUN_0046DA70(void)
 				Session.Score[index].Score[0] += house->PointTotal;
 			}
 			char const * result = Session.Score[index].Wins > 0 ? "Winner" : "Loser";
-			FUN_004068E0("%s: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
+			DebugString("%s: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
 				Session.Score[index].Name, result, Session.Score[index].Scheme, Session.Score[index].Lost[0], Session.Score[index].Kills[0], Session.Score[index].Built[0], Session.Score[index].Score[0]);
 		}
 	}
@@ -540,16 +542,13 @@ static int DAT_0081B1EC[8][6] = {
 	{ 0x782, 0x784, 0x786, 0x788, 0x78a, 0x70b },
 };
 
-extern bool DAT_0089E05C;
-extern bool DAT_0089E05D;
-extern bool DAT_0089E04C;
-extern bool DAT_0089E0A0;
-extern bool DAT_0089E0A1;
-extern bool DAT_0089E0A2;
-extern int DAT_007EEF2C;
-extern int DAT_007EEF44;
-extern wchar_t const DAT_00887734[];
-
+bool DAT_0089E05C;
+bool DAT_0089E05D;
+bool DAT_0089E04C;
+bool DAT_0089E0A0;
+bool DAT_0089E0A1;
+bool DAT_0089E0A2;
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 }
@@ -563,7 +562,7 @@ unsigned int __fastcall Compute_Name_CRC_W(wchar_t * name);
 void __fastcall Set_Slot_Country(HWND dialog, int combo);
 void __fastcall FUN_005E9C00(HWND dialog, int combo);
 void __fastcall Set_Slot_Color(HWND dialog, int combo);
-void __fastcall FUN_0046F600(HWND dialog);
+static void __fastcall FUN_0046F600(HWND dialog);
 void __fastcall FUN_0046F6D0(HWND dialog);
 void __fastcall FUN_0046F8F0(HWND dialog);
 void __fastcall FUN_0046FAC0(HWND dialog);
@@ -628,7 +627,7 @@ inline void _Send_Message(HWND window, int printcolor, int color)
 	message[111] = 0;
 	int len = wcslen(message);
 	item = GetDlgItem(window, 0x540);
-	SendMessage(item, 0x4b2, 0, (LPARAM)DAT_00887734);
+	SendMessage(item, 0x4b2, 0, (LPARAM)L"");
 	InvalidateRect(window, NULL, TRUE);
 
 	if (len > 2) {
@@ -788,7 +787,7 @@ BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 				case 0x540:
 					Limit_Name_Text((HWND)lparam);
 					if (HIWORD(wparam) == EN_MAXTEXT) {
-						_Send_Message(window, DAT_007EEF44, DAT_007EEF2C);
+						_Send_Message(window, ColorMe, ColorUser);
 					}
 					break;
 
@@ -945,7 +944,7 @@ int __fastcall FUN_0046F5E0(int index)
 }
 
 // FUNCTION: GAMEMD 0x0046F600
-inline void __fastcall FUN_0046F600(HWND dialog)
+static void __fastcall FUN_0046F600(HWND dialog)
 {
 	for (int i = 0; i < 8; i++) {
 		int id = FUN_0046F5E0(i);
@@ -1059,10 +1058,8 @@ int __fastcall FUN_0046F880(int index)
 }
 
 #include "srfcache.h"
-extern char * DAT_0081B1E0;
-extern char * DAT_0081B1E4;
 void __fastcall FUN_004E49A0(HWND dialog, int combo, int value);
-void __fastcall Select_Color_Combo(HWND dialog, int combo, int value);
+void __fastcall Select_Start_Combo(HWND dialog, int combo, int value);
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus);
@@ -1086,26 +1083,11 @@ void __fastcall FUN_0046F8F0(HWND dialog)
 	}
 }
 
-inline void _Set_Image(HWND item, int i, Surface * first, Surface * second)
-{
-	if (item != NULL) {
-		if (DAT_0089E000[i]) {
-			if (i == 0) {
-				FUN_00603D30(item, first);
-			} else {
-				FUN_00603D30(item, second);
-			}
-		} else {
-			FUN_00603D30(item, NULL);
-		}
-	}
-}
-
 // FUNCTION: GAMEMD 0x0046FA20
 void __fastcall FUN_0046FA20(HWND dialog)
 {
-	Surface * first = SurfaceCache.GetSurface(DAT_0081B1E0, NULL);
-	Surface * second = SurfaceCache.GetSurface(DAT_0081B1E4, NULL);
+	Surface * first = SurfaceCache.GetSurface(CampScoreHostPCX, NULL);
+	Surface * second = SurfaceCache.GetSurface(CampScoreAcceptPCX, NULL);
 	for (int i = 0; i < 8; i++) {
 		if (Session.Slots[i] != NULL && FUN_005E93F0(Session.Slots[i])) {
 			int id;
@@ -1116,7 +1098,18 @@ void __fastcall FUN_0046FA20(HWND dialog)
 			} else {
 				continue;
 			}
-			_Set_Image(GetDlgItem(dialog, id), i, first, second);
+			HWND item = GetDlgItem(dialog, id);
+			if (item != NULL) {
+				if (DAT_0089E000[i]) {
+					if (i == 0) {
+						FUN_00603D30(item, first);
+					} else {
+						FUN_00603D30(item, second);
+					}
+				} else {
+					FUN_00603D30(item, NULL);
+				}
+			}
 		}
 	}
 }
@@ -1126,7 +1119,7 @@ void __fastcall FUN_0046FAC0(HWND dialog)
 {
 	for (int i = 0; i < 8; i++) {
 		int combo = FUN_004E4E60(i);
-		Select_Color_Combo(dialog, combo, FUN_0046F880(i));
+		Select_Start_Combo(dialog, combo, FUN_0046F880(i));
 	}
 }
 
@@ -1149,14 +1142,14 @@ void __fastcall FUN_0046FB50(HWND dialog)
 	}
 }
 
-bool FUN_005DAF20(void);
+bool Net2Callback(void);
 bool WOL_Wait_Callback(void);
 
 // FUNCTION: GAMEMD 0x0046FBD0
 bool Campaign_Score_Service(void)
 {
 	if (Session.Type == GAME_IPX) {
-		return FUN_005DAF20();
+		return Net2Callback();
 	}
 	if (Session.Type == GAME_INTERNET) {
 		return WOL_Wait_Callback();
@@ -1165,14 +1158,12 @@ bool Campaign_Score_Service(void)
 	return false;
 }
 
-extern int DAT_0089E054;
-extern int DAT_0089E058;
-extern wchar_t DAT_0089E060[];
+int DAT_0089E054;
+int DAT_0089E058;
+wchar_t DAT_0089E060[32];
 BOOL CALLBACK FUN_0046DFD0(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void __fastcall FUN_0072D300(int side);
 void FUN_0072D350(void);
-void __fastcall FUN_00543080(IPXManagerClass * ipx);
-void __fastcall FUN_00543090(IPXManagerClass * ipx);
 void Windows_Message_Handler(void);
 bool __fastcall Process_Global_Packet(GlobalPacketType * packet, IPXAddressClass * address);
 unsigned int __fastcall Compute_Name_CRC_W(wchar_t * name);
@@ -1180,7 +1171,6 @@ void __cdecl PMessagePrintf(int color, wchar_t const * text, ...);
 
 namespace UI {
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 }
 
@@ -1203,14 +1193,14 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 	FUN_0072D300(Scen->PlayerSideIndex);
 	Darken_Surface(NULL, true);
 	if (Session.Type == GAME_INTERNET) {
-		FUN_00543080(&Ipx);
+		Ipx.Global_Channel_Clear_FieldC8();
 	}
 
 	HWND dialog = UI::BeginDialog(0xbc6, FUN_0046DFD0, 0);
 	int result = 0;
 	if (dialog != NULL) {
 		SetWindowLong(dialog, DWL_USER, (LONG)&result);
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 		while (result == 0 || result == 1) {
 			Windows_Message_Handler();
 			if (result == 1) {
@@ -1236,7 +1226,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 					}
 					_Send_To_Players((NetCommandType)0x34);
 					Session.MPGameMode->vt_entry_68();
-					Session.FUN_0069B8C0();
+					Session.Assign_Random_Choices();
 					DAT_0089E058++;
 					FUN_0046D4A0();
 				}
@@ -1277,7 +1267,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 				if (Is_Host() && FUN_0046D460() && a7) {
 					_Send_To_Players((NetCommandType)0x34);
 					Session.MPGameMode->vt_entry_68();
-					Session.FUN_0069B8C0();
+					Session.Assign_Random_Choices();
 					DAT_0089E058++;
 					FUN_0046D4A0();
 				}
@@ -1378,15 +1368,15 @@ void CampaignScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, int a
 		Darken_Surface(NULL, true);
 	}
 	if (Session.Type == GAME_INTERNET) {
-		FUN_00543090(&Ipx);
+		Ipx.Global_Channel_Set_FieldC8();
 	}
 	FUN_0072D350();
 }
 
 extern MPlayerScoreType * DAT_0089DFE0[];
-extern int DAT_0089E008;
-extern int DAT_0089E020;
-extern int DAT_0089DFD4;
+int DAT_0089E008;
+int DAT_0089E020;
+int DAT_0089DFD4;
 
 class CampaignEndScoreClass
 {
@@ -1443,8 +1433,8 @@ namespace OwnerDraw {
 	BOOL CALLBACK SetUserData2(HWND window, LPARAM lparam);
 }
 void __fastcall FUN_00607FD0(HWND window);
-extern wchar_t DAT_0089E0A4[];
-extern int DAT_0089DFC0;
+wchar_t DAT_0089E0A4[32];
+int DAT_0089DFC0;
 
 // FUNCTION: GAMEMD 0x00470D30
 int CALLBACK FUN_00470D30(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -1611,3 +1601,7 @@ void CampaignEndScoreClass::Show(DynamicVectorClass<MPlayerScoreType *> list, in
 
 // SYNTHETIC: GAMEMD 0x00471520
 // ??_GCampaignEndScoreClass@@UAEPAXI@Z
+
+MPlayerScoreType * DAT_0089DF80[MAX_MULTI_NAMES];
+
+MPlayerScoreType * DAT_0089DFE0[MAX_MULTI_NAMES];

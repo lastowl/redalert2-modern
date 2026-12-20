@@ -4,8 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 #include "house.h"
 #include "houstype.h"
 #include "random.h"
@@ -22,33 +22,33 @@
 #include "stringtable.h"
 
 // SYNTHETIC: GAMEMD 0x005C94F0 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x005C9510 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x005C9540 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9510 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x005C9560 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9540 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x005C9580 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9560 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x005C95A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9580 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x005C95C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C95A0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x005C95E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C95C0 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x005C9620 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C95E0 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x005C9650 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9620 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x005C9680 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9650 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x005C96B0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C9680 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x005C96C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C96B0 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x005C96E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005C96C0 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x005C96E0 SYMBOL
+// _$E41
 
 class Surface;
 extern int VideoModeWidth;
@@ -57,14 +57,14 @@ extern int VideoModeHeight;
 extern Surface * HiddenSurface;
 void __fastcall FUN_0072D730(int side);
 void FUN_0072D780(void);
-void __fastcall FUN_0072EAD0(Surface * surface, Rect * rect);
-void __fastcall FUN_004F4780(bool flag, Surface * surface, bool other);
+void __fastcall FUN_0072EAD0(Surface * surface, Rect const * rect);
+void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *rect);
 int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus);
 int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
-extern MPlayerScoreType * DAT_00ABF958[8];
-extern int DAT_00ABF9F4;
-extern int DAT_00ABF9F8;
+MPlayerScoreType * DAT_00ABF958[8];
+int DAT_00ABF9F4;
+int DAT_00ABF9F8;
 
 class MPScoreScreen
 {
@@ -88,10 +88,10 @@ void MPScoreScreen::Present(void)
 	FUN_0072D730(Scen->PlayerSideIndex);
 	Rect rect(0, 0, VideoModeWidth, VideoModeHeight);
 	FUN_0072EAD0(HiddenSurface, &rect);
-	FUN_004F4780(true, HiddenSurface, false);
+	Update_Visible_Surface(true, HiddenSurface, false);
 	FUN_0060D380(0x108, FUN_005C9B10, false);
 	FUN_0072EAD0(HiddenSurface, &rect);
-	FUN_004F4780(true, HiddenSurface, false);
+	Update_Visible_Surface(true, HiddenSurface, false);
 	FUN_0072D780();
 }
 
@@ -119,8 +119,8 @@ void __fastcall FUN_005C9850(HWND dialog, int id, int value)
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
 
-extern HouseClass * DAT_00AC1198;
-void __cdecl FUN_004068E0(char const * format, ...);
+extern HouseClass * ObserverHouse;
+#include "dbgprint.h"
 
 // FUNCTION: GAMEMD 0x005C98A0
 void MP_Tally_Scores(void)
@@ -129,7 +129,7 @@ void MP_Tally_Scores(void)
 	int count = Houses.Count();
 	for (int house = 0; house < count; house++) {
 		HouseClass * hptr = Houses[house];
-		if (!hptr || hptr->Class->IsMultiplayPassive == true || hptr == DAT_00AC1198) {
+		if (!hptr || hptr->Class->IsMultiplayPassive == true || hptr == ObserverHouse) {
 			continue;
 		}
 		int score_index = Session.NumScores++;
@@ -166,7 +166,7 @@ void MP_Tally_Scores(void)
 			int score = Session.Score[score_index].Score[0];
 			Session.Score[score_index].Score[0] = score + score / 2 + Scen->RandomNumber(score / 2, score);
 		}
-		FUN_004068E0("%hs: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
+		DebugString("%hs: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
 			Session.Score[score_index].Name,
 			Session.Score[score_index].Wins > 0 ? "Winner" : "Loser",
 			Session.Score[score_index].Scheme,
@@ -208,9 +208,7 @@ int __cdecl Sort_Scores(void const * a, void const * b)
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 }
-struct OwnerDraw {
-	static void __fastcall GetRectangle(HWND window, RECT * rect);
-};
+#include "windlg.h"
 extern int WestwoodOnline_GameID;
 extern Surface * AlternateSurface;
 void __fastcall FUN_00603D30(HWND item, Surface * surface);
@@ -218,7 +216,7 @@ void __fastcall FUN_0072AA10(Rect * rect, int dx, int dy);
 void __fastcall ODFillRectTrans(Rect * rect, Surface * surface, unsigned short color, int alpha);
 Surface * __fastcall FUN_005CA110(int index);
 
-static const int DAT_0082FD5C[8][5] = {
+static int MPScoreControls[MAX_MULTI_NAMES][5] = {
 	{ 0x411, 0x419, 0x6a3, 0x6a5, 0x6a6 },
 	{ 0x412, 0x41a, 0x6a4, 0x6a7, 0x6a8 },
 	{ 0x413, 0x41b, 0x6a9, 0x6aa, 0x6ab },
@@ -228,8 +226,8 @@ static const int DAT_0082FD5C[8][5] = {
 	{ 0x417, 0x41f, 0x6b5, 0x6b6, 0x6b7 },
 	{ 0x418, 0x420, 0x6b8, 0x6b9, 0x6ba },
 };
-static const int DAT_0082FDFC[2] = { 0x790, 0x791 };
-static const int DAT_0082FE04[8] = { 0x78f, 0x792, 0x793, 0x794, 0x795, 0x796, 0x797, 0x798 };
+static int DAT_0082FDFC[2] = { 0x790, 0x791 };
+static int DAT_0082FE04[8] = { 0x78f, 0x792, 0x793, 0x794, 0x795, 0x796, 0x797, 0x798 };
 
 // FUNCTION: GAMEMD 0x005C9B10
 int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -292,25 +290,25 @@ int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lpara
 				if (item && surface) {
 					FUN_00603D30(item, surface);
 				}
-				int id = DAT_0082FD5C[i][0];
+				int id = MPScoreControls[i][0];
 				wchar_t * name = DAT_00ABF958[i]->Name;
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x4b2, 0, (LPARAM)name);
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
-				id = DAT_0082FD5C[i][1];
+				id = MPScoreControls[i][1];
 				FUN_005C9850(window, id, DAT_00ABF958[i]->Kills[0]);
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
-				id = DAT_0082FD5C[i][2];
+				id = MPScoreControls[i][2];
 				FUN_005C9850(window, id, DAT_00ABF958[i]->Lost[0]);
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
-				id = DAT_0082FD5C[i][3];
+				id = MPScoreControls[i][3];
 				FUN_005C9850(window, id, DAT_00ABF958[i]->Built[0]);
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
-				id = DAT_0082FD5C[i][4];
+				id = MPScoreControls[i][4];
 				FUN_005C9850(window, id, DAT_00ABF958[i]->Score[0]);
 				item = GetDlgItem(window, id);
 				SendMessage(item, 0x498, 0, color);
@@ -325,10 +323,10 @@ int CALLBACK FUN_005C9B10(HWND window, UINT message, WPARAM wparam, LPARAM lpara
 
 		case WM_PAINT:
 			item = GetDlgItem(window, 0x6d2);
-			OwnerDraw::GetRectangle(item, &first);
-			int last_id = DAT_0082FD5C[Session.NumScores - 1][4];
+			Get_Display_Rect(item, &first);
+			int last_id = MPScoreControls[Session.NumScores - 1][4];
 			item = GetDlgItem(window, last_id);
-			OwnerDraw::GetRectangle(item, &last);
+			Get_Display_Rect(item, &last);
 			Rect rect(first.left, first.top, last.right - first.left, last.bottom - first.top);
 			FUN_0072AA10(&rect, -4, -8);
 			ODFillRectTrans(&rect, AlternateSurface, 0, 0x9f);

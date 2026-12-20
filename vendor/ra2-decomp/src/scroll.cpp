@@ -35,52 +35,52 @@
 
 #include <math.h>
 
+extern bool UserInputLocked;
+
 // SYNTHETIC: GAMEMD 0x00692030 SYMBOL
 // _$E2
-
-
 extern FacingType Facing_Between_Points(Point2D const & pt1, Point2D const & pt2);
 extern ObjectClass * __fastcall Best_Selected_Object(Cell const * cell, ObjectClass const * target);
 extern BeaconManagerClass BeaconManager;
 extern bool __fastcall Planning_Left_Press(Point2D point);
 extern bool __stdcall Planning_Left_Up(Point2D point);
-extern void __stdcall Planning_Mouse_Down(int x, int y);
-extern void __stdcall FUN_0063AB00(int x, int y);
+extern void __stdcall Planning_Mouse_Down(Point2D xy);
+extern void __stdcall FUN_0063AB00(Point2D xy);
 extern bool __stdcall Planning_Mouse_Move(int x, int y);
 
 #define SCROLL_DELAY 1
 
 // SYNTHETIC: GAMEMD 0x00692050 SYMBOL
-// _$E100
+// _$E9
 // SYNTHETIC: GAMEMD 0x00692080 SYMBOL
-// _$E103
+// _$E12
 // SYNTHETIC: GAMEMD 0x006920A0 SYMBOL
-// _$E106
+// _$E15
 // SYNTHETIC: GAMEMD 0x006920C0 SYMBOL
-// _$E109
+// _$E18
 // SYNTHETIC: GAMEMD 0x006920E0 SYMBOL
-// _$E112
+// _$E21
 // SYNTHETIC: GAMEMD 0x00692100 SYMBOL
-// _$E115
+// _$E24
 // SYNTHETIC: GAMEMD 0x00692120 SYMBOL
-// _$E118
+// _$E27
 // SYNTHETIC: GAMEMD 0x00692160 SYMBOL
-// _$E121
+// _$E30
 // SYNTHETIC: GAMEMD 0x00692190 SYMBOL
-// _$E124
+// _$E33
 // SYNTHETIC: GAMEMD 0x006921C0 SYMBOL
-// _$E127
+// _$E36
 // SYNTHETIC: GAMEMD 0x006921F0 SYMBOL
-// _$E130
+// _$E39
 // SYNTHETIC: GAMEMD 0x00692200 SYMBOL
-// _$E133
+// _$E42
 // SYNTHETIC: GAMEMD 0x00692220 SYMBOL
-// _$E136
+// _$E45
 
 // SYNTHETIC: GAMEMD 0x00692240 SYMBOL
-// _$E142
+// _$E141
 // SYNTHETIC: GAMEMD 0x00692270 SYMBOL
-// _$E139
+// _$E138
 CDTimerClass<SystemTimerClass> ScrollClass::Counter;
 
 // FUNCTION: GAMEMD 0x00692290
@@ -92,6 +92,13 @@ ScrollClass::ScrollClass(void) :
 	IsEdgeScrollAllowed(true),
 	IsMouseDown(false)
 {
+}
+
+// FUNCTION: GAMEMD 0x006922E0
+void ScrollClass::AI(KeyNumType &input, Point2D const & xy)
+{
+	Scroll_AI();
+	BASECLASS::AI(input, xy);
 }
 
 // FUNCTION: GAMEMD 0x00692300
@@ -382,19 +389,11 @@ void ScrollClass::Scroll_Edge(Point2D const & point)
 }
 
 // SYNTHETIC: GAMEMD 0x00692F20 SYMBOL
-// _$E145
-
-// FUNCTION: GAMEMD 0x006922E0
-void ScrollClass::AI(KeyNumType &input, Point2D const & xy)
-{
-	Scroll_AI();
-	BASECLASS::AI(input, xy);
-}
-
+// _$E144
 // FUNCTION: GAMEMD 0x00692F30
 void ScrollClass::Scroll_AI(void)
 {
-	if (!IgnoreInput) {
+	if (!UserInputLocked) {
 		Point2D tacti = TacticalRect.Top_Left();
 		Point2D mouse = MouseCursor->Get_Mouse_Point();
 		Point2D point = mouse - tacti;
@@ -429,7 +428,7 @@ void ScrollClass::Scroll_AI(void)
 // FUNCTION: GAMEMD 0x00693060
 bool ScrollClass::Is_Scrolling(void) const
 {
-	if (IsMouseDown || IgnoreInput) {
+	if (IsMouseDown || UserInputLocked) {
 		return(true);
 	}
 	if (TacticalMap != NULL && TacticalMap->MoveSpeed != 0) {
@@ -461,7 +460,7 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 		return;
 	}
 
-	if (IgnoreInput != false && message != WM_CAPTURECHANGED) {
+	if (UserInputLocked != false && message != WM_CAPTURECHANGED) {
 		return;
 	}
 
@@ -509,7 +508,7 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 			point.X = pts.x - TacticalRect.X;
 			point.Y = pts.y - TacticalRect.Y;
 
-			Planning_Mouse_Down(point.X, point.Y);
+			Planning_Mouse_Down(point);
 			if (IsMouseDown == false) {
 				if (Resolve_Point(point, cell, coord, object, fog, shadow)) {
 					Map.Mouse_Right_Press(point);
@@ -526,7 +525,7 @@ void ScrollClass::Message_Handler(HWND hwnd, UINT & message, UINT & wParam, LONG
 			pos.X = pts.x - TacticalRect.X;
 			pos.Y = pts.y - TacticalRect.Y;
 
-			FUN_0063AB00(pos.X, pos.Y);
+			FUN_0063AB00(pos);
 			if (IsMouseDown) {
 				Map.Mouse_Right_Release(point);
 				BASECLASS::Abort_Drag_Select();
@@ -732,7 +731,7 @@ void ScrollClass::Mouse_Right_Release(Point2D const & point)
 // FUNCTION: GAMEMD 0x00693880
 void ScrollClass::Mouse_Right_Press(Point2D const & point)
 {
-	if (!IgnoreInput) {
+	if (!UserInputLocked) {
 		BASECLASS::Mouse_Right_Press(point);
 		RightPressPoint = point;
 		IsDragOperation = false;

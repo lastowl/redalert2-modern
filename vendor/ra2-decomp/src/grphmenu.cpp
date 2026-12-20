@@ -4,6 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "keyboard.h"
+#include "surface.h"
 #include "grphmenu.h"
 #include "_keyboar.h"
 #include "_surface.h"
@@ -11,8 +13,7 @@
 #include "globals.h"
 #include "grphmitm.h"
 #include "ini.h"
-#include "keyboard.h"
-#include "msanim.h"
+#include "msbinkanim.h"
 #include "ownrdraw.h"
 #include "theme.h"
 
@@ -42,7 +43,7 @@ GraphicMenuItem * GM_Create_Item_From_INI(Wstring const & name, INIClass const &
 // FUNCTION: GAMEMD 0x004F1CA0
 GraphicMenu * __fastcall _Graphic_Menu(INIClass & ini, Wstring const & name)
 {
-	if (ini.GetSection(name.text()) == NULL) {
+	if (ini.Find_Section(name.text()) == NULL) {
 		return(NULL);
 	}
 	GraphicMenu * menu = new GraphicMenu;
@@ -68,7 +69,7 @@ GraphicMenu * __fastcall _Graphic_Menu(INIClass & ini, Wstring const & name)
 			Wstring bik = buffer + ".BIK";
 			if (CCFileClass(bik).Is_Available(false)) {
 				Rect rect(0, 0, VideoModeWidth, VideoModeHeight);
-				anim = new MSBinkAnim(bik, (int)AlternateSurface, menu->Engine.Get_Anims(), rect, true);
+				anim = new MSBinkAnim(bik, AlternateSurface, menu->Engine.Get_Anims(), rect, true);
 			}
 		}
 		if (anim == NULL) {
@@ -282,7 +283,3 @@ void GraphicMenu::Set_Background_Name(Wstring const & name)
 // ??_G?$DynamicVectorClass@PAVGraphicMenuItem@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x004F2C00
 // ??0?$VectorClass@PAVGraphicMenuItem@@@@QAE@HPBQAVGraphicMenuItem@@@Z
-template class VectorClass<GraphicMenuItem *>;
-template class VectorCursor<GraphicMenuItem *, DynamicVectorClass<GraphicMenuItem *> >;
-template class DynamicVectorClass<GraphicMenuItem *>;
-

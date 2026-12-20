@@ -37,12 +37,22 @@
 #define ListBox_FindString(h, i, s) ((int)SendMessage((h), 0x4c4, (i), (LPARAM)(s)))
 #define ComboBox_GetLBText(h, i, s) ((int)SendMessage((h), 0x4bd, (i), (LPARAM)(s)))
 
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
 // SYNTHETIC: GAMEMD 0x006954C0 SYMBOL
 // _$E9
 static inline int ComboBox_AddString(HWND h, const void *s) { return (int)SendMessage(h, 0x4c2, 0, (LPARAM)s); }
 #define ComboBox_FindString(h, i, s) ((int)SendMessage((h), 0x4b8, (i), (LPARAM)(s)))
 static inline int ComboBox_AddStringA(HWND h, const void *s) { return (int)SendMessage(h, 0x4bc, 0, (LPARAM)s); }
 #define LS(name, line) StringTable::LoadString(name, NULL, "D:\\ra2mdpost\\SerialEd.cpp", line)
+static const char *portname[] = {
+	"TXT_COM1",
+	"TXT_COM2",
+	"TXT_COM3",
+	"TXT_COM4",
+	"TXT_CUSTOM",
+};
+
 static wchar_t const *baudname[] = {
 	L"14400",
 	L"19200",
@@ -53,37 +63,37 @@ static wchar_t const *baudname[] = {
 };
 BOOL CALLBACK Com_Settings_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 // SYNTHETIC: GAMEMD 0x006954E0 SYMBOL
-// _$E33
+// _$E13
 // SYNTHETIC: GAMEMD 0x00695510 SYMBOL
-// _$E36
+// _$E16
 // SYNTHETIC: GAMEMD 0x00695530 SYMBOL
-// _$E39
+// _$E19
 // SYNTHETIC: GAMEMD 0x00695550 SYMBOL
-// _$E42
+// _$E22
 // SYNTHETIC: GAMEMD 0x00695570 SYMBOL
-// _$E45
+// _$E25
 // SYNTHETIC: GAMEMD 0x00695590 SYMBOL
-// _$E48
+// _$E28
 // SYNTHETIC: GAMEMD 0x006955B0 SYMBOL
-// _$E51
+// _$E31
 // SYNTHETIC: GAMEMD 0x006955F0 SYMBOL
-// _$E54
+// _$E34
 // SYNTHETIC: GAMEMD 0x00695620 SYMBOL
-// _$E57
+// _$E37
 // SYNTHETIC: GAMEMD 0x00695650 SYMBOL
-// _$E60
+// _$E40
 // SYNTHETIC: GAMEMD 0x00695680 SYMBOL
-// _$E63
+// _$E43
 // SYNTHETIC: GAMEMD 0x00695690 SYMBOL
-// _$E66
+// _$E46
 // SYNTHETIC: GAMEMD 0x006956B0 SYMBOL
-// _$E69
+// _$E49
 
 // FUNCTION: GAMEMD 0x006956D0
 bool SerialEdit::Dialog(SerialSettingsType *settings)
 {
 	RC = -1;
-	_Dialog = OwnerDraw::Begin_Dialog(IDD_SERIAL_SETTINGS, (DLGPROC)Com_Settings_Dialog_Proc, 0);
+	_Dialog = UI::BeginDialog(IDD_SERIAL_SETTINGS, (DLGPROC)Com_Settings_Dialog_Proc, 0);
 	if (_Dialog) {
 
 		SetWindowLong(_Dialog, DWL_USER, (LONG)this);
@@ -111,8 +121,14 @@ bool SerialEdit::Dialog(SerialSettingsType *settings)
 	return(true);
 }
 
-BOOL SerialEdit::Handle_Message(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+// FUNCTION: GAMEMD 0x00695760
+BOOL CALLBACK Com_Settings_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+	int rc = UI::StandardWndProc(window, message, wparam, lparam);
+	if (rc != 0) {
+		return(rc);
+	}
+
 	HWND handle;
 	int i;
 	SerialEdit * _this = (SerialEdit *)GetWindowLong(window, DWL_USER);
@@ -131,7 +147,7 @@ BOOL SerialEdit::Handle_Message(HWND window, UINT message, WPARAM wparam, LPARAM
 			if (handle != 0) {
 				Edit_LimitText(handle, CWAITSTRBUF_MAX-1);
 			}
-			return(FALSE);
+			break;
 
 		case WM_COMMAND:
 			{
@@ -249,20 +265,6 @@ BOOL SerialEdit::Handle_Message(HWND window, UINT message, WPARAM wparam, LPARAM
 	}
 
 	return(0);
-}
-
-// FUNCTION: GAMEMD 0x00695760
-BOOL CALLBACK Com_Settings_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
-{
-	int rc;
-
-	rc = UI::StandardWndProc(window, message, wparam, lparam);
-
-	if (rc != 0) {
-		return(rc);
-	}
-
-	return(SerialEdit::Handle_Message(window, message, wparam, lparam));
 }
 
 // FUNCTION: GAMEMD 0x00695BC0
@@ -448,14 +450,6 @@ void SerialEdit::Init(SerialSettingsType *settings)
 // FUNCTION: GAMEMD 0x00696200
 void SerialEdit::Build_Port_Listbox(void)
 {
-	static const char *portname[] = {
-		"TXT_COM1",
-		"TXT_COM2",
-		"TXT_COM3",
-		"TXT_COM4",
-		"TXT_CUSTOM",
-	};
-
 	int i;
 	int index;
 	int port_index;

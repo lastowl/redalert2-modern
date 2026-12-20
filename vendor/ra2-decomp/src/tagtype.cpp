@@ -5,13 +5,13 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "rect.h"
 #include "tagtype.h"
 #include "ahtoi.h"
 #include "ccini.h"
 #include "findmake.h"
-#include "globals.h"
 #include "noinit.h"
 #include "sun.h"
 #include "swizzle.h"
@@ -50,9 +50,9 @@
 // SYNTHETIC: GAMEMD 0x006E5AC0 SYMBOL
 // _$E41
 // SYNTHETIC: GAMEMD 0x006E5AE0 SYMBOL
-// _$E64
+// _$E58
 // SYNTHETIC: GAMEMD 0x006E5B20 SYMBOL
-// _$E62
+// _$E56
 DynamicVectorClass<TagTypeClass *> TagTypes;
 
 // FUNCTION: GAMEMD 0x006E5B60
@@ -339,7 +339,6 @@ HRESULT STDMETHODCALLTYPE TagTypeClass::Save(IStream * stream, BOOL cleardirty)
 
 // TEMPLATE: GAMEMD 0x006E64E0
 // ?Clear@?$DynamicVectorClass@PAVTagTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<TagTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x006E6510
 // ?ID@?$DynamicVectorClass@PAVTagTypeClass@@@@UAEHPBQAVTagTypeClass@@@Z
@@ -361,7 +360,8 @@ template class DynamicVectorClass<TagTypeClass *>;
 // ?ID@?$DynamicVectorClass@PAVTagTypeClass@@@@UAEHABQAVTagTypeClass@@@Z
 // SYNTHETIC: GAMEMD 0x006E67A0
 // ??_G?$VectorClass@PAVTagTypeClass@@@@UAEPAXI@Z
-template class VectorClass<TagTypeClass *>;
 
 // SYNTHETIC: GAMEMD 0x006E67F0
 // ??_G?$DynamicVectorClass@PAVTagTypeClass@@@@UAEPAXI@Z
+
+char const * const TagTypeClass::INI_NAME = "Tags";

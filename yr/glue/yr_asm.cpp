@@ -184,19 +184,19 @@ static void Adjust_Color(void const *palette, void *translator, int red, int gre
 }
 
 extern "C" {
-void FUN_007DE200(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
+void Adjust_Color_565(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
 {
     Adjust_Color(palette, translator, red, green, blue, intensity, mask, 0xF8, 8, 0xFC, 3, 0xF8, 3);   // 565
 }
-void FUN_007DE53A(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
+void Adjust_Color_555(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
 {
     Adjust_Color(palette, translator, red, green, blue, intensity, mask, 0xF8, 7, 0xF8, 2, 0xF8, 3);   // 555
 }
-void FUN_007DE87A(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
+void Adjust_Color_556(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
 {
     Adjust_Color(palette, translator, red, green, blue, intensity, mask, 0xF8, 8, 0xF8, 3, 0xFC, 2);   // 556
 }
-void FUN_007DEBBA(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
+void Adjust_Color_655(void *palette, void *translator, int red, int green, int blue, int intensity, bool *mask)
 {
     Adjust_Color(palette, translator, red, green, blue, intensity, mask, 0xFC, 8, 0xF8, 2, 0xF8, 3);   // 655
 }

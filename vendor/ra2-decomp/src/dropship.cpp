@@ -4,18 +4,19 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
-#include "dropship.h"
-#include "_alpha.h"
-#include "_keyboar.h"
 #include "_surface.h"
+#include "dropship.h"
+#include "conquer.h"
+#include "_keyboar.h"
+#include "ccrand.h"
+#include "geometry.h"
+#include "_palette.h"
+#include "_alpha.h"
 #include "_zbuffer.h"
 #include "bsurface.h"
 #include "ccfile.h"
-#include "ccrand.h"
-#include "conquer.h"
-#include "convert.h"
 #include "dialog.h"
+#include "convert.h"
 #include "draw.h"
 #include "dsurface.h"
 #include "fastmath.h"
@@ -40,42 +41,38 @@
 #include <climits>
 #include <cstring>
 #include "_convert.h"
-#include "_palette.h"
 
 void Draw_Cost(int cost, int maxcost, Surface & surface, Point2D const & drawpoint, wchar_t const * title, bool center, ConvertClass & drawer, Blitter const * blitter);
 void Draw_Unit_Info(Surface * surface, ConvertClass * drawer, TechnoTypeClass * techtype, bool allowed);
-BitFont * __fastcall FUN_004A60D0(int flags);
-
-static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
 
 // SYNTHETIC: GAMEMD 0x004B67A0 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x004B67D0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x004B67F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B67D0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x004B6810 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B67F0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x004B6830 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6810 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x004B6850 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6830 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x004B6870 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6850 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x004B68B0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6870 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x004B68E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B68B0 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x004B6910 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B68E0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x004B6940 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6910 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x004B6950 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6940 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x004B6970 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6950 SYMBOL
 // _$E38
-// SYNTHETIC: GAMEMD 0x004B6990 SYMBOL
+// SYNTHETIC: GAMEMD 0x004B6970 SYMBOL
 // _$E41
+// SYNTHETIC: GAMEMD 0x004B6990 SYMBOL
+// _$E44
 
 // FUNCTION: GAMEMD 0x004B69B0
 DropshipLoadoutClass::DropshipLoadoutClass(void) :
@@ -974,14 +971,14 @@ void Draw_Cost(int cost, int maxcost, Surface & surface, Point2D const & drawpoi
 	static const int _width = 110;
 	static const int _height = 15;
 
-	static wchar_t cost_text[40];
-	static wchar_t max_text[40];
+	static wchar_t cost_text[16];
+	static wchar_t max_text[16];
 
 	TextPrintType type = TextPrintType(TPF_6PT_GRAD|TPF_FULLSHADOW);
 	if (center) {
 		type = TextPrintType(type|TPF_CENTER);
 	}
-	BitFont * font = FUN_004A60D0(type);
+	BitFont * font = Font_From_TPF(type);
 
 	swprintf(cost_text, L"%s%d", title, cost);
 	swprintf(max_text, L"%s%d", title, maxcost);
@@ -1057,7 +1054,6 @@ void Draw_Unit_Info(Surface * surface, ConvertClass * drawer, TechnoTypeClass * 
 
 // TEMPLATE: GAMEMD 0x004B9BE0
 // ?Clear@?$DynamicVectorClass@PAUButtonFadeEffect@@@@UAEXXZ
-template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x004B9C10
 // ?ID@?$DynamicVectorClass@PAUButtonFadeEffect@@@@UAEHPBQAUButtonFadeEffect@@@Z
@@ -1067,7 +1063,6 @@ template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x004B9C40
 // ?Clear@?$DynamicVectorClass@PAUCrossDissolveEffect@@@@UAEXXZ
-template class DynamicVectorClass<ButtonFadeEffect *>;
 
 // TEMPLATE: GAMEMD 0x004B9C70
 // ?ID@?$DynamicVectorClass@PAUCrossDissolveEffect@@@@UAEHPBQAUCrossDissolveEffect@@@Z
@@ -1097,7 +1092,6 @@ template class DynamicVectorClass<ButtonFadeEffect *>;
 // ?ID@?$DynamicVectorClass@PAUButtonFadeEffect@@@@UAEHABQAUButtonFadeEffect@@@Z
 
 struct CrossDissolveEffect;
-template class DynamicVectorClass<CrossDissolveEffect *>;
 
 // TEMPLATE: GAMEMD 0x004B9F00
 // ??8?$VectorClass@PAUCrossDissolveEffect@@@@UBE_NABV0@@Z
@@ -1122,18 +1116,15 @@ template class DynamicVectorClass<CrossDissolveEffect *>;
 
 // SYNTHETIC: GAMEMD 0x004BA160
 // ??_G?$DynamicVectorClass@PAVTechnoTypeClass@@@@UAEPAXI@Z
-template class VectorClass<TechnoTypeClass *>;
 
 // SYNTHETIC: GAMEMD 0x004BA1B0
 // ??_G?$VectorClass@PAUButtonFadeEffect@@@@UAEPAXI@Z
-template class VectorClass<ButtonFadeEffect *>;
 
 // SYNTHETIC: GAMEMD 0x004BA200
 // ??_G?$DynamicVectorClass@PAUButtonFadeEffect@@@@UAEPAXI@Z
 
 // SYNTHETIC: GAMEMD 0x004BA250
 // ??_G?$VectorClass@PAUCrossDissolveEffect@@@@UAEPAXI@Z
-template class VectorClass<CrossDissolveEffect *>;
 
 // SYNTHETIC: GAMEMD 0x004BA2A0
 // ??_G?$DynamicVectorClass@PAUCrossDissolveEffect@@@@UAEPAXI@Z

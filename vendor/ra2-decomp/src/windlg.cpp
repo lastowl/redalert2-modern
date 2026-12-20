@@ -15,6 +15,13 @@
 #include <commctrl.h>
 #include <windows.h>
 
+HWND g_TopWindow = NULL;
+int g_TopWindowID = 0;
+int g_LastResponse = 0;
+
+WSDialogStruct g_Dialogs[64];
+int g_DialogCount = 0;
+
 // SYNTHETIC: GAMEMD 0x00775670 SYMBOL
 // _$E2
 
@@ -294,8 +301,8 @@ void Resize_Dialogs(HWND window)
 // FUNCTION: GAMEMD 0x00775BC0
 BOOL CALLBACK Resize_Dialog(HWND window, LPARAM lParam)
 {
-	static int resize_dialog_width;
-	static int resize_dialog_height;
+	static int resize_dialog_width = 0;
+	static int resize_dialog_height = 0;
 	static int resize_dialog_scale_x = 300;
 	static int resize_dialog_scale_y = 163;
 

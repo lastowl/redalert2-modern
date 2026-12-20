@@ -52,6 +52,8 @@
 #include "winfix.h"
 #include "data.h"
 #include <conio.h>
+#include "globals.h"
+#include "geometry.h"
 
 #define EH_BUFFER_SIZE 65536
 
@@ -60,6 +62,9 @@ void __fastcall FUN_0053E420(HWND window);
 void __fastcall StreamerThreadFlush(void);
 
 static char ExceptionText[EH_BUFFER_SIZE];
+unsigned int ExceptionReturnStack;
+unsigned int ExceptionReturnAddress;
+unsigned int ExceptionReturnFrame;
 int ExceptionRecursions = -1;
 bool UnusedEHBool = true;
 
@@ -174,8 +179,6 @@ int Exception_Dialog(void)
 
 #include "getcpu.h"
 #include "winstub.h"
-#include "globals.h"
-#include "geometry.h"
 #include <imagehlp.h>
 
 const char * Get_CPU_Type_Name(void);
@@ -406,7 +409,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	int cpu_type = 5;
 	bool mmx = false;
 	Get_CPU_Type(cpu_type, mmx, NULL, 0);
-	wsprintf(scrap, "CPU %s, MMX %s, Vendor: %s\r\n", Get_CPU_Type_Name(), mmx ? "Yes" : "No", "Not available");
+	wsprintf(scrap, "CPU %s, MMX %s, Vendor: %s\r\n", Get_CPU_Type_Name(), mmx ? "Yes" : "No", &VendorID);
 	Add_Txt(scrap);
 
 	Add_Txt("\r\nDetails:\r\n");
@@ -546,7 +549,7 @@ int Exception_Handler(int exception_code, EXCEPTION_POINTERS *e_info)
 }
 
 // FUNCTION: GAMEMD 0x004C9150
-int FUN_004C9150(void)
+extern "C" int __cdecl _purecall(void)
 {
 	return 0;
 }

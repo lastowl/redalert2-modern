@@ -7,10 +7,12 @@
 #include "coord.h"
 #include "face.h"
 #include "gadget.h"
+#include "object.h"
 #include "layer.h"
 #include "map.h"
 #include "rgb.h"
 #include "types.h"
+#include "geometry.h"
 
 #include "action.hh"
 #include "layer.hh"

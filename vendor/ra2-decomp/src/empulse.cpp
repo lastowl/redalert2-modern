@@ -55,11 +55,11 @@
 // SYNTHETIC: GAMEMD 0x004C51D0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x004C51F0 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x004C5210 SYMBOL
-// _$E137
+// _$E130
 // SYNTHETIC: GAMEMD 0x004C5250 SYMBOL
-// _$E134
+// _$E127
 DynamicVectorClass<EMPulseClass *> EMPulseClass::EMPulses;
 
 // FUNCTION: GAMEMD 0x004C52B0
@@ -280,4 +280,3 @@ HRESULT STDMETHODCALLTYPE EMPulseClass::Save(IStream * stream, BOOL cleardirty)
 // ??_G?$VectorClass@PAVEMPulseClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x004C5E70
 // ??_G?$DynamicVectorClass@PAVEMPulseClass@@@@UAEPAXI@Z
-template class DynamicVectorClass<EMPulseClass *>;

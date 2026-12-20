@@ -21,6 +21,7 @@ struct AudioServiceInfo
 	volatile int Missed;
 	volatile int LastCount;
 	int Anim;
+	unsigned Reserved; // TimeStamp's alignment supplies the final four bytes.
 };
 
 void __fastcall AudioServiceInfoInit(AudioServiceInfo * info);

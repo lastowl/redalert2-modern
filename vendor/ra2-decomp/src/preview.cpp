@@ -5,6 +5,8 @@
 
 #include "always.h"
 #include "preview.h"
+#include "rect.h"
+#include "overtype.h"
 #include "_map.h"
 #include "_surface.h"
 #include "_tactica.h"
@@ -38,37 +40,39 @@
 // SYNTHETIC: GAMEMD 0x006404D0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x006404F0 SYMBOL
-// _$E84
+// _$E14
 // SYNTHETIC: GAMEMD 0x00640520 SYMBOL
-// _$E87
+// _$E17
 // SYNTHETIC: GAMEMD 0x00640540 SYMBOL
-// _$E90
+// _$E20
 // SYNTHETIC: GAMEMD 0x00640560 SYMBOL
-// _$E93
+// _$E23
 // SYNTHETIC: GAMEMD 0x00640580 SYMBOL
-// _$E96
+// _$E26
 // SYNTHETIC: GAMEMD 0x006405A0 SYMBOL
-// _$E99
+// _$E29
 // SYNTHETIC: GAMEMD 0x006405C0 SYMBOL
-// _$E102
+// _$E32
 // SYNTHETIC: GAMEMD 0x00640600 SYMBOL
-// _$E105
+// _$E35
 // SYNTHETIC: GAMEMD 0x00640630 SYMBOL
-// _$E108
+// _$E38
 // SYNTHETIC: GAMEMD 0x00640660 SYMBOL
-// _$E111
+// _$E41
 // SYNTHETIC: GAMEMD 0x00640690 SYMBOL
-// _$E114
+// _$E44
 // SYNTHETIC: GAMEMD 0x006406A0 SYMBOL
-// _$E117
+// _$E47
 // SYNTHETIC: GAMEMD 0x006406C0 SYMBOL
-// _$E120
+// _$E50
 
 // FUNCTION: GAMEMD 0x006406E0
 MapPreviewClass::MapPreviewClass(void) :
 	SurfacePtr(NULL)
 {
 }
+
+#include "filesystem.h"
 
 // FUNCTION: GAMEMD 0x006406F0
 MapPreviewClass::~MapPreviewClass(void)
@@ -79,8 +83,11 @@ MapPreviewClass::~MapPreviewClass(void)
 	}
 }
 
-static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
-void * __fastcall FileSystem_LoadWholeFileEx(char const * name, bool & loaded);
+static ShapeSet * Load_Shape_File(char const * name, bool & allocated)
+{
+	return static_cast<ShapeSet *>(FileSystem::LoadWholeFileEx(name, allocated));
+}
+
 ConvertClass * FUN_0072E280(void);
 
 static inline int Min_Ref(int a, int b) { return (b < a) ? b : a; }
@@ -88,8 +95,8 @@ static inline int Min_Ref(int a, int b) { return (b < a) ? b : a; }
 #include "house.h"
 #include "lightcon.h"
 
-extern int DAT_007F5BE4;
-extern int WideScreenThreshold;
+extern const int DAT_007F5BE4;
+extern const int WideScreenThreshold;
 
 // FUNCTION: GAMEMD 0x00640710
 void MapPreviewClass::Blit_Preview(HWND window)
@@ -112,7 +119,7 @@ void MapPreviewClass::Blit_Preview(HWND window)
 		AlternateSurface->Blit_From(destrect, *SurfacePtr, SurfacePtr->Get_Rect(), false, false);
 
 		bool allocated = false;
-		static ShapeSet * button = (ShapeSet *)FileSystem_LoadWholeFileEx("STARTBUT.SHP", allocated);
+		static ShapeSet * button = Load_Shape_File("STARTBUT.SHP", allocated);
 		ConvertClass * convert = FUN_0072E280();
 		ColorScheme * scheme = Fetch_Scheme_By_Name("Yellow", 1);
 
@@ -176,8 +183,10 @@ void MapPreviewClass::DrawMap(XSurface & surface)
 			if (j == 0 || j <= i) {
 				if (Scen->Is_Valid_Waypoint(j)) {
 					Point2D pixel = Cell_To_Preview_Pixel(Scen->Get_Waypoint_Cell(j));
-					pixel = pixel - Point2D(minx, miny);
-					Rect rect(2 * pixel.X - 1, pixel.Y - 1, 4, 4);
+					Point2D offset = pixel - Point2D(minx, miny);
+					int x = 2 * offset.X - 1;
+					int y = offset.Y - 1;
+					Rect rect(x, y, 4, 4);
 					SurfacePtr->Fill_Rect(SurfacePtr->Get_Rect(), rect, DSurface::Build_Hicolor_Pixel(0, 0, 0));
 				}
 			}
@@ -207,7 +216,7 @@ void MapPreviewClass::DrawMap(XSurface & surface)
 		surf->Blit_From(destrect, *SurfacePtr, SurfacePtr->Get_Rect(), false, false);
 
 		bool allocated = false;
-		ShapeSet * shape = (ShapeSet *)FileSystem_LoadWholeFileEx("mmpb.shp", allocated);
+		ShapeSet * shape = Load_Shape_File("mmpb.shp", allocated);
 
 		for (int k = 0; k < count; k++) {
 			if (k == 0 || k <= i) {
@@ -241,8 +250,7 @@ Point2D MapPreviewClass::Cell_To_Preview_Pixel(Cell cell) const
 	return(Point2D(x / 60, y / 30));
 }
 
-#include "overtype.h"
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 
 // FUNCTION: GAMEMD 0x00641140
 void MapPreviewClass::Create_Preview(void)
@@ -371,7 +379,7 @@ void MapPreviewClass::Create_Preview(void)
 			}
 
 			if (lowcolor == 0 || highcolor == 0) {
-				FUN_004068E0(
+				DebugString(
 					"We just got a black pixel for the preview image. "
 					"The cell where this happened is %d, %d\n",
 					cell.X, cell.Y);

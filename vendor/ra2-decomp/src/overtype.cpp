@@ -5,15 +5,18 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "_rules.h"
+#include "overlay.h"
+#include "_surface.h"
+#include "msanim.h"
 #include "rect.h"
 #include "geometry.h"
+#include "sun.h"
 #include "overtype.h"
 #include "_convert.h"
 #include "_map.h"
 #include "_mixfile.h"
 #include "_rect.h"
-#include "_rules.h"
-#include "_surface.h"
 #include "_theater.h"
 #include "animtype.h"
 #include "ccfile.h"
@@ -25,11 +28,9 @@
 #include "findmake.h"
 #include "init.h"
 #include "mixfile.h"
-#include "overlay.h"
 #include "resource.h"
 #include "scenario.h"
 #include "shapeset.h"
-#include "sun.h"
 #include "swizzle.h"
 #include "tracker.h"
 
@@ -134,9 +135,7 @@ Cell const * OverlayTypeClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x005FE520 SYMBOL
-// _$E129
-
-extern char DAT_00889F64[];
+// _$E123
 
 #include "filesystem.h"
 
@@ -161,7 +160,7 @@ ObjectClass * OverlayTypeClass::Create_One_Of(HouseClass *) const
 // FUNCTION: GAMEMD 0x005FE5A0
 void OverlayTypeClass::Draw_It(Point2D const & point, Rect const & cliprect, int data) const
 {
-	Draw_Shape(*DSurface::Temp, *TerrainDrawer, (ShapeSet const *)Get_Image_Data(), data, DSurface::ViewBounds.Top_Left() + point + Point2D(ISO_TILE_PIXEL_W / 2, ISO_TILE_PIXEL_H / 2), cliprect, (ShapeFlags_Type)(SHAPE_CENTER|SHAPE_WIN_REL));
+	Draw_Shape(*LogicalSurface, *TerrainDrawer, (ShapeSet const *)Get_Image_Data(), data, TacticalRect.Top_Left() + point + Point2D(ISO_TILE_PIXEL_W / 2, ISO_TILE_PIXEL_H / 2), cliprect, (ShapeFlags_Type)(SHAPE_CENTER|SHAPE_WIN_REL));
 }
 
 // FUNCTION: GAMEMD 0x005FE620
@@ -216,9 +215,7 @@ bool OverlayTypeClass::Read_INI(CCINIClass & ini)
 		IsExplosive = ini.Get_Bool(IniName, "Explodes", IsExplosive);
 		IsOverrides = ini.Get_Bool(IniName, "Overrides", IsOverrides);
 
-		char buffer[128];
-		AnimTypeClass * old = CellAnim;
-		CellAnim = ini.Get_String(IniName, "CellAnim", DAT_00889F64, buffer, sizeof(buffer)) ? AnimTypeClass::Find_Or_Make(buffer) : old;
+		CellAnim = TGet_Class(ini, IniName, "CellAnim", CellAnim);
 
 		DamageLevels = ArtINI.Get_Int(GraphicName, "DamageLevels", DamageLevels);
 
@@ -269,24 +266,6 @@ void OverlayTypeClass::Compute_CRC(CRCEngine & crc) const
 	crc(IsExplosive);
 }
 
-// FUNCTION: GAMEMD 0x005FEC10
-HRESULT STDMETHODCALLTYPE OverlayTypeClass::Save(IStream * stream, BOOL cleardirty)
-{
-	HRESULT result = BASECLASS::Save(stream, cleardirty);
-	if (SUCCEEDED(result)) {
-		result = S_OK;
-	}
-	return(result);
-}
-
-// FUNCTION: GAMEMD 0x005FEC30
-HRESULT STDMETHODCALLTYPE OverlayTypeClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_OverlayTypeClass;
-	return(S_OK);
-}
-
 // FUNCTION: GAMEMD 0x005FEAF0
 HRESULT STDMETHODCALLTYPE OverlayTypeClass::Load(IStream * stream)
 {
@@ -317,6 +296,24 @@ HRESULT STDMETHODCALLTYPE OverlayTypeClass::Load(IStream * stream)
 	return(result);
 }
 
+// FUNCTION: GAMEMD 0x005FEC10
+HRESULT STDMETHODCALLTYPE OverlayTypeClass::Save(IStream * stream, BOOL cleardirty)
+{
+	HRESULT result = BASECLASS::Save(stream, cleardirty);
+	if (SUCCEEDED(result)) {
+		result = S_OK;
+	}
+	return(result);
+}
+
+// FUNCTION: GAMEMD 0x005FEC30
+HRESULT STDMETHODCALLTYPE OverlayTypeClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_OverlayTypeClass;
+	return(S_OK);
+}
+
 // FUNCTION: GAMEMD 0x005FEC70
 OverlayTypeClass * OverlayTypeClass::Find_Or_Make(char const * name)
 {
@@ -326,20 +323,20 @@ OverlayTypeClass * OverlayTypeClass::Find_Or_Make(char const * name)
 // FUNCTION: GAMEMD 0x005FED00
 RGBClass OverlayTypeClass::Get_Radar_Color(int shape) const
 {
-	ShapeSet const *image = (const ShapeSet *) Get_Image_Data();
+	SHPStruct const *image = (SHPStruct const *) Get_Image_Data();
 
 	if (image == NULL && CellAnim != NULL) {
-		image = (const ShapeSet *)CellAnim->Get_Image_Data();
+		image = (SHPStruct const *)CellAnim->Get_Image_Data();
 	}
 
 	if (image != NULL) {
 		if ((HeapID >= OVERLAY_TIBERIUM2_01 && HeapID <= OVERLAY_TIBERIUM2_12) ||
 			(HeapID >= OVERLAY_TIBERIUM3_01 && HeapID <= OVERLAY_TIBERIUM3_12)) {
 
-			RGBClass color = image->Get_Color(shape);
+			RGBClass color = image->GetColor(shape);
 			return(RGBClass (color.Get_Red(), color.Get_Blue(), color.Get_Green()));
 		}
-		return(image->Get_Color(shape));
+		return(image->GetColor(shape));
 	}
 
 	return(RGBClass(0, 0, 0));

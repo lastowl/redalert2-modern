@@ -5,16 +5,15 @@
 
 #include "always.h"
 #include "geometry.h"
+#include "_rules.h"
 #include "hover.h"
 #include "_map.h"
-#include "_rules.h"
 #include "anim.h"
 #include "building.h"
 #include "builtype.h"
 #include "ccrand.h"
 #include "cell.h"
 #include "foot.h"
-#include "globals.h"
 #include "house.h"
 #include "infantry.h"
 #include "inline.h"
@@ -25,6 +24,7 @@
 #include "tube.h"
 #include "unit.h"
 #include "tube.hh"
+#include "globals.h"
 
 // SYNTHETIC: GAMEMD 0x00513A10 SYMBOL
 // _$E2
@@ -189,11 +189,6 @@ Matrix3DStruct STDMETHODCALLTYPE HoverLocomotionClass::Shadow_Matrix(int *key)
 	return(BASECLASS::Shadow_Matrix(key));
 }
 
-static inline DirType Facing_To(Coord const & from, Coord const & to)
-{
-	return(DirType().Direction(from, to));
-}
-
 // FUNCTION: GAMEMD 0x00514310
 boolean STDMETHODCALLTYPE HoverLocomotionClass::Process(void)
 {
@@ -205,7 +200,7 @@ boolean STDMETHODCALLTYPE HoverLocomotionClass::Process(void)
 
 		int height = LinkedTo->Get_Height();
 		int speed = (int)(LinkedTo->Current_Speed() * Acceleration);
-		DirType direction = Facing_To(LinkedTo->Center_Coord(), HeadToCoord);
+		DirType direction = LinkedTo->Direction(HeadToCoord);
 
 		if (speed == 0 && Facing.Current().Is_Complete_Turn(direction, 0)) {
 			Start();
@@ -362,19 +357,6 @@ CoordStruct STDMETHODCALLTYPE HoverLocomotionClass::Head_To_Coord(void)
 		return(HeadToCoord);
 	}
 	return(LinkedTo->PositionCoord);
-}
-
-// FUNCTION: GAMEMD 0x00517110
-void HoverLocomotionClass::Start(void)
-{
-	bool anew = HeadToCoord == COORD_NONE || LinkedTo->PositionCell == HeadToCoord.As_Cell();
-
-	Height = 1.0;
-	LinkedTo->Set_Speed(1.0);
-	Start_Of_Move(0);
-	if (anew) {
-		While_Moving(true);
-	}
 }
 
 // FUNCTION: GAMEMD 0x00514D90
@@ -606,7 +588,7 @@ void HoverLocomotionClass::Stop_Driver(void)
 void HoverLocomotionClass::Motion_AI(void)
 {
 	if (Is_Moving() && HeadToCoord != COORD_NONE) {
-		DirType newdir = Facing_To(LinkedTo->Center_Coord(), HeadToCoord);
+		DirType newdir = LinkedTo->Direction(HeadToCoord);
 		if (!WasPushed) {
 			Facing.Set_Desired(newdir);
 		} else {
@@ -987,6 +969,19 @@ LayerType STDMETHODCALLTYPE HoverLocomotionClass::In_Which_Layer(void)
 	return(LAYER_GROUND);
 }
 
+// FUNCTION: GAMEMD 0x00517110
+void HoverLocomotionClass::Start(void)
+{
+	bool anew = HeadToCoord == COORD_NONE || LinkedTo->PositionCell == HeadToCoord.As_Cell();
+
+	Height = 1.0;
+	LinkedTo->Set_Speed(1.0);
+	Start_Of_Move(0);
+	if (anew) {
+		While_Moving(true);
+	}
+}
+
 // FUNCTION: GAMEMD 0x005171C0
 void STDMETHODCALLTYPE HoverLocomotionClass::Mark_All_Occupation_Bits(int mark)
 {
@@ -1018,22 +1013,3 @@ boolean STDMETHODCALLTYPE HoverLocomotionClass::Is_Moving_Here(CoordStruct to)
 
 // TEMPLATE: GAMEMD 0x00517310
 // ??8?$TPoint2D@H@@QBE_NABV0@@Z
-template<class T>
-bool TPoint2D<T>::operator == (TPoint2D<T> const & rvalue) const
-{
-	return(X==rvalue.X && Y==rvalue.Y);
-}
-
-template class TPoint2D<int>;
-
-extern unsigned char DAT_00A8F1C4;
-extern unsigned char DAT_00A8F1C5;
-extern unsigned char DAT_00A8F1C6;
-
-// FUNCTION: GAMEMD 0x00517340
-void FUN_00517340(void)
-{
-	DAT_00A8F1C4 = 0;
-	DAT_00A8F1C5 = 0;
-	DAT_00A8F1C6 = 0;
-}

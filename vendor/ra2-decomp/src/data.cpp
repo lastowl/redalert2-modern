@@ -21,10 +21,15 @@ HINSTANCE LanguageResources;
 
 extern LPDIRECTDRAW2 DAT_008A0E00;
 extern LPDIRECT3DDEVICE2 DAT_008A0DF8;
-extern const GUID DAT_007F8130;
-extern LPDIRECTDRAWSURFACE DAT_0089F970;
+#pragma comment(lib, "dxguid.lib")
+EXTERN_C const GUID IID_IDirect3DTexture2;
+LPDIRECTDRAWSURFACE D3DRenderTarget;
 
-const DWORD DAT_0081FC60[3] = {0x5000, 0x24000, 0x5000};
+static DWORD DAT_0081FC60[3] = {
+	DDSCAPS_VIDEOMEMORY | DDSCAPS_TEXTURE,
+	DDSCAPS_VIDEOMEMORY | DDSCAPS_ZBUFFER,
+	DDSCAPS_VIDEOMEMORY | DDSCAPS_TEXTURE
+};
 
 #include "texture3d.h"
 
@@ -59,7 +64,7 @@ Texture3D::Texture3D(int width, int height, int type)
 		switch (type) {
 			case 0:
 			case 2:
-				Surface->QueryInterface(DAT_007F8130, (void **)&Texture);
+				Surface->QueryInterface(IID_IDirect3DTexture2, (void **)&Texture);
 				break;
 
 			case 1:
@@ -196,17 +201,17 @@ HRESULT Texture3DCache::Flush(LPDIRECTDRAWSURFACE target)
 	if (DAT_008A0E08 == NULL || DAT_008A0E08->Surface == NULL) return(-1);
 
 	HRESULT result;
-	if (DAT_0089F970 != target) {
-		if (DAT_0089F970 != NULL) {
-			result = DAT_0089F970->DeleteAttachedSurface(0, DAT_008A0E08->Surface);
+	if (D3DRenderTarget != target) {
+		if (D3DRenderTarget != NULL) {
+			result = D3DRenderTarget->DeleteAttachedSurface(0, DAT_008A0E08->Surface);
 			if (result != 0) return(result);
-			DAT_0089F970 = NULL;
+			D3DRenderTarget = NULL;
 		}
 		result = target->AddAttachedSurface(DAT_008A0E08->Surface);
 		if (result != 0) return(result);
 		result = DAT_008A0DF8->SetRenderTarget(target, 0);
 		if (result != 0) return(result);
-		DAT_0089F970 = target;
+		D3DRenderTarget = target;
 	}
 
 	LPDIRECT3DTEXTURE2 texture;

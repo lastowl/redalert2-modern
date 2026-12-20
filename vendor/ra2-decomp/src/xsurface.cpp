@@ -4,11 +4,12 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "xsurface.h"
+#include "buff.h"
+#include "swap.h"
 #include "assert.h"
 #include "blit.h"
+#include "xsurface.h"
 #include "blitblit.h"
-#include "swap.h"
 
 // SYNTHETIC: GAMEMD 0x007BA5C0 SYMBOL
 // _$E2
@@ -629,21 +630,7 @@ bool XSurface::Draw_Ellipse(Point2D point, int radx, int rady, Rect cliprect, in
 	short * top_right = &buffer[pitch * top + point.X + pt.X];
 	short * bottom_left = &buffer[pitch * bottom + point.X - pt.X];
 
-	goto flat_step;
-	do {
-		if (cliprect.Is_Point_Within(point + pt)) {
-			*bottom_right = color;
-		}
-		if (cliprect.Is_Point_Within(point - pt)) {
-			*top_left = color;
-		}
-		if (cliprect.Is_Point_Within(Point2D(point.X + pt.X, point.Y - pt.Y))) {
-			*top_right = color;
-		}
-		if (cliprect.Is_Point_Within(Point2D(point.X - pt.X, point.Y + pt.Y))) {
-			*bottom_left = color;
-		}
-	flat_step:
+	for (;;) {
 		decision += rady_squared + xterm;
 		if (decision >= 0) {
 			yterm -= 2 * radx_squared;
@@ -663,7 +650,25 @@ bool XSurface::Draw_Ellipse(Point2D point, int radx, int rady, Rect cliprect, in
 		top_left--;
 		top_right++;
 		bottom_left--;
-	} while (xterm < yterm);
+
+		if (xterm >= yterm) {
+			break;
+		}
+
+		if (cliprect.Is_Point_Within(point + pt)) {
+			*bottom_right = color;
+		}
+		if (cliprect.Is_Point_Within(point - pt)) {
+			*top_left = color;
+		}
+		if (cliprect.Is_Point_Within(Point2D(point.X + pt.X, point.Y - pt.Y))) {
+			*top_right = color;
+		}
+		if (!cliprect.Is_Point_Within(Point2D(point.X - pt.X, point.Y + pt.Y))) {
+			continue;
+		}
+		*bottom_left = color;
+	}
 
 	int xright = point.X + radx;
 	if (cliprect.Is_Point_Within(Point2D(xright, point.Y))) {
@@ -688,21 +693,7 @@ bool XSurface::Draw_Ellipse(Point2D point, int radx, int rady, Rect cliprect, in
 	top_right = &buffer[top_offset + point.X + pt.X];
 	bottom_left = &buffer[bottom_offset + point.X - pt.X];
 
-	goto steep_step;
-	do {
-		if (cliprect.Is_Point_Within(point + pt)) {
-			*bottom_right = color;
-		}
-		if (cliprect.Is_Point_Within(point - pt)) {
-			*top_left = color;
-		}
-		if (cliprect.Is_Point_Within(Point2D(point.X + pt.X, point.Y - pt.Y))) {
-			*top_right = color;
-		}
-		if (cliprect.Is_Point_Within(Point2D(point.X - pt.X, point.Y + pt.Y))) {
-			*bottom_left = color;
-		}
-	steep_step:
+	for (;;) {
 		decision += radx_squared + yterm;
 		if (decision >= 0) {
 			xterm -= 2 * rady_squared;
@@ -720,7 +711,25 @@ bool XSurface::Draw_Ellipse(Point2D point, int radx, int rady, Rect cliprect, in
 		top_left -= pitch;
 		top_right -= pitch;
 		bottom_left += pitch;
-	} while (yterm <= xterm);
+
+		if (yterm > xterm) {
+			break;
+		}
+
+		if (cliprect.Is_Point_Within(point + pt)) {
+			*bottom_right = color;
+		}
+		if (cliprect.Is_Point_Within(point - pt)) {
+			*top_left = color;
+		}
+		if (cliprect.Is_Point_Within(Point2D(point.X + pt.X, point.Y - pt.Y))) {
+			*top_right = color;
+		}
+		if (!cliprect.Is_Point_Within(Point2D(point.X - pt.X, point.Y + pt.Y))) {
+			continue;
+		}
+		*bottom_left = color;
+	}
 
 	return(Unlock());
 }
@@ -1037,7 +1046,3 @@ OutCode Compute_Code(double x, double y, Rect const & rect)
 // ?Blit_Copy_Tinted@?$BlitTrans@G@@UBEXPAXPBXHH00HHG@Z
 // TEMPLATE: GAMEMD 0x007BC920
 // ?Blit_Move_Tinted@?$BlitTrans@G@@UBEXPAXPBXHH00HG@Z
-template class BlitPlain<unsigned char>;
-template class BlitPlain<unsigned short>;
-template class BlitTrans<unsigned char>;
-template class BlitTrans<unsigned short>;

@@ -60,38 +60,39 @@
 #include <math.h>
 #include "geometry.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
 // SYNTHETIC: GAMEMD 0x0055C9E0 SYMBOL
 // _$E2
-
 // SYNTHETIC: GAMEMD 0x0055CA00 SYMBOL
-// _$E107
+// _$E9
 // SYNTHETIC: GAMEMD 0x0055CA30 SYMBOL
-// _$E110
+// _$E12
 // SYNTHETIC: GAMEMD 0x0055CA50 SYMBOL
-// _$E113
+// _$E15
 // SYNTHETIC: GAMEMD 0x0055CA70 SYMBOL
-// _$E116
+// _$E18
 // SYNTHETIC: GAMEMD 0x0055CA90 SYMBOL
-// _$E119
+// _$E21
 // SYNTHETIC: GAMEMD 0x0055CAB0 SYMBOL
-// _$E122
+// _$E24
 // SYNTHETIC: GAMEMD 0x0055CAD0 SYMBOL
-// _$E125
+// _$E27
 // SYNTHETIC: GAMEMD 0x0055CB10 SYMBOL
-// _$E128
+// _$E30
 // SYNTHETIC: GAMEMD 0x0055CB40 SYMBOL
-// _$E131
+// _$E33
 // SYNTHETIC: GAMEMD 0x0055CB70 SYMBOL
-// _$E134
+// _$E36
 // SYNTHETIC: GAMEMD 0x0055CBA0 SYMBOL
-// _$E137
+// _$E39
 // SYNTHETIC: GAMEMD 0x0055CBB0 SYMBOL
-// _$E140
+// _$E42
 
-extern bool DAT_00ABCD58;
+bool DAT_00ABCD58;
 
 // SYNTHETIC: GAMEMD 0x0055CBD0 SYMBOL
-// _$E143
+// _$E45
 
 // FUNCTION: GAMEMD 0x0055CBF0
 bool Main_Loop_Flag(void)
@@ -193,16 +194,15 @@ void Motion_Capture(void)
 }
 
 #include "ownertalk.h"
-extern int DAT_00A8EA0C;
-extern void __cdecl FUN_004068E0(char const * format, ...);
+extern void __cdecl DebugString(char const * format, ...);
 void Send_Port_Unreachable(void);
 
 // FUNCTION: GAMEMD 0x0055CF10
 void Disconnect_Gracefully(void)
 {
-	FUN_004068E0("Disconnect_Gracefully\n");
+	DebugString("Disconnect_Gracefully\n");
 	if (Session.Type == GAME_INTERNET && PacketTransport && Session.ViaPacketRouter) {
-		if (DAT_00A8EA0C) {
+		if (Ipx.LobbyChannel) {
 			OwnerTalk.Send_Shutdown();
 			CDTimerClass<SystemTimerClass> timer(480);
 			while (timer()) {
@@ -317,29 +317,34 @@ bool __fastcall Main_Loop_End(void)
 
 extern bool UserInputLocked;
 extern bool GameInFocus;
-extern unsigned DAT_00ABCE14;
-extern int DAT_00ABCD40;
-namespace FPSCounter { extern unsigned CurrentFrameRate; extern unsigned TotalFramesElapsed; extern unsigned TotalTimeElapsed; }
+unsigned DAT_00ABCE14;
+extern unsigned FramesThisSecond;
+namespace FPSCounter {
+extern unsigned CurrentFrameRate;
+extern unsigned TotalFramesElapsed;
+extern unsigned TotalTimeElapsed;
+}
+
+bool ScenarioClass::WasGameSaved;
 
 #include "saveload.h"
 #include "cell.h"
 #include "object.h"
 #include "target.h"
 #include "_keyboar.h"
-extern int DAT_00ABCE04;
+int DAT_00ABCE04;
 extern bool DAT_00A8EDDC;
-extern int DAT_0082A030;
-extern float DAT_0082A034;
-extern int DAT_00B07784;
-extern int TeamEvent;
-extern int TeamNumber;
+int DAT_0082A030 = 21;
+float DAT_0082A034 = 2.5f;
+extern int ScenarioInputUnlockFrame;
+int TeamEvent;
+int TeamNumber;
 extern bool Debug_Trap_Check_Heap;
 void Release_Scenario(void);
 int FUN_00407000(void);
 void FUN_0053B560(void);
 void Planning_Free_Nodes(void);
 void Planning_Update(void);
-void FUN_00725C70(void);
 
 static inline void Do_Record_Playback()
 {
@@ -605,12 +610,12 @@ bool Main_Loop(void)
 
 	if (!PlayerWins && !PlayerLoses && !PlayerRestarts && !PlayerAborts) {
 		Frame++;
-		if (DAT_00B07784 != 0 && DAT_00B07784 < Frame) {
+		if (ScenarioInputUnlockFrame != 0 && ScenarioInputUnlockFrame < Frame) {
 			Unlock_Scenario_Input();
-			DAT_00B07784 = 0;
+			ScenarioInputUnlockFrame = 0;
 		}
 		Sync_Delay();
-		FUN_00725C70();
+		Process_Deferred_Deletion();
 		Planning_Update();
 		DAT_00ABCD58 = false;
 		return !GameActive;
@@ -707,8 +712,8 @@ void Sync_Delay(void)
 
 	static CDTimerClass<SystemTimerClass> fps_timer;
 	if (!fps_timer) {
-		FPSCounter::CurrentFrameRate = DAT_00ABCD40;
-		DAT_00ABCD40 = 0;
+		FPSCounter::CurrentFrameRate = FramesThisSecond;
+		FramesThisSecond = 0;
 		FPSCounter::TotalFramesElapsed += FPSCounter::CurrentFrameRate;
 		FPSCounter::TotalTimeElapsed++;
 		if (FPSCounter::TotalFramesElapsed > 0x7FFFFFFF) {
@@ -720,11 +725,8 @@ void Sync_Delay(void)
 }
 
 // SYNTHETIC: GAMEMD 0x0055E410 SYMBOL
-// _$E147
-
+// _$E146
 extern unsigned DAT_008373A0;
-
-static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
 
 #include "_keyboar.h"
 #include "houstype.h"
@@ -735,7 +737,7 @@ static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
 #include "stringtable.h"
 extern BeaconManagerClass BeaconManager;
 extern wchar_t IMEResultString[];
-extern int DAT_00ABCE18;
+int DAT_00ABCE18;
 extern char DAT_00B77E30[];
 char * __fastcall FUN_007350C0(wchar_t const * text);
 wchar_t * __fastcall Narrow_To_Wide(char const * text);
@@ -747,7 +749,6 @@ unsigned int Compute_Name_CRC_W(wchar_t * name);
 namespace OwnerDraw {
 extern wchar_t IMECompositionString[];
 extern int IMEComposing;
-char * __fastcall WideToCharString(char * dest, wchar_t const * source, int count);
 }
 
 // FUNCTION: GAMEMD 0x0055E420
@@ -850,7 +851,7 @@ void Message_Input(KeyNumType &input)
 			if (rc == 3 || rc == 4) {
 				packet->Command = SERIAL_MESSAGE;
 			}
-			OwnerDraw::WideToCharString(packet->Name, Session.Players[0]->Name, -1);
+			::WideToCharString(packet->Name, Session.Players[0]->Name, -1);
 			packet->ID = (char)Session.PrefColor;
 			if (rc == 3) {
 				wcscpy(packet->Message.Message, Session.Messages.Get_Edit_Buf());
@@ -1055,11 +1056,11 @@ void Multiplayer_Debug_Print(bool)
 
 	if (DAT_008373A0 != -1) {
 		double seconds = (double)DAT_008373A0 * 0.001;
-		Fancy_Text_Print_Wide(L"%.2f", DSurface::Composite, &Rect(0, 0, 500, 15), &Point2D(100, 0), ColorSchemes[GadgetClass::Get_Color_Scheme()], 0x1F, TextPrintType(6), seconds, Scen->ScenarioName);
+		Fancy_Text_Print_Wide(L"%.2f", CompositeSurface, &Rect(0, 0, 500, 15), &Point2D(100, 0), ColorSchemes[GadgetClass::Get_Color_Scheme()], 0x1F, TextPrintType(6), seconds, Scen->ScenarioName);
 	}
 
 	if (Session.DrawMPDebugStats && Session.Type != GAME_NORMAL && Session.Type != GAME_MODEM && Session.Type != GAME_NULL_MODEM) {
-		Surface * surface = DSurface::Composite;
+		Surface * surface = CompositeSurface;
 		MouseCursor->Hide_Mouse();
 		surface->Fill_Rect(Rect(0, 300, 639, 230), 0);
 
@@ -1100,7 +1101,6 @@ void Multiplayer_Debug_Print(bool)
 
 // TEMPLATE: GAMEMD 0x0055F6C0
 // ?Is_Archive_Same@?$IndexClass@HPBVCommandClass@@@@ABE_NABH@Z
-template class IndexClass<int, CommandClass const *>;
 
 // TEMPLATE: GAMEMD 0x0055F6E0
 // ?Search_For_Node@?$IndexClass@HPBVCommandClass@@@@ABEPBUNodeElement@1@ABH@Z

@@ -86,6 +86,9 @@ constexpr Uint64 kFocusSettleMs = 150;
 SDL_Renderer *renderer = nullptr;
 SDL_Texture *texture = nullptr;
 int tex_w = 0, tex_h = 0;
+// The picture and overlay textures dropped so the next present makes them again (SDL's render
+// device reset, below). Defined after hd_texture.
+void drop_picture_textures();
 // Enhancements (platform/sdl/enhancements.cpp; native additions, off by default): how the
 // game picture is scaled to the window (the original look: SDL_SCALEMODE_PIXELART, sharp
 // pixels at any scale) and whether presents wait for the display (off: the game paces itself).
@@ -256,7 +259,7 @@ enum class Controls { none, play, menu, movie };
 Controls controls = Controls::none;
 constexpr Uint64 kModeReleaseMs = 250;
 Uint64 mode_release_ms = 0;   // when the one-shot modes go off (release_modes; 0: not due)
-bool oneshot_orders = true;   // Enhancements > One-shot orders (ra2_host_set_touch_oneshot)
+bool oneshot_orders = false;  // Enhancements > One-shot orders (off by default) (ra2_host_set_touch_oneshot)
 bool text_input_on = false;
 // The on-screen keyboard put away with the Keys button (lane C13, user: no way to dismiss it):
 // while set, an edit control's focus does not bring it back. Cleared when the focus leaves the
@@ -2456,10 +2459,24 @@ void pump_events()
         case SDL_EVENT_QUIT:
             quit();
             break;
+        case SDL_EVENT_RENDER_TARGETS_RESET: case SDL_EVENT_RENDER_DEVICE_RESET:
+            // SDL reset the renderer's device -- its own description of the second is "the device has
+            // been reset and all textures need to be recreated" -- which happens around a fullscreen
+            // transition or a mode change on some drivers (Scout1250, the user: entering fullscreen or
+            // changing resolution crashed). The port kept its textures, so `present_now`'s
+            // `SDL_UpdateTexture` next reached the driver with a stale handle and died inside SDL.
+            fprintf(stderr, "host: SDL renderer reset (%s)\n",
+                    e.type == SDL_EVENT_RENDER_DEVICE_RESET ? "device" : "targets");
+            drop_picture_textures();
+            layout_dirty = true;
+            redraw();
+            break;
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
             fullscreen_latched = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+            drop_picture_textures();
             apply_mouse_grab();
             layout_dirty = true;
+            redraw();
             break;
         case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: {
             // Command-key shortcuts are the Mac's, never the game's: Cmd+Return
@@ -3520,6 +3537,32 @@ int hd_w = 0, hd_h = 0, hd_scale = 2;   // hd_scale: the overlay texture's, take
 constexpr int kHdAreas = 64;
 int hd_areas[kHdAreas][4], hd_area_count = 0;   // the areas written last (1x pixels: x, y, w, h)
 bool hd_shown = false;
+// A mode change drops any present not yet made (Scout1250): `Deferred` holds the game surface's
+// pixels by pointer, and the mode change frees the surface those pixels belonged to, so presenting
+// it afterwards memcpys from freed memory. Both the textures and the pending present go here, so the
+// next blit -- with pixels this mode's surface owns -- is the one presented.
+extern "C" void ra2_sdl_host_mode_changed(void)
+{
+    deferred_pending = false;
+    drop_picture_textures();
+    layout_dirty = true;
+}
+
+// Drop both textures so the next present makes them again (SDL_EVENT_RENDER_DEVICE_RESET's "all
+// textures need to be recreated"). The sizes go to zero as well, so present_now's own size check
+// rebuilds the picture texture even when the picture's size is unchanged -- a reset does not
+// change the size, so that check alone would keep the stale one.
+void drop_picture_textures()
+{
+    if (texture) SDL_DestroyTexture(texture);
+    texture = nullptr;
+    tex_w = tex_h = 0;
+    if (hd_texture) SDL_DestroyTexture(hd_texture);
+    hd_texture = nullptr;
+    hd_w = hd_h = 0;
+    hd_area_count = 0;
+    hd_shown = false;
+}
 void hd_update(const void *pixels, int width, int height, int pitch)
 {
     if (!pixels) return;      // the last picture again: the overlay stays as it is

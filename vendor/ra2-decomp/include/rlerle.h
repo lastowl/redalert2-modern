@@ -28,7 +28,6 @@ class RLEBlitTransXlat : public RLEBlitter {
 	public:
 		RLEBlitTransXlat(T const * translator) : TranslateTable(translator) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -52,6 +51,7 @@ class RLEBlitTransXlat : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -64,7 +64,6 @@ class RLEBlitTransXlatAlpha : public RLEBlitter
 		RLEBlitTransXlatAlpha(T const * translator, int intensity_levels) : TranslateTable(translator), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransXlatAlpha(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -99,6 +98,7 @@ class RLEBlitTransXlatAlpha : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -112,7 +112,6 @@ class RLEBlitTransXlatAlphaZRead : public RLEBlitter
 		RLEBlitTransXlatAlphaZRead(T const * translator, int intensity_levels) : TranslateTable(translator), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransXlatAlphaZRead(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override;
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -159,6 +158,52 @@ class RLEBlitTransXlatAlphaZRead : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override
+		{
+			unsigned char const * sptr = (unsigned char const *)source;
+			T * dptr = (T *)dest;
+			unsigned short* zp = (unsigned short*)(z_buff);
+			unsigned short* ap = (unsigned short*)(a_buff);
+			const signed char* zs = (const signed char*)(zshape);
+
+			const unsigned short* aLUT = AlphaLightingRemap->Get_Table(alpha_level);
+
+			if (leadskip > 0) {
+				int transcount = Skip_Leading_Pixels(sptr, leadskip);
+				dptr += transcount;
+				length -= transcount;
+
+				zp += transcount;
+				zp = Blit_Wrap_Z_Buffer(zp);
+
+				ap += transcount;
+				ap = Blit_Wrap_A_Buffer(ap);
+			}
+
+			while (length > 0) {
+				unsigned char value = *sptr++;
+
+				if (value == '\0') {
+					value = *sptr++;
+					length -= value;
+					dptr += value;
+					zp += value;
+					zs += value;
+					ap += value;
+				} else {
+					if ((z_min - (int)*zs++) < (int)*zp++) {
+						*dptr++ = TranslateTable[value | aLUT[*ap]] | tint;
+						length--;
+					} else {
+						dptr++;
+						length--;
+					}
+					ap++;
+				}
+				zp = Blit_Wrap_Z_Buffer(zp);
+				ap = Blit_Wrap_A_Buffer(ap);
+			}
+		}
 
 	private:
 		T const * TranslateTable;
@@ -172,7 +217,6 @@ class RLEBlitTransXlatAlphaZReadWrite : public RLEBlitter
 		RLEBlitTransXlatAlphaZReadWrite(T const * translator, int intensity_levels) : TranslateTable(translator), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransXlatAlphaZReadWrite(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override;
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -222,6 +266,55 @@ class RLEBlitTransXlatAlphaZReadWrite : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override
+		{
+			unsigned char const * sptr = (unsigned char const *)source;
+			T * dptr = (T *)dest;
+			unsigned short* zp = (unsigned short*)(z_buff);
+			unsigned short* ap = (unsigned short*)(a_buff);
+			const signed char* zs = (const signed char*)(zshape);
+
+			const unsigned short* aLUT = AlphaLightingRemap->Get_Table(alpha_level);
+
+			if (leadskip > 0) {
+				int transcount = Skip_Leading_Pixels(sptr, leadskip);
+				dptr += transcount;
+				length -= transcount;
+
+				zp += transcount;
+				zp = Blit_Wrap_Z_Buffer(zp);
+
+				ap += transcount;
+				ap = Blit_Wrap_A_Buffer(ap);
+			}
+
+			while (length > 0) {
+				unsigned char value = *sptr++;
+
+				if (value == '\0') {
+					value = *sptr++;
+					length -= value;
+					dptr += value;
+					zp += value;
+					zs += value;
+					ap += value;
+				} else {
+					if ((z_min - (int)*zs) < (int)*zp) {
+						*dptr++ = TranslateTable[value | aLUT[*ap]] | tint;
+						*zp++  = z_min - *zs++;
+						length--;
+					} else {
+						zs++;
+						dptr++;
+						zp++;
+						length--;
+					}
+					ap++;
+				}
+				zp = Blit_Wrap_Z_Buffer(zp);
+				ap = Blit_Wrap_A_Buffer(ap);
+			}
+		}
 
 	private:
 		T const * TranslateTable;
@@ -234,7 +327,6 @@ class RLEBlitTransXlatZRead : public RLEBlitter
 	public:
 		RLEBlitTransXlatZRead(T const * translator) : TranslateTable(translator) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -273,6 +365,7 @@ class RLEBlitTransXlatZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -284,7 +377,6 @@ class RLEBlitTransXlatZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransXlatZReadWrite(T const * translator) : TranslateTable(translator) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -327,6 +419,7 @@ class RLEBlitTransXlatZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -337,7 +430,6 @@ class RLEBlitTransRemapXlat : public RLEBlitter {
 	public:
 		RLEBlitTransRemapXlat(unsigned char const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -361,6 +453,7 @@ class RLEBlitTransRemapXlat : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * RemapTable;
@@ -373,7 +466,6 @@ class RLEBlitTransRemapXlatZRead : public RLEBlitter
 	public:
 		RLEBlitTransRemapXlatZRead(unsigned char const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -411,6 +503,7 @@ class RLEBlitTransRemapXlatZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * RemapTable;
@@ -423,7 +516,6 @@ class RLEBlitTransRemapXlatZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransRemapXlatZReadWrite(unsigned char const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -465,6 +557,7 @@ class RLEBlitTransRemapXlatZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * RemapTable;
@@ -476,7 +569,6 @@ class RLEBlitTransZRemapXlat : public RLEBlitter {
 	public:
 		RLEBlitTransZRemapXlat(unsigned char const * const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -502,6 +594,7 @@ class RLEBlitTransZRemapXlat : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -515,7 +608,6 @@ class RLEBlitTransZRemapXlatAlpha : public RLEBlitter
 		RLEBlitTransZRemapXlatAlpha(unsigned char const * const * remapper, T const * translator, int intensity_levels) : RemapTable(remapper), TranslateTable(translator), AlphaLightingRemap(NULL) {assert(TranslateTable != NULL);assert(RemapTable != NULL); AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransZRemapXlatAlpha(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -548,6 +640,7 @@ class RLEBlitTransZRemapXlatAlpha : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -562,7 +655,6 @@ class RLEBlitTransZRemapXlatAlphaZRead : public RLEBlitter
 		RLEBlitTransZRemapXlatAlphaZRead(unsigned char const * const * remapper, T const * translator, int intensity_levels) : RemapTable(remapper), TranslateTable(translator), AlphaLightingRemap(NULL) {assert(TranslateTable != NULL);assert(RemapTable != NULL); AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransZRemapXlatAlphaZRead(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -608,6 +700,7 @@ class RLEBlitTransZRemapXlatAlphaZRead : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -622,7 +715,6 @@ class RLEBlitTransZRemapXlatAlphaZReadWrite : public RLEBlitter
 		RLEBlitTransZRemapXlatAlphaZReadWrite(unsigned char const * const * remapper, T const * translator, int intensity_levels) : RemapTable(remapper), TranslateTable(translator), AlphaLightingRemap(NULL) {assert(TranslateTable != NULL);assert(RemapTable != NULL); AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransZRemapXlatAlphaZReadWrite(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -675,6 +767,7 @@ class RLEBlitTransZRemapXlatAlphaZReadWrite : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -688,7 +781,6 @@ class RLEBlitTransZRemapXlatZRead : public RLEBlitter
 	public:
 		RLEBlitTransZRemapXlatZRead(unsigned char const * const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -727,6 +819,7 @@ class RLEBlitTransZRemapXlatZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -739,7 +832,6 @@ class RLEBlitTransZRemapXlatZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransZRemapXlatZReadWrite(unsigned char const * const * remapper, T const * translator) : RemapTable(remapper), TranslateTable(translator) {assert(TranslateTable != NULL);assert(RemapTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -785,6 +877,7 @@ class RLEBlitTransZRemapXlatZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		unsigned char const * const * RemapTable;
@@ -796,7 +889,6 @@ class RLEBlitTransRemapDest : public RLEBlitter {
 	public:
 		RLEBlitTransRemapDest(T const * remap) : RemapTable(remap) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -821,6 +913,7 @@ class RLEBlitTransRemapDest : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * RemapTable;
@@ -832,7 +925,6 @@ class RLEBlitTransRemapDestZRead : public RLEBlitter
 	public:
 		RLEBlitTransRemapDestZRead(T const * remap) : RemapTable(remap) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -871,6 +963,7 @@ class RLEBlitTransRemapDestZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * RemapTable;
@@ -882,7 +975,6 @@ class RLEBlitTransRemapDestZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransRemapDestZReadWrite(T const * remap) : RemapTable(remap) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -926,6 +1018,7 @@ class RLEBlitTransRemapDestZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * RemapTable;
@@ -936,7 +1029,6 @@ class RLEBlitTransDarken : public RLEBlitter {
 	public:
 		RLEBlitTransDarken(T mask) : Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -961,6 +1053,7 @@ class RLEBlitTransDarken : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T Mask;
@@ -972,7 +1065,6 @@ class RLEBlitTransDarkenZRead : public RLEBlitter
 	public:
 		RLEBlitTransDarkenZRead(T mask) : Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1011,6 +1103,7 @@ class RLEBlitTransDarkenZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T Mask;
@@ -1022,7 +1115,6 @@ class RLEBlitTransDarkenZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransDarkenZReadWrite(T mask) : Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1064,6 +1156,7 @@ class RLEBlitTransDarkenZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T Mask;
@@ -1074,7 +1167,6 @@ class RLEBlitTransLucent50 : public RLEBlitter {
 	public:
 		RLEBlitTransLucent50(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1099,6 +1191,7 @@ class RLEBlitTransLucent50 : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1112,7 +1205,6 @@ class RLEBlitTransLucent50Alpha : public RLEBlitter
 		RLEBlitTransLucent50Alpha(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent50Alpha(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1146,6 +1238,7 @@ class RLEBlitTransLucent50Alpha : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1160,7 +1253,6 @@ class RLEBlitTransLucent50AlphaZRead : public RLEBlitter
 		RLEBlitTransLucent50AlphaZRead(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent50AlphaZRead(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1208,6 +1300,7 @@ class RLEBlitTransLucent50AlphaZRead : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1222,7 +1315,6 @@ class RLEBlitTransLucent50AlphaZReadWarp : public RLEBlitter
 		RLEBlitTransLucent50AlphaZReadWarp(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent50AlphaZReadWarp(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1269,6 +1361,7 @@ class RLEBlitTransLucent50AlphaZReadWarp : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1283,7 +1376,6 @@ class RLEBlitTransLucent50AlphaZReadWrite : public RLEBlitter
 		RLEBlitTransLucent50AlphaZReadWrite(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent50AlphaZReadWrite(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1336,6 +1428,7 @@ class RLEBlitTransLucent50AlphaZReadWrite : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1349,7 +1442,6 @@ class RLEBlitTransLucent50ZRead : public RLEBlitter
 	public:
 		RLEBlitTransLucent50ZRead(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1387,6 +1479,7 @@ class RLEBlitTransLucent50ZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1399,7 +1492,6 @@ class RLEBlitTransLucent50ZReadWarp : public RLEBlitter
 	public:
 		RLEBlitTransLucent50ZReadWarp(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1437,6 +1529,7 @@ class RLEBlitTransLucent50ZReadWarp : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1449,7 +1542,6 @@ class RLEBlitTransLucent50ZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransLucent50ZReadWrite(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1490,6 +1582,7 @@ class RLEBlitTransLucent50ZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1501,7 +1594,6 @@ class RLEBlitTransLucent25 : public RLEBlitter {
 	public:
 		RLEBlitTransLucent25(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1527,6 +1619,7 @@ class RLEBlitTransLucent25 : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1540,7 +1633,6 @@ class RLEBlitTransLucent25Alpha : public RLEBlitter
 		RLEBlitTransLucent25Alpha(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent25Alpha(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1575,6 +1667,7 @@ class RLEBlitTransLucent25Alpha : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1589,7 +1682,6 @@ class RLEBlitTransLucent25AlphaZRead : public RLEBlitter
 		RLEBlitTransLucent25AlphaZRead(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent25AlphaZRead(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1637,6 +1729,7 @@ class RLEBlitTransLucent25AlphaZRead : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1651,7 +1744,6 @@ class RLEBlitTransLucent25AlphaZReadWarp : public RLEBlitter
 		RLEBlitTransLucent25AlphaZReadWarp(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent25AlphaZReadWarp(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1699,6 +1791,7 @@ class RLEBlitTransLucent25AlphaZReadWarp : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1713,7 +1806,6 @@ class RLEBlitTransLucent25AlphaZReadWrite : public RLEBlitter
 		RLEBlitTransLucent25AlphaZReadWrite(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent25AlphaZReadWrite(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1766,6 +1858,7 @@ class RLEBlitTransLucent25AlphaZReadWrite : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1779,7 +1872,6 @@ class RLEBlitTransLucent25ZRead : public RLEBlitter
 	public:
 		RLEBlitTransLucent25ZRead(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1818,6 +1910,7 @@ class RLEBlitTransLucent25ZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1830,7 +1923,6 @@ class RLEBlitTransLucent25ZReadWarp : public RLEBlitter
 	public:
 		RLEBlitTransLucent25ZReadWarp(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1869,6 +1961,7 @@ class RLEBlitTransLucent25ZReadWarp : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1881,7 +1974,6 @@ class RLEBlitTransLucent25ZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransLucent25ZReadWrite(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -1923,6 +2015,7 @@ class RLEBlitTransLucent25ZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1934,7 +2027,6 @@ class RLEBlitTransLucent75 : public RLEBlitter {
 	public:
 		RLEBlitTransLucent75(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -1960,6 +2052,7 @@ class RLEBlitTransLucent75 : public RLEBlitter {
 				}
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -1973,7 +2066,6 @@ class RLEBlitTransLucent75Alpha : public RLEBlitter
 		RLEBlitTransLucent75Alpha(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent75Alpha(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -2008,6 +2100,7 @@ class RLEBlitTransLucent75Alpha : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2022,7 +2115,6 @@ class RLEBlitTransLucent75AlphaZRead : public RLEBlitter
 		RLEBlitTransLucent75AlphaZRead(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent75AlphaZRead(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -2070,6 +2162,7 @@ class RLEBlitTransLucent75AlphaZRead : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2084,7 +2177,6 @@ class RLEBlitTransLucent75AlphaZReadWarp : public RLEBlitter
 		RLEBlitTransLucent75AlphaZReadWarp(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent75AlphaZReadWarp(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned char const * sptr = (unsigned char const *)source;
@@ -2132,6 +2224,7 @@ class RLEBlitTransLucent75AlphaZReadWarp : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2146,7 +2239,6 @@ class RLEBlitTransLucent75AlphaZReadWrite : public RLEBlitter
 		RLEBlitTransLucent75AlphaZReadWrite(T const * translator, int intensity_levels, T mask) : TranslateTable(translator), Mask(mask), AlphaLightingRemap(NULL) {AlphaLightingRemap = AlphaLightingRemapInit.Init(intensity_levels);}
 		virtual ~RLEBlitTransLucent75AlphaZReadWrite(void) override { AlphaLightingRemapInit.Deinit(AlphaLightingRemap); AlphaLightingRemap = NULL; }
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			T * dptr = (T *)dest;
@@ -2201,6 +2293,7 @@ class RLEBlitTransLucent75AlphaZReadWrite : public RLEBlitter
 				ap = Blit_Wrap_A_Buffer(ap);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2214,7 +2307,6 @@ class RLEBlitTransLucent75ZRead : public RLEBlitter
 	public:
 		RLEBlitTransLucent75ZRead(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -2253,6 +2345,7 @@ class RLEBlitTransLucent75ZRead : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2265,7 +2358,6 @@ class RLEBlitTransLucent75ZReadWarp : public RLEBlitter
 	public:
 		RLEBlitTransLucent75ZReadWarp(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -2304,6 +2396,7 @@ class RLEBlitTransLucent75ZReadWarp : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;
@@ -2316,7 +2409,6 @@ class RLEBlitTransLucent75ZReadWrite : public RLEBlitter
 	public:
 		RLEBlitTransLucent75ZReadWrite(T const * translator, T mask) : TranslateTable(translator), Mask(mask) {assert(TranslateTable != NULL);}
 
-		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 		virtual void Blit(void * dest, void const * source, int length, int leadskip = 0, int z_min = 0, void * z_buff = NULL, void * a_buff = NULL, int alpha_level = 0, int warp_offset = 0, void * zshape = NULL) const override
 		{
 			unsigned short* zp = (unsigned short*)(z_buff);
@@ -2364,6 +2456,7 @@ class RLEBlitTransLucent75ZReadWrite : public RLEBlitter
 				zp = Blit_Wrap_Z_Buffer(zp);
 			}
 		}
+		virtual void Blit_Copy_Tinted(void * dest, void const * source, int length, int leadskip, int z_min, void * z_buff, void * a_buff, int alpha_level, int warp_offset, void * zshape, unsigned short tint) const override {Blit(dest, source, length, leadskip, z_min, z_buff, a_buff, alpha_level, warp_offset, zshape);}
 
 	private:
 		T const * TranslateTable;

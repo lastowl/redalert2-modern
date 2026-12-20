@@ -55,6 +55,10 @@ extern "C" long long ra2port_now_ms(void);
 extern "C" __attribute__((weak)) int ra2_enh_queue_five(void) { return 0; }
 extern "C" __attribute__((weak)) int ra2_enh_modern_controls(void) { return 0; }
 extern "C" __attribute__((weak)) int ra2_enh_tap_clear(void) { return 0; }
+extern "C" __attribute__((weak)) int ra2_enh_bug_fixes(void) { return 0; }
+// The Bug fixes enhancement (owner review of PR 39): the YR tree's fixups ask here (src/ownrdraw.cpp's WM_TIMER,
+// whose block-scope declaration sits inside namespace OwnerDraw, so the name is OwnerDraw's).
+namespace OwnerDraw { int Yr_Bug_Fixes(void) { return ra2_enh_bug_fixes(); } }
 
 namespace {
 

@@ -23,35 +23,37 @@
 #include "stringtable.h"
 #include "geometry.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
 // SYNTHETIC: GAMEMD 0x006AC950 SYMBOL
-// _$E5
+// _$E18
 
 // SYNTHETIC: GAMEMD 0x006AC970 SYMBOL
-// _$E70
+// _$E22
 // SYNTHETIC: GAMEMD 0x006AC9A0 SYMBOL
-// _$E73
+// _$E25
 // SYNTHETIC: GAMEMD 0x006AC9C0 SYMBOL
-// _$E76
+// _$E28
 // SYNTHETIC: GAMEMD 0x006AC9E0 SYMBOL
-// _$E79
+// _$E31
 // SYNTHETIC: GAMEMD 0x006ACA00 SYMBOL
-// _$E82
+// _$E34
 // SYNTHETIC: GAMEMD 0x006ACA20 SYMBOL
-// _$E85
+// _$E37
 // SYNTHETIC: GAMEMD 0x006ACA40 SYMBOL
-// _$E88
+// _$E40
 // SYNTHETIC: GAMEMD 0x006ACA80 SYMBOL
-// _$E91
+// _$E43
 // SYNTHETIC: GAMEMD 0x006ACAB0 SYMBOL
-// _$E94
+// _$E46
 // SYNTHETIC: GAMEMD 0x006ACAE0 SYMBOL
-// _$E97
+// _$E49
 // SYNTHETIC: GAMEMD 0x006ACB10 SYMBOL
-// _$E100
+// _$E52
 // SYNTHETIC: GAMEMD 0x006ACB20 SYMBOL
-// _$E103
+// _$E55
 
-extern HWND SkirmishDialog;
+HWND SkirmishDialog;
 
 int __fastcall FUN_004E3320(int index);
 int __fastcall FUN_004E37D0(int index);
@@ -60,13 +62,13 @@ int __fastcall FUN_004E4E60(int index);
 int __fastcall FUN_004E5940(int index);
 void __fastcall FUN_004E3F70(HWND dialog, int id, int value);
 void __fastcall FUN_004E49A0(HWND dialog, int id, int value);
-void __fastcall Select_Color_Combo(HWND dialog, int id, int value);
+void __fastcall Select_Start_Combo(HWND dialog, int id, int value);
 void __fastcall FUN_004E5ED0(HWND dialog, int id, int value);
 void __fastcall FUN_006ADF00(HWND dialog, int first, int count);
 void __fastcall FUN_006AE080(HWND dialog, int first);
 
 // SYNTHETIC: GAMEMD 0x006ACB40 SYMBOL
-// _$E106
+// _$E58
 
 // FUNCTION: GAMEMD 0x006ACB60
 int __fastcall AI_Combo_ID(int slot)
@@ -188,9 +190,6 @@ void __fastcall FUN_006ACE80(HWND dialog, int first)
 
 #include <stdio.h>
 
-namespace OwnerDraw {
-	char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 
 MultiplayerGameMode * First_Game_Mode(void);
 void __fastcall FUN_006ADC20(HWND dialog, int id);
@@ -198,7 +197,7 @@ void __fastcall FUN_006ADDF0(HWND dialog, int from, int to);
 int __fastcall FUN_004E3830(int id);
 void __fastcall FUN_004E3690(HWND dialog, int side);
 void __fastcall FUN_004E4C20(HWND dialog, int id);
-void __fastcall Color_Combo_Changed(HWND dialog, int id);
+void __fastcall Start_Combo_Changed(HWND dialog, int id);
 int __fastcall FUN_004E4170(HWND dialog, int id, int index);
 int __fastcall FUN_004E4E20(HWND dialog, int id, int index);
 int __fastcall FUN_004E5900(HWND dialog, int id, int index);
@@ -208,7 +207,6 @@ void __fastcall FUN_004E5310(HWND dialog);
 void __fastcall FUN_004E5D60(HWND dialog);
 void __fastcall FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
 void __fastcall Set_Skirmish_Dialog_Text(HWND dialog);
-void __fastcall FUN_005E74E0(HWND dialog);
 bool FUN_00608070(HWND dialog);
 
 inline int Skirmish_Spot_Limit(int count)
@@ -306,9 +304,9 @@ allied:
 
 			handle = GetDlgItem(window, 0x6a0);
 			SendMessage(handle, 0x4b3, 20, (LPARAM)name);
-			OwnerDraw::WideToCharString(Session.Handle, name, -1);
+			::WideToCharString(Session.Handle, name, -1);
 			int side = FUN_004E4170(window, 0x6a1, -1);
-			Session.FUN_0069B760(side, true);
+			Session.Set_Side(side, true);
 
 			for (i = 0; i < 7; i++) {
 				int slot = i + 1;
@@ -371,7 +369,7 @@ allied:
 				who->Slot.Time = -1;
 				Session.Players.Add(who);
 			}
-			Session.FUN_0069B8C0();
+			Session.Assign_Random_Choices();
 
 			handle = GetDlgItem(window, 0x529);
 			if (handle) {
@@ -425,18 +423,18 @@ allied:
 				Session.Options.MPModeIndex = old_mode;
 				Session.Options.ScenarioIndex = old_scen;
 				Set_Scenario_Info_From_Index(old_scen);
-				FUN_005E74E0(window);
+				Update_Network_Dialog_Preview(window);
 				ShowWindow(window, SW_SHOW);
 				if (Session.Scenarios[Session.Options.ScenarioIndex]->Is_Random_Map()) {
 					delete MultiplayerMapPreview;
 					MultiplayerMapPreview = new MapPreviewClass;
 					MultiplayerMapPreview->Read_PCX_Preview("RandMap.img");
 					if (MultiplayerMapPreview->Get_Preview_Surface() == NULL) {
-						FUN_005E74E0(window);
+						Update_Network_Dialog_Preview(window);
 					}
 					InvalidateRect(window, NULL, FALSE);
 				} else {
-					FUN_005E74E0(window);
+					Update_Network_Dialog_Preview(window);
 				}
 				InvalidateRect(window, NULL, FALSE);
 			} else {
@@ -456,11 +454,11 @@ allied:
 							MultiplayerMapPreview->Read_PCX_Preview("RandMap.img");
 						}
 						if (MultiplayerMapPreview->Get_Preview_Surface() == NULL) {
-							FUN_005E74E0(window);
+							Update_Network_Dialog_Preview(window);
 						}
 						InvalidateRect(window, NULL, FALSE);
 					} else {
-						FUN_005E74E0(window);
+						Update_Network_Dialog_Preview(window);
 					}
 				} else {
 					Session.Options.ScenarioIndex = old_scen;
@@ -486,7 +484,7 @@ allied:
 		case 0x6a3: case 0x6a4: case 0x6a5: case 0x6a6: case 0x6a7: case 0x6a8:
 		case 0x6aa: case 0x6ab:
 			if (code == 1) {
-				Color_Combo_Changed(window, id);
+				Start_Combo_Changed(window, id);
 			}
 			break;
 	}
@@ -509,7 +507,7 @@ void __fastcall FUN_006ADC20(HWND dialog, int id)
 	if (!enable) {
 		FUN_004E49A0(dialog, color, -2);
 		FUN_004E3F70(dialog, country, -2);
-		Select_Color_Combo(dialog, start, -2);
+		Select_Start_Combo(dialog, start, -2);
 	}
 
 	HWND colorItem = GetDlgItem(dialog, color);
@@ -623,9 +621,9 @@ void FUN_0072CF40(void);
 void FUN_0072CF90(void);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -647,7 +645,7 @@ bool Skirmish_Mode_Dialog(void)
 	if (dialog) {
 		SkirmishDialog = dialog;
 		SetWindowLong(dialog, DWL_USER, (LONG)&result);
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 		while (result != 0x617 && result != 0x5c0) {
 			if (UI::Updated() == 1) {
 				break;
@@ -779,7 +777,6 @@ void __fastcall FUN_004E5E20(HWND dialog, int slot);
 void __fastcall FUN_004E4FC0(int count);
 void __fastcall FUN_005E2EF0(HWND dialog, MultiplayerGameMode * mode);
 void __fastcall Set_Skirmish_Dialog_Text(HWND dialog);
-void __fastcall FUN_005E74E0(HWND dialog);
 void FUN_0058BB30(void);
 
 // FUNCTION: GAMEMD 0x006AE6E0
@@ -850,7 +847,7 @@ int __fastcall Skirmish_On_WM_INITDIALOG(HWND window, WPARAM wparam, LPARAM lpar
 		if (level == -1) {
 			FUN_004E3F70(window, country, -2);
 			FUN_004E49A0(window, color, -2);
-			Select_Color_Combo(window, start, -2);
+			Select_Start_Combo(window, start, -2);
 			FUN_004E5ED0(window, team, -2);
 			HWND countryItem = GetDlgItem(window, country);
 			HWND colorItem = GetDlgItem(window, color);
@@ -966,6 +963,6 @@ int __fastcall Skirmish_On_WM_INITDIALOG(HWND window, WPARAM wparam, LPARAM lpar
 			return FALSE;
 		}
 	}
-	FUN_005E74E0(window);
+	Update_Network_Dialog_Preview(window);
 	return FALSE;
 }

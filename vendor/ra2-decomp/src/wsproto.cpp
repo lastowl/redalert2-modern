@@ -4,9 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "assert.h"
 #include "wsproto.h"
 #include "_keyboar.h"
-#include "assert.h"
 #include "dbgprint.h"
 #include "globals.h"
 #include "keyboard.h"
@@ -15,23 +15,17 @@
 #include <math.h>
 #include "geometry.h"
 
+extern WinsockInterfaceClass * PacketTransport;
+
 // SYNTHETIC: GAMEMD 0x007B17B0 SYMBOL
 // _$E2
 
-extern int DAT_00B780A0;
-extern bool DAT_00B7809C;
+int DAT_00B780A0;
+bool DAT_00B7809C;
 extern void Add_CRC(unsigned int *crc, unsigned int val);
 extern "C" int __stdcall EnumProtocolsA(int *protocols, void *buffer, unsigned long *len);
 struct PROTOCOL_INFOA { DWORD dwServiceFlags; int iAddressFamily; int iMaxSockAddr; int iMinSockAddr; int iSocketType; int iProtocol; int dwMessageSize; char *lpProtocol; };
 static int WS_Protocol_List[] = { 17, 1000, 0 };
-struct WinsockBufferType {
-	unsigned char Address[16];
-	int BufferLen;
-	bool IsBroadcast, InUse, IsAllocated, Bool1, Bool2;
-	unsigned short SrcPort;
-	unsigned int CRC;
-	unsigned char Buffer[WS_INTERNET_BUFFER_LEN];
-};
 
 // SYNTHETIC: GAMEMD 0x007B17D0 SYMBOL
 // _$E5
@@ -275,7 +269,7 @@ bool WinsockInterfaceClass::Init(void)
 }
 
 // FUNCTION: GAMEMD 0x007B1FD0
-void __stdcall Build_Packet_CRC(WinsockBufferType *packet)
+void WinsockInterfaceClass::Build_Packet_CRC(WinsockBufferType *packet)
 {
 	packet->CRC = 0;
 
@@ -295,7 +289,7 @@ void __stdcall Build_Packet_CRC(WinsockBufferType *packet)
 }
 
 // FUNCTION: GAMEMD 0x007B2050
-bool __stdcall Passes_CRC_Check(WinsockBufferType *packet)
+bool WinsockInterfaceClass::Passes_CRC_Check(WinsockBufferType *packet)
 {
 	if (packet->BufferLen >= WS_INTERNET_BUFFER_LEN) {
 		return(false);
@@ -579,7 +573,6 @@ int __cdecl FUN_007B2730(void)
 
 // TEMPLATE: GAMEMD 0x007B2840
 // ?Clear@?$DynamicVectorClass@PAUWinsockBufferType@WinsockInterfaceClass@@@@UAEXXZ
-template class DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>;
 
 // TEMPLATE: GAMEMD 0x007B2870
 // ?ID@?$DynamicVectorClass@PAUWinsockBufferType@WinsockInterfaceClass@@@@UAEHPBQAUWinsockBufferType@WinsockInterfaceClass@@@Z

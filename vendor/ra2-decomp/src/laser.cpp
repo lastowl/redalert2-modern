@@ -57,9 +57,9 @@
 DynamicVectorClass<LaserDrawClass *> LaserDrawClass::LaserDraws;
 
 // SYNTHETIC: GAMEMD 0x0054FDC0 SYMBOL
-// _$E118
+// _$E112
 // SYNTHETIC: GAMEMD 0x0054FE00 SYMBOL
-// _$E115
+// _$E109
 
 // FUNCTION: GAMEMD 0x0054FE60
 LaserDrawClass::LaserDrawClass(Coord start, Coord end, int zadjust, bool unknown, RGBClass inner_color, RGBClass outer_color, RGBClass outer_spread, int duration, bool blinks, bool fades, float start_intensity, float end_intensity) :
@@ -214,26 +214,26 @@ void LaserDrawClass::Draw_It(void)
 
 			if (Options.DetailLevel != 0) {
 				if (Blinks) {
-					DSurface::Temp->Draw_Depth_Antialiased_Line(DSurface::ViewBounds, start_pixel, end_pixel, InnerColor, start_z, end_z, false, true, true, true, current_intensity);
+					LogicalSurface->Draw_Depth_Antialiased_Line(TacticalRect, start_pixel, end_pixel, InnerColor, start_z, end_z, false, true, true, true, current_intensity);
 					if (has_outer_glow) {
-						DSurface::Temp->Draw_Depth_Antialiased_Line(DSurface::ViewBounds, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_color, start_z, end_z, false, true, true, true, 1.0f);
-						DSurface::Temp->Draw_Depth_Antialiased_Line(DSurface::ViewBounds, start_pixel + _glow_offsets[2 * facing + 1], _glow_offsets[2 * facing + 1] + end_pixel, outer_color, start_z, end_z, false, true, true, true, 1.0f);
+						LogicalSurface->Draw_Depth_Antialiased_Line(TacticalRect, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_color, start_z, end_z, false, true, true, true, 1.0f);
+						LogicalSurface->Draw_Depth_Antialiased_Line(TacticalRect, start_pixel + _glow_offsets[2 * facing + 1], _glow_offsets[2 * facing + 1] + end_pixel, outer_color, start_z, end_z, false, true, true, true, 1.0f);
 					}
 				} else if (has_outer_glow) {
-					DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_color, current_intensity, start_z, end_z);
-					DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, _glow_offsets[2 * facing + 1] + start_pixel, _glow_offsets[2 * facing + 1] + end_pixel, outer_color, current_intensity, start_z, end_z);
-					DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, start_pixel, end_pixel, InnerColor, current_intensity, start_z, end_z);
+					LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_color, current_intensity, start_z, end_z);
+					LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, _glow_offsets[2 * facing + 1] + start_pixel, _glow_offsets[2 * facing + 1] + end_pixel, outer_color, current_intensity, start_z, end_z);
+					LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, start_pixel, end_pixel, InnerColor, current_intensity, start_z, end_z);
 				} else {
-					DSurface::Temp->Draw_Depth_Antialiased_Line(DSurface::ViewBounds, start_pixel, end_pixel, InnerColor, start_z, end_z, false, has_r, has_g, has_b, current_intensity);
+					LogicalSurface->Draw_Depth_Antialiased_Line(TacticalRect, start_pixel, end_pixel, InnerColor, start_z, end_z, false, has_r, has_g, has_b, current_intensity);
 				}
 			} else {
-				DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start_pixel, end_pixel,
+				LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start_pixel, end_pixel,
 					DSurface::Build_Hicolor_Pixel(InnerColor.Get_Red(), InnerColor.Get_Green(), InnerColor.Get_Blue()),
 					start_z, end_z, false);
 
 				if (has_outer_glow) {
-					DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_hicolor, start_z, end_z);
-					DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start_pixel + _glow_offsets[2 * facing + 1], _glow_offsets[2 * facing + 1] + end_pixel, outer_hicolor, start_z, end_z);
+					LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, _glow_offsets[2 * facing] + start_pixel, _glow_offsets[2 * facing] + end_pixel, outer_hicolor, start_z, end_z);
+					LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start_pixel + _glow_offsets[2 * facing + 1], _glow_offsets[2 * facing + 1] + end_pixel, outer_hicolor, start_z, end_z);
 				}
 			}
 		}
@@ -241,7 +241,7 @@ void LaserDrawClass::Draw_It(void)
 }
 
 // SYNTHETIC: GAMEMD 0x005509E0 SYMBOL
-// _$E121
+// _$E115
 
 #include <d3d.h>
 #include "zbuffer.h"
@@ -343,14 +343,14 @@ void LaserDrawClass::FUN_005509F0(void)
 
 		if (!Game::bDirect3DIsUseable) {
 			if (high_detail) {
-				DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, start0, end0, color, current_intensity, start_z, end_z);
-				DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, start1, end1, color, current_intensity, start_z, end_z);
+				LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, start0, end0, color, current_intensity, start_z, end_z);
+				LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, start1, end1, color, current_intensity, start_z, end_z);
 			} else {
 				adjusted = color;
 				adjusted.Adjust(ratio, white);
 				int pixel = DSurface::Build_Hicolor_Pixel(adjusted);
-				DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start0, end0, pixel, start_z, end_z);
-				DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start1, end1, pixel, start_z, end_z);
+				LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start0, end0, pixel, start_z, end_z);
+				LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start1, end1, pixel, start_z, end_z);
 			}
 
 			if (IsSupported && i == 1) {
@@ -369,9 +369,9 @@ void LaserDrawClass::FUN_005509F0(void)
 	}
 
 	if (Game::bDirect3DIsUseable && DAT_008A0E10 != NULL && DepthBuffer != NULL) {
-		float start_depth = (((unsigned)(unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - start_pixel.Y - DSurface::ViewBounds.Y) + start_z) & 0xFFFF);
+		float start_depth = (((unsigned)(unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - start_pixel.Y - TacticalRect.Y) + start_z) & 0xFFFF);
 		float start_zf = start_depth / 65535.0f;
-		float end_depth = (((unsigned)(unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - end_pixel.Y - DSurface::ViewBounds.Y) + end_z) & 0xFFFF);
+		float end_depth = (((unsigned)(unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - end_pixel.Y - TacticalRect.Y) + end_z) & 0xFFFF);
 		float end_zf = end_depth / 65535.0f;
 
 		int red = bright.Get_Red() * ratio >> 8;
@@ -390,20 +390,19 @@ void LaserDrawClass::FUN_005509F0(void)
 		DAT_008A0E10->Add(tri[0]);
 		DAT_008A0E10->Add(tri[1]);
 	} else if (high_detail) {
-		DSurface::Temp->DrawRGBMultiplyingLine(DSurface::ViewBounds, start_pixel, end_pixel, bright, current_intensity, start_z, end_z);
+		LogicalSurface->DrawRGBMultiplyingLine(TacticalRect, start_pixel, end_pixel, bright, current_intensity, start_z, end_z);
 	} else {
 		adjusted = bright;
 		adjusted.Adjust(ratio, white);
-		DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start_pixel, end_pixel, DSurface::Build_Hicolor_Pixel(adjusted), start_z, end_z, false);
+		LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start_pixel, end_pixel, DSurface::Build_Hicolor_Pixel(adjusted), start_z, end_z, false);
 	}
 }
 
 // SYNTHETIC: GAMEMD 0x005512C0 SYMBOL
-// _$E123
+// _$E117
 
 // TEMPLATE: GAMEMD 0x005512D0
 // ?Clear@?$DynamicVectorClass@PAVLaserDrawClass@@@@UAEXXZ
-template class DynamicVectorClass<LaserDrawClass *>;
 
 // TEMPLATE: GAMEMD 0x00551300
 // ?ID@?$DynamicVectorClass@PAVLaserDrawClass@@@@UAEHPBQAVLaserDrawClass@@@Z
@@ -428,37 +427,3 @@ template class DynamicVectorClass<LaserDrawClass *>;
 // ??_G?$VectorClass@PAVLaserDrawClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005515E0
 // ??_G?$DynamicVectorClass@PAVLaserDrawClass@@@@UAEPAXI@Z
-
-// FUNCTION: GAMEMD 0x00551630
-bool ViewHTML(char const * name)
-{
-	char windir[MAX_PATH];
-	char tempfile[MAX_PATH];
-	char exename[MAX_PATH];
-	char command[MAX_PATH];
-	STARTUPINFO startup;
-	PROCESS_INFORMATION process;
-	DWORD written;
-
-	if (name && strlen(name)) {
-		GetWindowsDirectory(windir, MAX_PATH);
-		GetTempFileName(windir, "WWS", 0, tempfile);
-		strcpy(strrchr(tempfile, '.'), ".html");
-
-		HANDLE file = CreateFile(tempfile, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-		if (file != INVALID_HANDLE_VALUE) {
-			WriteFile(file, "<title>ViewHTML</title>", strlen("<title>ViewHTML</title>"), &written, NULL);
-			CloseHandle(file);
-
-			int result = (int)FindExecutable(tempfile, NULL, exename);
-			DeleteFile(tempfile);
-			if (result > 32) {
-				sprintf(command, "[open] %s", name);
-				memset(&startup, 0, sizeof(startup));
-				startup.cb = sizeof(startup);
-				return CreateProcess(exename, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process) == TRUE;
-			}
-		}
-	}
-	return false;
-}

@@ -22,8 +22,6 @@
 // SYNTHETIC: GAMEMD 0x006C6520 SYMBOL
 // _$E2
 
-static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
-
 // FUNCTION: GAMEMD 0x006C6540
 StaticButtonClass::StaticButtonClass(unsigned , wchar_t const * text, TextPrintType style, int x, int y, int w, int h) :
 	BASECLASS(x, y, w, h, FlagEnum(0)),
@@ -99,14 +97,14 @@ void StaticButtonClass::Set_Text(wchar_t const * text, bool resize)
 void StaticButtonClass::Draw_Background(void)
 {
 	if (Background.Get_Buffer() == NULL && Width > 0 && Height > 0) {
-		new(&Background) Buffer(Width * Height * DSurface::Temp->Bytes_Per_Pixel());
+		new(&Background) Buffer(Width * Height * LogicalSurface->Bytes_Per_Pixel());
 		if (Background.Get_Buffer() != NULL) {
-			To_Buffer(*DSurface::Temp, Rect(X, Y, Width, Height), Background);
+			To_Buffer(*LogicalSurface, Rect(X, Y, Width, Height), Background);
 		}
 	}
 
 	if (Background.Get_Buffer() != NULL) {
-		From_Buffer(*DSurface::Temp, Rect(X, Y, Width, Height), Background);
+		From_Buffer(*LogicalSurface, Rect(X, Y, Width, Height), Background);
 	}
 }
 
@@ -123,7 +121,7 @@ void StaticButtonClass::Draw_Text(wchar_t const * text)
 			x += Width-1;
 		}
 
-		Fancy_Text_Print_Wide(text, DSurface::Temp, &DSurface::Temp->Get_Rect(), &Point2D(x, Y), ColorSchemes[BASECLASS::Get_Color_Scheme()], TBLACK, PrintFlags);
+		Fancy_Text_Print_Wide(text, LogicalSurface, &LogicalSurface->Get_Rect(), &Point2D(x, Y), ColorSchemes[BASECLASS::Get_Color_Scheme()], TBLACK, PrintFlags);
 	}
 }
 

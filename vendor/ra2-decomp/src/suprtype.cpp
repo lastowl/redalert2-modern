@@ -5,8 +5,9 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "geometry.h"
+#include "rect.h"
 #include "suprtype.h"
+#include "geometry.h"
 #include "_map.h"
 #include "_mixfile.h"
 #include "building.h"
@@ -23,38 +24,36 @@
 #include "voc.h"
 
 // SYNTHETIC: GAMEMD 0x006CE360 SYMBOL
-// _$E47
+// _$E2
 
 #include "filesystem.h"
 
-extern char DAT_00889F64[];
-
 // SYNTHETIC: GAMEMD 0x006CE380 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x006CE3B0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x006CE3D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE3B0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x006CE3F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE3D0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x006CE410 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE3F0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x006CE430 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE410 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x006CE450 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE430 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x006CE490 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE450 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x006CE4C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE490 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x006CE4F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE4C0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x006CE520 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE4F0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x006CE530 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE520 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x006CE550 SYMBOL
+// SYNTHETIC: GAMEMD 0x006CE530 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x006CE550 SYMBOL
+// _$E41
 
 // FUNCTION: GAMEMD 0x006CE570
 SuperWeaponType Special_From_Name(char const * name)
@@ -211,19 +210,6 @@ int SuperWeaponTypeClass::Fetch_Heap_ID(void) const
 	return(HeapID);
 }
 
-static inline int Get_Sound(CCINIClass const & ini, char const * section, char const * entry, int defvalue)
-{
-	char buffer[128];
-	if (ini.Get_String(section, entry, "", buffer, sizeof(buffer)) == 0) {
-		return(defvalue);
-	}
-	int index = VocClass::FindIndex(buffer);
-	if (index == -1) {
-		return(defvalue);
-	}
-	return(index);
-}
-
 // FUNCTION: GAMEMD 0x006CEA20
 bool SuperWeaponTypeClass::Read_INI(CCINIClass & ini)
 {
@@ -239,8 +225,8 @@ bool SuperWeaponTypeClass::Read_INI(CCINIClass & ini)
 		PostClick = ini.Get_Bool(IniName, "PostClick", PostClick);
 		ShowTimer = ini.Get_Bool(IniName, "ShowTimer", ShowTimer);
 
-		SpecialSound = Get_Sound(ini, IniName, "SpecialSound", SpecialSound);
-		StartSound = Get_Sound(ini, IniName, "StartSound", StartSound);
+		SpecialSound = ini.Get_VocType(IniName, "SpecialSound", (VocType)SpecialSound);
+		StartSound = ini.Get_VocType(IniName, "StartSound", (VocType)StartSound);
 
 		Range = ini.Get_Float(IniName, "Range", Range);
 		LineMultiplier = ini.Get_Int(IniName, "LineMultiplier", LineMultiplier);

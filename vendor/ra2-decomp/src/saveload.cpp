@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "ftimer.h"
 #include "rect.h"
 #include "saveload.h"
 #include "_logic.h"
@@ -103,36 +104,36 @@
 // SYNTHETIC: GAMEMD 0x0067C480 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x0067C4A0 SYMBOL
-// _$E155
+// _$E9
 // SYNTHETIC: GAMEMD 0x0067C4D0 SYMBOL
-// _$E158
+// _$E12
 // SYNTHETIC: GAMEMD 0x0067C4F0 SYMBOL
-// _$E161
+// _$E15
 // SYNTHETIC: GAMEMD 0x0067C510 SYMBOL
-// _$E164
+// _$E18
 // SYNTHETIC: GAMEMD 0x0067C530 SYMBOL
-// _$E167
+// _$E21
 // SYNTHETIC: GAMEMD 0x0067C550 SYMBOL
-// _$E170
+// _$E24
 // SYNTHETIC: GAMEMD 0x0067C570 SYMBOL
-// _$E173
+// _$E27
 // SYNTHETIC: GAMEMD 0x0067C5B0 SYMBOL
-// _$E176
+// _$E30
 // SYNTHETIC: GAMEMD 0x0067C5E0 SYMBOL
-// _$E179
+// _$E33
 // SYNTHETIC: GAMEMD 0x0067C610 SYMBOL
-// _$E182
+// _$E36
 // SYNTHETIC: GAMEMD 0x0067C640 SYMBOL
-// _$E185
+// _$E39
 // SYNTHETIC: GAMEMD 0x0067C650 SYMBOL
-// _$E188
+// _$E42
 
 #define	SAVE_BLOCK_SIZE	4096
 #define	SAVEGAME_VERSION		(DESCRIP_MAX + 0x01000006)
 
 
 // SYNTHETIC: GAMEMD 0x0067C670 SYMBOL
-// _$E191
+// _$E45
 
 // FUNCTION: GAMEMD 0x0067C690
 HRESULT Load_Vector(IStream * stream)
@@ -225,11 +226,11 @@ CRCEngine Object_CRCs(void)
 #include "theme.h"
 
 extern bool UserInputLocked;
-extern int SidebarWidth;
+extern const int SidebarWidth;
 extern DynamicVectorClass<BuildingClass *> DAT_008B41E0;
 bool __fastcall Prep_For_Side(int side);
 Rect __fastcall Get_Title_Screen_Area(void);
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 HRESULT __fastcall Static_Sounds_Load(IStream * stream);
 HRESULT __fastcall Speech_Load(IStream * stream);
 
@@ -265,7 +266,7 @@ bool Save_Game(char const * file_name, wchar_t const * descr, bool bargraph)
 {
 	WCHAR name[64];
 
-	FUN_004068E0("\nSAVING GAME [%s - %s]\n", file_name, descr);
+	DebugString("\nSAVING GAME [%s - %s]\n", file_name, descr);
 
 	IStoragePtr storage;
 	MultiByteToWideChar(
@@ -313,7 +314,7 @@ bool Save_Game(char const * file_name, wchar_t const * descr, bool bargraph)
 
 	error = link->Link_Stream(content);
 	if (SUCCEEDED(error) == false) {
-		FUN_004068E0("\t***** FAILED!\n");
+		DebugString("\t***** FAILED!\n");
 		return false;
 	}
 
@@ -332,7 +333,7 @@ bool Save_Game(char const * file_name, wchar_t const * descr, bool bargraph)
 		return false;
 	}
 
-	FUN_004068E0(
+	DebugString(
 		"SAVING GAME [%s] - Complete\n\n",
 		file_name, descr);
 	return result;
@@ -649,9 +650,9 @@ bool Put_All(IStream * stream, int save_net)
 	}
 
 	if (Session.Type == GAME_SKIRMISH) {
-		FUN_004068E0("Writing Skirmish Session.Options\n");
+		DebugString("Writing Skirmish Session.Options\n");
 		if (!Session.Options.Save(stream)) {
-			FUN_004068E0("\t***** FAILED!\n");
+			DebugString("\t***** FAILED!\n");
 			return(false);
 		}
 	}
@@ -678,7 +679,7 @@ bool Load_Game(const char * file_name)
 {
 	WCHAR name[64];
 
-	FUN_004068E0("\nLOADING GAME [%s]\n", file_name);
+	DebugString("\nLOADING GAME [%s]\n", file_name);
 
 	SaveVersionInfo info;
 	if (!Get_Savefile_Info(file_name, &info)) {
@@ -719,12 +720,12 @@ bool Load_Game(const char * file_name)
 	Map.Reposition_Sidebar();
 	TiberiumClass::Init_Tiberium_Growth_System();
 	TiberiumClass::Init_Tiberium_Spread_System();
-	Map.sub_657CE0();
+	Map.Complete_Radar_Refresh();
 	ScenarioActive = true;
 	TacticalActive = true;
 	Toggle_Display_Mode(true);
 	Free_Interface_Art();
-	FUN_004068E0("LOADING GAME [%s] - Complete\n\n", file_name);
+	DebugString("LOADING GAME [%s] - Complete\n\n", file_name);
 	return(true);
 }
 
@@ -1081,9 +1082,9 @@ bool Get_All(IStream * stream, bool save_net)
 	}
 
 	if (Session.Type == GAME_SKIRMISH) {
-		FUN_004068E0("Reading Skirmish Session.Options\n");
+		DebugString("Reading Skirmish Session.Options\n");
 		if (!Session.Options.Load(stream)) {
-			FUN_004068E0("\t***** FAILED!\n");
+			DebugString("\t***** FAILED!\n");
 			return(false);
 		}
 	}
@@ -1107,14 +1108,13 @@ bool Get_All(IStream * stream, bool save_net)
 	return(true);
 }
 
-namespace Unsorted { extern int CurrentFrame; }
 namespace Powerups {
 extern int Weights[19];
 extern AnimType Anims[19];
 extern double Arguments[19];
 extern bool Naval[19];
 }
-extern int DAT_00B07784;
+extern int ScenarioInputUnlockFrame;
 
 // FUNCTION: GAMEMD 0x0067F7E0
 int Save_Misc_Values(IStream * stream)
@@ -1133,7 +1133,7 @@ int Save_Misc_Values(IStream * stream)
 		return(res);
 	}
 
-	res = stream->Write(&Unsorted::CurrentFrame, sizeof(Unsorted::CurrentFrame), NULL);
+	res = stream->Write(&::Frame, sizeof(::Frame), NULL);
 	if (FAILED(res)) {
 		return(res);
 	}
@@ -1209,7 +1209,7 @@ int Save_Misc_Values(IStream * stream)
 		return(res);
 	}
 
-	res = stream->Write(&DAT_00B07784, sizeof(DAT_00B07784), NULL);
+	res = stream->Write(&ScenarioInputUnlockFrame, sizeof(ScenarioInputUnlockFrame), NULL);
 	if (FAILED(res)) {
 		return(res);
 	}
@@ -1237,7 +1237,7 @@ int Load_Misc_Values(IStream * stream)
 	}
 	Swizzle_Pointer(&PlayerPtr);
 
-	res = stream->Read(&Unsorted::CurrentFrame, sizeof(Unsorted::CurrentFrame), NULL);
+	res = stream->Read(&::Frame, sizeof(::Frame), NULL);
 	if (FAILED(res)) {
 		return(res);
 	}
@@ -1325,7 +1325,7 @@ int Load_Misc_Values(IStream * stream)
 		return(res);
 	}
 
-	res = stream->Read(&DAT_00B07784, sizeof(DAT_00B07784), NULL);
+	res = stream->Read(&ScenarioInputUnlockFrame, sizeof(ScenarioInputUnlockFrame), NULL);
 	if (FAILED(res)) {
 		return(res);
 	}
@@ -1361,152 +1361,116 @@ void FUN_0067FDC0(void)
 
 // TEMPLATE: GAMEMD 0x0067FDD0
 // ?_Release@?$_com_ptr_t@V?$_com_IIID@UIStorage@@$1?_GUID_0000000b_0000_0000_c000_000000000046@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<IStorage, &__uuidof(IStorage)> >;
 
 // TEMPLATE: GAMEMD 0x0067FDE0
 // ?_Release@?$_com_ptr_t@V?$_com_IIID@UILinkStream@@$1?_GUID_0d5cd78e_6470_11d2_9b74_00104b972fe8@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<ILinkStream, &__uuidof(ILinkStream)> >;
-template class _com_ptr_t<_com_IIID<IStream, &__uuidof(IStream)> >;
 
 // TEMPLATE: GAMEMD 0x0067FDF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVFactoryClass@@@@@Z
-template HRESULT Save_Vector<FactoryClass *>(IStream *, const DynamicVectorClass<FactoryClass *> &);
 
 // TEMPLATE: GAMEMD 0x0067FE70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVVoxelAnimTypeClass@@@@@Z
-template HRESULT Save_Vector<VoxelAnimTypeClass *>(IStream *, const DynamicVectorClass<VoxelAnimTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x0067FEF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVVoxelAnimClass@@@@@Z
-template HRESULT Save_Vector<VoxelAnimClass *>(IStream *, const DynamicVectorClass<VoxelAnimClass *> &);
 
 // TEMPLATE: GAMEMD 0x0067FF70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVWarheadTypeClass@@@@@Z
-template HRESULT Save_Vector<WarheadTypeClass *>(IStream *, const DynamicVectorClass<WarheadTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x0067FFF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVWeaponTypeClass@@@@@Z
-template HRESULT Save_Vector<WeaponTypeClass *>(IStream *, const DynamicVectorClass<WeaponTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680070
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVParticleTypeClass@@@@@Z
-template HRESULT Save_Vector<ParticleTypeClass *>(IStream *, const DynamicVectorClass<ParticleTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006800F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVParticleClass@@@@@Z
-template HRESULT Save_Vector<ParticleClass *>(IStream *, const DynamicVectorClass<ParticleClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680170
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVParticleSystemTypeClass@@@@@Z
-template HRESULT Save_Vector<ParticleSystemTypeClass *>(IStream *, const DynamicVectorClass<ParticleSystemTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006801F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVParticleSystemClass@@@@@Z
-template HRESULT Save_Vector<ParticleSystemClass *>(IStream *, const DynamicVectorClass<ParticleSystemClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680270
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVBulletTypeClass@@@@@Z
-template HRESULT Save_Vector<BulletTypeClass *>(IStream *, const DynamicVectorClass<BulletTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006802F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVBulletClass@@@@@Z
-template HRESULT Save_Vector<BulletClass *>(IStream *, const DynamicVectorClass<BulletClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680370
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVWaypointPathClass@@@@@Z
-template HRESULT Save_Vector<WaypointPathClass *>(IStream *, const DynamicVectorClass<WaypointPathClass *> &);
 
 // TEMPLATE: GAMEMD 0x006803F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSmudgeTypeClass@@@@@Z
-template HRESULT Save_Vector<SmudgeTypeClass *>(IStream *, const DynamicVectorClass<SmudgeTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680470
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVOverlayTypeClass@@@@@Z
-template HRESULT Save_Vector<OverlayTypeClass *>(IStream *, const DynamicVectorClass<OverlayTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006804F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVLightSourceClass@@@@@Z
-template HRESULT Save_Vector<LightSourceClass *>(IStream *, const DynamicVectorClass<LightSourceClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680570
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVBuildingLightClass@@@@@Z
-template HRESULT Save_Vector<BuildingLightClass *>(IStream *, const DynamicVectorClass<BuildingLightClass *> &);
 
 // TEMPLATE: GAMEMD 0x006805F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSideClass@@@@@Z
-template HRESULT Save_Vector<SideClass *>(IStream *, const DynamicVectorClass<SideClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680670
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVTiberiumClass@@@@@Z
-template HRESULT Save_Vector<TiberiumClass *>(IStream *, const DynamicVectorClass<TiberiumClass *> &);
 
 // TEMPLATE: GAMEMD 0x006806F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVEMPulseClass@@@@@Z
-template HRESULT Save_Vector<EMPulseClass *>(IStream *, const DynamicVectorClass<EMPulseClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680770
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSuperWeaponTypeClass@@@@@Z
-template HRESULT Save_Vector<SuperWeaponTypeClass *>(IStream *, const DynamicVectorClass<SuperWeaponTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006807F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSuperClass@@@@@Z
-template HRESULT Save_Vector<SuperClass *>(IStream *, const DynamicVectorClass<SuperClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680870
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVTerrainTypeClass@@@@@Z
-template HRESULT Save_Vector<TerrainTypeClass *>(IStream *, const DynamicVectorClass<TerrainTypeClass *> &);
 
 // TEMPLATE: GAMEMD 0x006808F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVTerrainClass@@@@@Z
-template HRESULT Save_Vector<TerrainClass *>(IStream *, const DynamicVectorClass<TerrainClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680970
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVFoggedObjectClass@@@@@Z
-template HRESULT Save_Vector<FoggedObjectClass *>(IStream *, const DynamicVectorClass<FoggedObjectClass *> &);
 
 // TEMPLATE: GAMEMD 0x006809F0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVAlphaShapeClass@@@@@Z
-template HRESULT Save_Vector<AlphaShapeClass *>(IStream *, const DynamicVectorClass<AlphaShapeClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680A70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVWaveClass@@@@@Z
-template HRESULT Save_Vector<WaveClass *>(IStream *, const DynamicVectorClass<WaveClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680AF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVCaptureManagerClass@@@@@Z
-template HRESULT Save_Vector<CaptureManagerClass *>(IStream *, const DynamicVectorClass<CaptureManagerClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680B70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVDiskLaserClass@@@@@Z
-template HRESULT Save_Vector<DiskLaserClass *>(IStream *, const DynamicVectorClass<DiskLaserClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680BF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVParasiteClass@@@@@Z
-template HRESULT Save_Vector<ParasiteClass *>(IStream *, const DynamicVectorClass<ParasiteClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680C70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVTemporalClass@@@@@Z
-template HRESULT Save_Vector<TemporalClass *>(IStream *, const DynamicVectorClass<TemporalClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680CF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVAirstrikeClass@@@@@Z
-template HRESULT Save_Vector<AirstrikeClass *>(IStream *, const DynamicVectorClass<AirstrikeClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680D70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSpawnManagerClass@@@@@Z
-template HRESULT Save_Vector<SpawnManagerClass *>(IStream *, const DynamicVectorClass<SpawnManagerClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680DF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVSlaveManagerClass@@@@@Z
-template HRESULT Save_Vector<SlaveManagerClass *>(IStream *, const DynamicVectorClass<SlaveManagerClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680E70
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVBombClass@@@@@Z
-template HRESULT Save_Vector<BombClass *>(IStream *, const DynamicVectorClass<BombClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680EF0
 // ?Save_Vector@@YIJPAUIStream@@ABV?$DynamicVectorClass@PAVRadSiteClass@@@@@Z
-template HRESULT Save_Vector<RadSiteClass *>(IStream *, const DynamicVectorClass<RadSiteClass *> &);
 
 // TEMPLATE: GAMEMD 0x00680F70
 // ?_QueryInterface@?$_com_ptr_t@V?$_com_IIID@UIStream@@$1?_GUID_0000000c_0000_0000_c000_000000000046@@3U__s_GUID@@A@@@@AAEJABV?$_com_ptr_t@V?$_com_IIID@UILinkStream@@$1?_GUID_0d5cd78e_6470_11d2_9b74_00104b972fe8@@3U__s_GUID@@A@@@@@Z
+
+unsigned int ExpectedGameVersion = 178328;

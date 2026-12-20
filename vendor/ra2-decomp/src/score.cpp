@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "rect.h"
 #include "geometry.h"
 #include "score.h"
 #include "_keyboar.h"
@@ -45,46 +46,42 @@
 #define MAX_FAMENAME_LENGTH	104
 
 // SYNTHETIC: GAMEMD 0x0068CB10 SYMBOL
-// _$E41
-
+// _$E2
 bool StillUpdating;
 
 // SYNTHETIC: GAMEMD 0x0068CB30 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x0068CB60 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x0068CB80 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CB60 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x0068CBA0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CB80 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x0068CBC0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CBA0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x0068CBE0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CBC0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x0068CC00 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CBE0 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x0068CC40 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CC00 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x0068CC70 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CC40 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x0068CCA0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CC70 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x0068CCD0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CCA0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x0068CCE0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CCD0 SYMBOL
 // _$E35
-
-// SYNTHETIC: GAMEMD 0x0068CD00 SYMBOL
+// SYNTHETIC: GAMEMD 0x0068CCE0 SYMBOL
 // _$E38
-Coord DAT_00B05568(128, 128, 0);
+// SYNTHETIC: GAMEMD 0x0068CD00 SYMBOL
+// _$E41
 
 int score_font_count;
 
 int FUN_00407000(void);
 
-#include "filesystem.h"
 
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 
 struct ScoreTextSoundStruct {
 	void * mSound;
@@ -205,14 +202,18 @@ void ScoreClass::Presentation()
 	FullFont->String_Width(str);
 	x = XPos - FullFont->String_Width(str) / 2 + 552;
 	PRINT(str, x, YPos + 13, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 	Keyboard->Clear();
 
 	total = Do_Calc(PlayerPtr);
 	wchar_t dest[64];
 	swprintf(dest, L"%3d%%", total);
 	PRINT(dest, XPos + 520, YPos + 60, BigFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 
 	for (i = 0; i < 10; i++) {
 		WIPE(curr01shape, XPos + 481, YPos + 148);
@@ -225,7 +226,9 @@ void ScoreClass::Presentation()
 	FullFont->String_Width(str);
 	x = XPos - FullFont->String_Width(str) / 2 + 560;
 	PRINT(str, x, YPos + 193, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 	rect.Set(XPos + 481, YPos + 148, 150, 120);
 	SurfacePtr->Blit_From(rect, *HiddenSurface, rect, false, true);
 	AlternateSurface->Blit_From(rect, *HiddenSurface, rect, false, true);
@@ -242,7 +245,9 @@ void ScoreClass::Presentation()
 	FullFont->String_Width(str);
 	x = XPos - FullFont->String_Width(str) / 2 + 542;
 	PRINT(str, x, YPos + 366, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 	Print_Minutes(Scen->ElapsedTimer / 60);
 
 	DoSound("Emblem", 256);
@@ -258,20 +263,26 @@ void ScoreClass::Presentation()
 	FullFont->String_Width(str);
 	x = XPos - FullFont->String_Width(str) / 2 + 316;
 	PRINT(str, x, YPos + 300, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 
 	str = FETCH("TXT_STRUCTURES", 613);
 	x = XPos + 194;
 	PRINT(str, x, YPos + 247, FullFont);
 	x = XPos + 328;
 	PRINT(str, x, YPos + 247, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 	str = FETCH("TXT_UNITS", 628);
 	x = XPos - FullFont->String_Width(str) / 2 + 290;
 	PRINT(str, x, YPos + 247, FullFont);
 	x = XPos - FullFont->String_Width(str) / 2 + 422;
 	PRINT(str, x, YPos + 247, FullFont);
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 	Do_Graphs();
 	while (StillUpdating) {
 		Call_Back_Delay(1);
@@ -327,7 +338,9 @@ void ScoreClass::Presentation()
 			char *levelstr = scorestr + 16;
 			sprintf(levelstr, "%02d", hallfame[i].level);
 			PRINT(levelstr, XPos + 151, YPos + 242 + i * 16, FullFont);
-			Wait_For_Print(obj);
+			while (!Score_Object_Not_Present(obj)) {
+				Call_Back_Delay(1);
+			}
 		}
 		Call_Back_Delay(1);
 	}
@@ -446,13 +459,6 @@ void ScoreClass::Cycle_Wait_Click(bool cycle)
 		}
 	}
 	Keyboard->Clear();
-}
-
-void ScoreClass::Wait_For_Print(ScoreAnimClass * obj)
-{
-	while (!Score_Object_Not_Present(obj)) {
-		Call_Back_Delay(1);
-	}
 }
 
 // FUNCTION: GAMEMD 0x0068ED80
@@ -643,7 +649,9 @@ void ScoreClass::Show_Credits(void)
 	ScoreAnimClass *obj = new ScorePrintClass(str, XPos + x, YPos + 214, FullFont, false);
 	Alloc_Object(obj);
 
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 }
 
 // FUNCTION: GAMEMD 0x0068F9B0
@@ -666,7 +674,9 @@ void ScoreClass::Print_Minutes(int time)
 	ScoreAnimClass *obj = new ScorePrintClass(str, x, YPos + 322, BigFont, false);
 	Alloc_Object(obj);
 
-	Wait_For_Print(obj);
+	while (!Score_Object_Not_Present(obj)) {
+		Call_Back_Delay(1);
+	}
 }
 
 // FUNCTION: GAMEMD 0x0068FB10
@@ -778,8 +788,7 @@ void ScoreClass::Animate_Cursor(int pos, int ypos)
 }
 
 // SYNTHETIC: GAMEMD 0x00690150 SYMBOL
-// _$E108
-
+// _$E98
 // FUNCTION: GAMEMD 0x00690160
 void ScoreClass::Call_Back_Delay(int time)
 {
@@ -929,6 +938,8 @@ ScoreFontClass::~ScoreFontClass(void)
 	}
 }
 
+#include "filesystem.h"
+
 // FUNCTION: GAMEMD 0x00690640
 void ScoreFontClass::Load_Sounds(void)
 {
@@ -940,7 +951,7 @@ void ScoreFontClass::Load_Sounds(void)
 			text_sounds[0].mSound = Load_Alloc_Data(file);
 			text_sounds[0].mAllocated = true;
 			file.Close();
-			FUN_004068E0("ScoreScreen: Loaded TEXT1.AUD\n");
+			DebugString("ScoreScreen: Loaded TEXT1.AUD\n");
 		}
 		text_sounds[1].mSound = (void *)FileSystem::LoadFile("TEXT2.AUD", false);
 		if (text_sounds[1].mSound == NULL) {
@@ -948,7 +959,7 @@ void ScoreFontClass::Load_Sounds(void)
 			text_sounds[1].mSound = Load_Alloc_Data(file);
 			text_sounds[1].mAllocated = true;
 			file.Close();
-			FUN_004068E0("ScoreScreen: Loaded TEXT2.AUD\n");
+			DebugString("ScoreScreen: Loaded TEXT2.AUD\n");
 		}
 		text_sounds[2].mSound = (void *)FileSystem::LoadFile("TEXT3.AUD", false);
 		if (text_sounds[2].mSound == NULL) {
@@ -956,7 +967,7 @@ void ScoreFontClass::Load_Sounds(void)
 			text_sounds[2].mSound = Load_Alloc_Data(file);
 			text_sounds[2].mAllocated = true;
 			file.Close();
-			FUN_004068E0("ScoreScreen: Loaded TEXT3.AUD\n");
+			DebugString("ScoreScreen: Loaded TEXT3.AUD\n");
 		}
 	}
 }
@@ -1054,7 +1065,7 @@ ScoreFullFontClass::ScoreFullFontClass(ConvertClass * drawer) :
 		ShapePtr = (ShapeSet const *)Load_Alloc_Data(file);
 		IsShapeAllocated = true;
 		file.Close();
-		FUN_004068E0("ScoreScreen: Loaded FULLFNT3.SHP\n");
+		DebugString("ScoreScreen: Loaded FULLFNT3.SHP\n");
 	}
 	Width = 11;
 	Drawer = drawer;
@@ -1072,7 +1083,7 @@ ScoreBigFontClass::ScoreBigFontClass(ConvertClass * drawer) :
 		ShapePtr = (ShapeSet const *)Load_Alloc_Data(file);
 		IsShapeAllocated = true;
 		file.Close();
-		FUN_004068E0("ScoreScreen: Loaded BIGFONT.SHP\n");
+		DebugString("ScoreScreen: Loaded BIGFONT.SHP\n");
 	}
 	Width = 20;
 	Drawer = drawer;
@@ -1180,13 +1191,7 @@ SfxEntry::~SfxEntry(void)
 }
 
 // FUNCTION: GAMEMD 0x00690F30
-ScoreAnimClass::ScoreAnimClass(int x, int y, void const * data) :
-	XPos(x),
-	YPos(y),
-	Timer(0),
-	DataPtr(data)
-{
-}
+// ScoreAnimClass::ScoreAnimClass
 
 // FUNCTION: GAMEMD 0x00690F70
 // ScoreAnimClass::Stop
@@ -1213,5 +1218,4 @@ ScoreAnimClass::ScoreAnimClass(int x, int y, void const * data) :
 // ??_GScoreBigFontClass@@UAEPAXI@Z
 
 // TEMPLATE: GAMEMD 0x00691160
-// ?Add@?$DynamicVectorClass@PAVSfxEntry@@@@QAE_NABQAVSfxEntry@@@Z
-template class DynamicVectorClass<SfxEntry *>;
+// ?Add@?$DynamicVectorClass@PAVScoreAnimClass@@@@QAE_NABQAVScoreAnimClass@@@Z

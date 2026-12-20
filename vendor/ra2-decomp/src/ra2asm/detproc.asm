@@ -7,16 +7,21 @@
 ; it also keeps edx and records the processor model.
 
 		.586
-		.model	flat
+		option	language:C
 
+_DATA segment para public use32 'DATA'
+public C UseCMOV, HasCMOV, UseMMX, CPUType, CPUModel, VendorID
 
-		.code
+UseCMOV     db  0
+HasCMOV     db  0
+UseMMX      db  0
+CPUType     db  0
+CPUModel    db  0
+VendorID    db  "Not available",0,0,0,0,0,0
+_DATA ends
 
-externdef	C UseMMX:byte
-externdef	C CPUType:byte
-externdef	C DAT_0084E864:byte
-externdef	C VendorID:byte
-
+_TEXT segment byte public use32 'CODE'
+		assume	ds:_DATA
 
 ; RECONSTRUCTED: GAMEMD 0x007C5F3D
 Detect_MMX_Availability proc C uses ebx ecx edx
@@ -24,7 +29,7 @@ Detect_MMX_Availability proc C uses ebx ecx edx
 		local	idflag:byte
 		local	local_cputype:byte
 
-		mov	[DAT_0084E864],0
+		mov	[CPUModel],0
 		mov	[idflag],0
 
 		pushfd			;get Eflags in EAX
@@ -73,7 +78,7 @@ Detect_MMX_Availability proc C uses ebx ecx edx
 		mov	edx,eax
 		and	edx,0f0H
 		shr	edx,04H
-		mov	[DAT_0084E864],dl
+		mov	[CPUModel],dl
 
 		and	eax,0f00H
 		shr	eax,08H
@@ -102,5 +107,7 @@ Detect_MMX_Availability proc C uses ebx ecx edx
 
 
 Detect_MMX_Availability endp
+
+_TEXT ends
 
 		end

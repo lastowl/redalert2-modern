@@ -8,6 +8,7 @@
 
 #include "tracker.h"
 
+#include "object.h"
 #include "_logic.h"
 #include "_map.h"
 #include "_rules.h"
@@ -16,7 +17,6 @@
 #include "aircraft.h"
 #include "building.h"
 #include "infantry.h"
-#include "object.h"
 #include "partsys.h"
 #include "rules.h"
 #include "tactical.h"
@@ -52,104 +52,85 @@
 // SYNTHETIC: GAMEMD 0x00725290 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x007252B0 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x007252D0 SYMBOL
-// _$E134
+// _$E127
 DynamicVectorClass<AbstractClass *> ObjectPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725310 SYMBOL
-// _$E132
-
+// _$E125
 // SYNTHETIC: GAMEMD 0x00725350 SYMBOL
-// _$E139
+// _$E132
 DynamicVectorClass<AbstractClass *> AbstractTypePtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725390 SYMBOL
-// _$E137
-
+// _$E130
 // SYNTHETIC: GAMEMD 0x007253D0 SYMBOL
-// _$E144
+// _$E137
 DynamicVectorClass<AbstractClass *> TagPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725410 SYMBOL
-// _$E142
-
+// _$E135
 // SYNTHETIC: GAMEMD 0x00725450 SYMBOL
-// _$E149
+// _$E142
 DynamicVectorClass<AbstractClass *> TriggerPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725490 SYMBOL
-// _$E147
-
+// _$E140
 // SYNTHETIC: GAMEMD 0x007254D0 SYMBOL
-// _$E154
+// _$E147
 DynamicVectorClass<AbstractClass *> AnimPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725510 SYMBOL
-// _$E152
-
+// _$E145
 // SYNTHETIC: GAMEMD 0x00725550 SYMBOL
-// _$E159
+// _$E152
 DynamicVectorClass<AbstractClass *> FactoryPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725590 SYMBOL
-// _$E157
-
+// _$E150
 // SYNTHETIC: GAMEMD 0x007255D0 SYMBOL
-// _$E164
+// _$E157
 DynamicVectorClass<AbstractClass *> EventActionPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725610 SYMBOL
-// _$E162
-
+// _$E155
 // SYNTHETIC: GAMEMD 0x00725650 SYMBOL
-// _$E169
+// _$E162
 DynamicVectorClass<AbstractClass *> WaypointPathPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725690 SYMBOL
-// _$E167
-
+// _$E160
 // SYNTHETIC: GAMEMD 0x007256D0 SYMBOL
-// _$E174
+// _$E167
 DynamicVectorClass<AbstractClass *> TeamPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725710 SYMBOL
-// _$E172
-
+// _$E165
 // SYNTHETIC: GAMEMD 0x00725750 SYMBOL
-// _$E179
+// _$E172
 DynamicVectorClass<AbstractClass *> HousePtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725790 SYMBOL
-// _$E177
-
+// _$E170
 // SYNTHETIC: GAMEMD 0x007257D0 SYMBOL
-// _$E184
+// _$E177
 DynamicVectorClass<AbstractClass *> NeuronPtrTracker;
 
 // SYNTHETIC: GAMEMD 0x00725810 SYMBOL
-// _$E182
-
+// _$E175
 // SYNTHETIC: GAMEMD 0x00725850 SYMBOL
-// _$E189
+// _$E182
 DynamicVectorClass<AbstractClass *> ObjectsToDelete;
 
 // SYNTHETIC: GAMEMD 0x00725890 SYMBOL
-// _$E187
-
+// _$E180
 #include "bomblist.h"
 #include "disklaser.h"
 #include "foot.h"
 #include "kamikaze.h"
 
 void __fastcall Detach_From_Command_List(AbstractClass * target);
-
-static inline bool Is_Object(AbstractClass const * a)
-{
-	if (a == NULL) return(false);
-	unsigned char flag = (a->AbstractFlags >> 1) & 1;
-	return(flag != 0);
-}
 
 // FUNCTION: GAMEMD 0x007258D0
 void Detach_This_From_All(AbstractClass const * target, bool all)
@@ -185,7 +166,7 @@ void Detach_This_From_All(AbstractClass const * target, bool all)
 		return;
 	}
 
-	if (Is_Object(target)) {
+	if (target->Is_Object()) {
 		for (index = 0; index < ObjectPtrTracker.Count(); index++) {
 			ObjectPtrTracker[index]->Detach(target, all);
 		}

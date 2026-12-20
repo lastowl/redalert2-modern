@@ -11,12 +11,29 @@ over real objects or hard-coded addresses are rejected however well they score.
 `docs/AGENTS.md` holds the rules the agents follow and every lesson learned. Pull requests
 from people are just as welcome and go through the same checker and rules (`CONTRIBUTING.md`).
 
-**Status (2 December 2026):** every function in the game is matched or reconstructed. 3.81 MB
+**Status (19 December 2026):** every function in the game is matched or reconstructed. 3.81 MB
 of the game's 3.82 MB of code matches byte for byte (99.9%), in 19,347 of its 19,353 functions,
 and the other 6 are hand-written assembly routines reconstructed from the executable. Each function is checked on
-its own, and `tools/exelink/` links the whole executable with every matched function at its
-original address: with the original's bytes for what isn't matched yet, the image is
-identical to retail 1.001 in every section, and 91% of its code comes from source.
+its own, and `tools/exelink/` links the whole executable from our objects, every function and
+data definition pinned at its original address. The image is identical to retail 1.001 in every
+section, and with the CD release's link metadata put back (Rich header, timestamp, the stale
+checksum) the whole file has the retail CD's SHA-256. This is where its bytes come from:
+
+| Section | From source | VC6 runtime library | The original's bytes |
+|---|---:|---:|---:|
+| Code | 97.8% | 2.2% | under 0.01% |
+| Initialised data (vtables, RTTI, strings, floats, globals, initialiser tables) | 90.2% | 3.7% | 6.1% |
+| Zero-initialised data | 98.6% declared | 0.2% | 1.2% undeclared |
+| Resources (dialog, menu and version templates; artwork from your copy) | 16.5% | | 83.5% |
+
+The pinned build above fixes addresses, so adding a class member can break its layout.
+A plain VC6 link also resolves every symbol. To reproduce the retail CD file with the
+native linker, the retail profile additionally uses a placement map, object and section
+ordering passes, the DirectX 6.1 GUID library, and CD metadata reconstruction. This
+build places all 19,353 functions at their retail addresses and reproduces all 4,813,072
+bytes. See [the native CD verification command](tools/exelink/README.md#verify-the-native-cd-link)
+for the inputs, remaining layout dependencies and comparison.
+
 `docs/PLAN.md` has the method, and `docs/rounds/` records every batch. Live progress,
 updated on every push:
 https://bytematch.dev/gibbo101/ra2-decomp

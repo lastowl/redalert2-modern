@@ -4,23 +4,25 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "rules.h"
 #include "_palette.h"
+#include "geometry.h"
+#include "rules.h"
 #include "_rules.h"
 #include "_warhead.h"
 #include "_weapon.h"
+#include "addon.h"
+#include "rect.h"
 #include "airctype.h"
+#include "conquer.h"
 #include "anim.h"
 #include "animtype.h"
 #include "bench.h"
 #include "builtype.h"
 #include "bullettype.h"
 #include "ccfile.h"
-#include "conquer.h"
 #include "convert.h"
 #include "dbgprint.h"
 #include "findmake.h"
-#include "geometry.h"
 #include "globals.h"
 #include "house.h"
 #include "houstype.h"
@@ -28,10 +30,10 @@
 #include "levitate.h"
 #include "mission.h"
 #include "movie.h"
+#include "cell.h"
 #include "multiplayer.h"
 #include "overtype.h"
 #include "psystype.h"
-#include "rect.h"
 #include "ptype.h"
 #include "scheme.h"
 #include "session.h"
@@ -54,69 +56,63 @@
 #include "bench.hh"
 #include <cstring>
 
-struct FileSystem {
-	static void const * LoadFile(char const * name, bool as_shape);
-};
+#include "filesystem.h"
 
 template<> void VectorClass<ColorScheme *>::Clear(void);
-void FUN_006269A0(void);
-void __fastcall FUN_00626AB0(char const * name, HSVClass & hsv);
+void SchemeLibrary_Free(void);
+void __fastcall SchemeLibrary_Add(char const * name, HSVClass const & hsv);
 void Difficulty_Get(CCINIClass const & ini, DifficultyClass & diff, char const * section);
-extern unsigned int CoopCampUniqueID;
-int FUN_005D5ED0(void);
+int Game_Mode_Total(void);
+extern int DAT_008427CC;
+
 namespace Powerups {
-extern char const * Effects[19];
 extern int Weights[19];
 extern AnimType Anims[19];
 extern double Arguments[19];
 extern bool Naval[19];
 }
-extern int DAT_008427CC;
-void __fastcall FUN_006CFD20(int button, int slot);
-int __fastcall FUN_006CFCC0(char const * name);
-void __fastcall FUN_006CFDB0(int count);
 
 // SYNTHETIC: GAMEMD 0x00664B10 SYMBOL
-// _$E35
+// _$E2
 
 // SYNTHETIC: GAMEMD 0x00664B40 SYMBOL
-// _$E38
+// _$E5
 
 // SYNTHETIC: GAMEMD 0x00664B60 SYMBOL
-// _$E41
+// _$E8
 
 // SYNTHETIC: GAMEMD 0x00664B80 SYMBOL
-// _$E44
+// _$E11
 
 // SYNTHETIC: GAMEMD 0x00664BA0 SYMBOL
-// _$E47
+// _$E14
 
 // SYNTHETIC: GAMEMD 0x00664BC0 SYMBOL
-// _$E50
+// _$E17
 
 // SYNTHETIC: GAMEMD 0x00664BE0 SYMBOL
-// _$E53
+// _$E20
 
 // SYNTHETIC: GAMEMD 0x00664C20 SYMBOL
-// _$E56
+// _$E23
 
 // SYNTHETIC: GAMEMD 0x00664C50 SYMBOL
-// _$E59
+// _$E26
 
 // SYNTHETIC: GAMEMD 0x00664C80 SYMBOL
-// _$E62
+// _$E29
 
 // SYNTHETIC: GAMEMD 0x00664CB0 SYMBOL
-// _$E65
+// _$E32
 
 // SYNTHETIC: GAMEMD 0x00664CC0 SYMBOL
-// _$E68
+// _$E35
 
 // SYNTHETIC: GAMEMD 0x00664CE0 SYMBOL
-// _$E71
+// _$E38
 
 // SYNTHETIC: GAMEMD 0x00664D00 SYMBOL
-// _$E10
+// _$E49
 
 // FUNCTION: GAMEMD 0x00664D20
 RulesClass::RulesClass(NoInitClass const & x) :
@@ -901,7 +897,7 @@ void RulesClass::Initialize(CCINIClass & ini)
 		delete ColorSchemes[0];
 	}
 	ColorSchemes.Clear();
-	FUN_006269A0();
+	SchemeLibrary_Free();
 	while (TeamTypes.Count()) {
 		delete TeamTypes[0];
 	}
@@ -1032,7 +1028,7 @@ bool RulesClass::Addition(CCINIClass & ini)
 // FUNCTION: GAMEMD 0x00668FB0
 bool RulesClass::Special_Weapons(CCINIClass & ini)
 {
-	static char const * SPECIALWEAPONS = "SpecialWeapons";
+	static char const * const SPECIALWEAPONS = "SpecialWeapons";
 	if (ini.Is_Present(SPECIALWEAPONS)) {
 		NukeWarhead = TGet_Class(ini, SPECIALWEAPONS, "NukeWarhead", NukeWarhead);
 		NukeProjectile = TGet_Class(ini, SPECIALWEAPONS, "NukeProjectile", NukeProjectile);
@@ -1049,25 +1045,10 @@ bool RulesClass::Special_Weapons(CCINIClass & ini)
 	return(false);
 }
 
-static char const * AUDIOVISUAL = "AudioVisual";
-
-static inline int Sound_From_Name(char const * name, int fallback)
-{
-	int index = VocClass::FindIndex(name);
-	return index == -1 ? fallback : index;
-}
-
-static inline int Read_Sound(CCINIClass const & ini, char const * section, char const * key, int fallback)
-{
-	char name[128];
-	if (ini.Get_String(section, key, "", name, sizeof(name)))
-		return Sound_From_Name(name, fallback);
-	return fallback;
-}
-
 // FUNCTION: GAMEMD 0x006691E0
 bool RulesClass::Audio_Visual_Rules(CCINIClass const & ini)
 {
+	static char const * const AUDIOVISUAL = "AudioVisual";
 	if (ini.Is_Present(AUDIOVISUAL)) {
 		DetailMinFrameRateNormal = ini.Get_Int(AUDIOVISUAL, "DetailMinFrameRateNormal", DetailMinFrameRateNormal);
 		DetailMinFrameRateMovie = ini.Get_Int(AUDIOVISUAL, "DetailMinFrameRateMovie", DetailMinFrameRateMovie);
@@ -1078,116 +1059,180 @@ bool RulesClass::Audio_Visual_Rules(CCINIClass const & ini)
 		WaypointAnimationSpeed = ini.Get_Int(AUDIOVISUAL, "WaypointAnimationSpeed", WaypointAnimationSpeed);
 		VeinAttack = TGet_Class(ini, AUDIOVISUAL, "VeinAttack", VeinAttack);
 		DigSound = ini.Get_VocType(AUDIOVISUAL, "DigSound", DigSound);
-		GUIMainButtonSound = Read_Sound(ini, AUDIOVISUAL, "GUIMainButtonSound", GUIMainButtonSound);
-		GUIBuildSound = Read_Sound(ini, AUDIOVISUAL, "GUIBuildSound", GUIBuildSound);
-		GUITabSound = Read_Sound(ini, AUDIOVISUAL, "GUITabSound", GUITabSound);
-		GUIOpenSound = Read_Sound(ini, AUDIOVISUAL, "GUIOpenSound", GUIOpenSound);
-		GUICloseSound = Read_Sound(ini, AUDIOVISUAL, "GUICloseSound", GUICloseSound);
-		GUIMoveOutSound = Read_Sound(ini, AUDIOVISUAL, "GUIMoveOutSound", GUIMoveOutSound);
-		GUIMoveInSound = Read_Sound(ini, AUDIOVISUAL, "GUIMoveInSound", GUIMoveInSound);
-		GUIComboOpenSound = Read_Sound(ini, AUDIOVISUAL, "GUIComboOpenSound", GUIComboOpenSound);
-		GUIComboCloseSound = Read_Sound(ini, AUDIOVISUAL, "GUIComboCloseSound", GUIComboCloseSound);
-		GUICheckboxSound = Read_Sound(ini, AUDIOVISUAL, "GUICheckboxSound", GUICheckboxSound);
-		ScoreAnimSound = Read_Sound(ini, AUDIOVISUAL, "ScoreAnimSound", ScoreAnimSound);
-		CheerSound = Read_Sound(ini, AUDIOVISUAL, "CheerSound", CheerSound);
-		DefaultChronoSound = Read_Sound(ini, AUDIOVISUAL, "DefaultChronoSound", DefaultChronoSound);
-		StartPlanningModeSound = Read_Sound(ini, AUDIOVISUAL, "StartPlanningModeSound", StartPlanningModeSound);
-		EndPlanningModeSound = Read_Sound(ini, AUDIOVISUAL, "EndPlanningModeSound", EndPlanningModeSound);
-		CrateMoneySound = Read_Sound(ini, AUDIOVISUAL, "CrateMoneySound", CrateMoneySound);
-		CrateRevealSound = Read_Sound(ini, AUDIOVISUAL, "CrateRevealSound", CrateRevealSound);
-		CrateFireSound = Read_Sound(ini, AUDIOVISUAL, "CrateFireSound", CrateFireSound);
-		CrateArmourSound = Read_Sound(ini, AUDIOVISUAL, "CrateArmourSound", CrateArmourSound);
-		CrateSpeedSound = Read_Sound(ini, AUDIOVISUAL, "CrateSpeedSound", CrateSpeedSound);
-		CrateUnitSound = Read_Sound(ini, AUDIOVISUAL, "CrateUnitSound", CrateUnitSound);
-		CratePromoteSound = Read_Sound(ini, AUDIOVISUAL, "CratePromoteSound", CratePromoteSound);
-		ImpactWaterSound = Read_Sound(ini, AUDIOVISUAL, "ImpactWaterSound", ImpactWaterSound);
-		ImpactLandSound = Read_Sound(ini, AUDIOVISUAL, "ImpactLandSound", ImpactLandSound);
-		SinkingSound = Read_Sound(ini, AUDIOVISUAL, "SinkingSound", SinkingSound);
-		ChronoInSound = Read_Sound(ini, AUDIOVISUAL, "ChronoInSound", ChronoInSound);
-		ChronoOutSound = Read_Sound(ini, AUDIOVISUAL, "ChronoOutSound", ChronoOutSound);
-		BombTickingSound = Read_Sound(ini, AUDIOVISUAL, "BombTickingSound", BombTickingSound);
-		BombAttachSound = Read_Sound(ini, AUDIOVISUAL, "BombAttachSound", BombAttachSound);
-		YuriMindControlSound = Read_Sound(ini, AUDIOVISUAL, "YuriMindControlSound", YuriMindControlSound);
-		AddPlanningModeCommandSound = Read_Sound(ini, AUDIOVISUAL, "AddPlanningModeCommandSound", AddPlanningModeCommandSound);
-		ExecutePlanSound = Read_Sound(ini, AUDIOVISUAL, "ExecutePlanSound", ExecutePlanSound);
-		PlaceBeaconSound = Read_Sound(ini, AUDIOVISUAL, "PlaceBeaconSound", PlaceBeaconSound);
-		BuildingGarrisonedSound = Read_Sound(ini, AUDIOVISUAL, "BuildingGarrisonedSound", BuildingGarrisonedSound);
-		BuildingAbandonedSound = Read_Sound(ini, AUDIOVISUAL, "BuildingAbandonedSound", BuildingAbandonedSound);
-		BuildingRepairedSound = Read_Sound(ini, AUDIOVISUAL, "BuildingRepairedSound", BuildingRepairedSound);
-		BaseUnderAttackSound = Read_Sound(ini, AUDIOVISUAL, "BaseUnderAttackSound", BaseUnderAttackSound);
-		UpgradeVeteranSound = Read_Sound(ini, AUDIOVISUAL, "UpgradeVeteranSound", UpgradeVeteranSound);
-		UpgradeEliteSound = Read_Sound(ini, AUDIOVISUAL, "UpgradeEliteSound", UpgradeEliteSound);
-		VoiceIFVRepair = Read_Sound(ini, AUDIOVISUAL, "VoiceIFVRepair", VoiceIFVRepair);
-		SlavesFreeSound = Read_Sound(ini, AUDIOVISUAL, "SlavesFreeSound", SlavesFreeSound);
-		SlaveMinerDeploySound = Read_Sound(ini, AUDIOVISUAL, "SlaveMinerDeploySound", SlaveMinerDeploySound);
-		SlaveMinerUndeploySound = Read_Sound(ini, AUDIOVISUAL, "SlaveMinerUndeploySound", SlaveMinerUndeploySound);
-		BunkerWallsUpSound = Read_Sound(ini, AUDIOVISUAL, "BunkerWallsUpSound", BunkerWallsUpSound);
-		BunkerWallsDownSound = Read_Sound(ini, AUDIOVISUAL, "BunkerWallsDownSound", BunkerWallsDownSound);
-		RepairBridgeSound = Read_Sound(ini, AUDIOVISUAL, "RepairBridgeSound", RepairBridgeSound);
-		PsychicDominatorActivateSound = Read_Sound(ini, AUDIOVISUAL, "PsychicDominatorActivateSound", PsychicDominatorActivateSound);
-		GeneticMutatorActivateSound = Read_Sound(ini, AUDIOVISUAL, "GeneticMutatorActivateSound", GeneticMutatorActivateSound);
-		PsychicRevealActivateSound = Read_Sound(ini, AUDIOVISUAL, "PsychicRevealActivateSound", PsychicRevealActivateSound);
-		MasterMindOverloadDeathSound = Read_Sound(ini, AUDIOVISUAL, "MasterMindOverloadDeathSound", MasterMindOverloadDeathSound);
-		AirstrikeAbortSound = Read_Sound(ini, AUDIOVISUAL, "AirstrikeAbortSound", AirstrikeAbortSound);
-		AirstrikeAttackVoice = Read_Sound(ini, AUDIOVISUAL, "AirstrikeAttackVoice", AirstrikeAttackVoice);
-		MindClearedSound = Read_Sound(ini, AUDIOVISUAL, "MindClearedSound", MindClearedSound);
-		EnterGrinderSound = Read_Sound(ini, AUDIOVISUAL, "EnterGrinderSound", EnterGrinderSound);
-		LeaveGrinderSound = Read_Sound(ini, AUDIOVISUAL, "LeaveGrinderSound", LeaveGrinderSound);
-		EnterBioReactorSound = Read_Sound(ini, AUDIOVISUAL, "EnterBioReactorSound", EnterBioReactorSound);
-		LeaveBioReactorSound = Read_Sound(ini, AUDIOVISUAL, "LeaveBioReactorSound", LeaveBioReactorSound);
-		ActivateSound = Read_Sound(ini, AUDIOVISUAL, "ActivateSound", ActivateSound);
-		DeactivateSound = Read_Sound(ini, AUDIOVISUAL, "DeactivateSound", DeactivateSound);
-		SpyPlaneCamera = Read_Sound(ini, AUDIOVISUAL, "SpyPlaneCamera", SpyPlaneCamera);
-		LetsDoTheTimeWarpOutAgain = Read_Sound(ini, AUDIOVISUAL, "LetsDoTheTimeWarpOutAgain", LetsDoTheTimeWarpOutAgain);
-		LetsDoTheTimeWarpInAgain = Read_Sound(ini, AUDIOVISUAL, "LetsDoTheTimeWarpInAgain", LetsDoTheTimeWarpInAgain);
-		DiskLaserChargeUp = Read_Sound(ini, AUDIOVISUAL, "DiskLaserChargeUp", DiskLaserChargeUp);
+		GUIMainButtonSound = ini.Get_VocType(AUDIOVISUAL, "GUIMainButtonSound", (VocType)GUIMainButtonSound);
+		GUIBuildSound = ini.Get_VocType(AUDIOVISUAL, "GUIBuildSound", (VocType)GUIBuildSound);
+		GUITabSound = ini.Get_VocType(AUDIOVISUAL, "GUITabSound", (VocType)GUITabSound);
+		GUIOpenSound = ini.Get_VocType(AUDIOVISUAL, "GUIOpenSound", (VocType)GUIOpenSound);
+		GUICloseSound = ini.Get_VocType(AUDIOVISUAL, "GUICloseSound", (VocType)GUICloseSound);
+		GUIMoveOutSound = ini.Get_VocType(AUDIOVISUAL, "GUIMoveOutSound", (VocType)GUIMoveOutSound);
+		GUIMoveInSound = ini.Get_VocType(AUDIOVISUAL, "GUIMoveInSound", (VocType)GUIMoveInSound);
+		GUIComboOpenSound = ini.Get_VocType(AUDIOVISUAL, "GUIComboOpenSound", (VocType)GUIComboOpenSound);
+		GUIComboCloseSound = ini.Get_VocType(AUDIOVISUAL, "GUIComboCloseSound", (VocType)GUIComboCloseSound);
+		GUICheckboxSound = ini.Get_VocType(AUDIOVISUAL, "GUICheckboxSound", (VocType)GUICheckboxSound);
+		ScoreAnimSound = ini.Get_VocType(AUDIOVISUAL, "ScoreAnimSound", (VocType)ScoreAnimSound);
+		CheerSound = ini.Get_VocType(AUDIOVISUAL, "CheerSound", (VocType)CheerSound);
+		DefaultChronoSound = ini.Get_VocType(AUDIOVISUAL, "DefaultChronoSound", (VocType)DefaultChronoSound);
+		StartPlanningModeSound = ini.Get_VocType(AUDIOVISUAL, "StartPlanningModeSound", (VocType)StartPlanningModeSound);
+		EndPlanningModeSound = ini.Get_VocType(AUDIOVISUAL, "EndPlanningModeSound", (VocType)EndPlanningModeSound);
+		CrateMoneySound = ini.Get_VocType(AUDIOVISUAL, "CrateMoneySound", (VocType)CrateMoneySound);
+		CrateRevealSound = ini.Get_VocType(AUDIOVISUAL, "CrateRevealSound", (VocType)CrateRevealSound);
+		CrateFireSound = ini.Get_VocType(AUDIOVISUAL, "CrateFireSound", (VocType)CrateFireSound);
+		CrateArmourSound = ini.Get_VocType(AUDIOVISUAL, "CrateArmourSound", (VocType)CrateArmourSound);
+		CrateSpeedSound = ini.Get_VocType(AUDIOVISUAL, "CrateSpeedSound", (VocType)CrateSpeedSound);
+		CrateUnitSound = ini.Get_VocType(AUDIOVISUAL, "CrateUnitSound", (VocType)CrateUnitSound);
+		CratePromoteSound = ini.Get_VocType(AUDIOVISUAL, "CratePromoteSound", (VocType)CratePromoteSound);
+		ImpactWaterSound = ini.Get_VocType(AUDIOVISUAL, "ImpactWaterSound", (VocType)ImpactWaterSound);
+		ImpactLandSound = ini.Get_VocType(AUDIOVISUAL, "ImpactLandSound", (VocType)ImpactLandSound);
+		SinkingSound = ini.Get_VocType(AUDIOVISUAL, "SinkingSound", (VocType)SinkingSound);
+		ChronoInSound = ini.Get_VocType(AUDIOVISUAL, "ChronoInSound", (VocType)ChronoInSound);
+		ChronoOutSound = ini.Get_VocType(AUDIOVISUAL, "ChronoOutSound", (VocType)ChronoOutSound);
+		BombTickingSound = ini.Get_VocType(AUDIOVISUAL, "BombTickingSound", (VocType)BombTickingSound);
+		BombAttachSound = ini.Get_VocType(AUDIOVISUAL, "BombAttachSound", (VocType)BombAttachSound);
+		YuriMindControlSound = ini.Get_VocType(AUDIOVISUAL, "YuriMindControlSound", (VocType)YuriMindControlSound);
+		AddPlanningModeCommandSound = ini.Get_VocType(AUDIOVISUAL, "AddPlanningModeCommandSound", (VocType)AddPlanningModeCommandSound);
+		ExecutePlanSound = ini.Get_VocType(AUDIOVISUAL, "ExecutePlanSound", (VocType)ExecutePlanSound);
+		PlaceBeaconSound = ini.Get_VocType(AUDIOVISUAL, "PlaceBeaconSound", (VocType)PlaceBeaconSound);
+		BuildingGarrisonedSound = ini.Get_VocType(AUDIOVISUAL, "BuildingGarrisonedSound", (VocType)BuildingGarrisonedSound);
+		BuildingAbandonedSound = ini.Get_VocType(AUDIOVISUAL, "BuildingAbandonedSound", (VocType)BuildingAbandonedSound);
+		BuildingRepairedSound = ini.Get_VocType(AUDIOVISUAL, "BuildingRepairedSound", (VocType)BuildingRepairedSound);
+		BaseUnderAttackSound = ini.Get_VocType(AUDIOVISUAL, "BaseUnderAttackSound", (VocType)BaseUnderAttackSound);
+		UpgradeVeteranSound = ini.Get_VocType(AUDIOVISUAL, "UpgradeVeteranSound", (VocType)UpgradeVeteranSound);
+		UpgradeEliteSound = ini.Get_VocType(AUDIOVISUAL, "UpgradeEliteSound", (VocType)UpgradeEliteSound);
+		VocType voice_ifv_repair = ini.Get_VocType(AUDIOVISUAL, "VoiceIFVRepair", (VocType)VoiceIFVRepair);
+		VoiceIFVRepair = voice_ifv_repair;
+		VocType slaves_free_sound = ini.Get_VocType(AUDIOVISUAL, "SlavesFreeSound", (VocType)SlavesFreeSound);
+		SlavesFreeSound = slaves_free_sound;
+		VocType slave_miner_deploy_sound = ini.Get_VocType(AUDIOVISUAL, "SlaveMinerDeploySound", (VocType)SlaveMinerDeploySound);
+		SlaveMinerDeploySound = slave_miner_deploy_sound;
+		VocType slave_miner_undeploy_sound = ini.Get_VocType(AUDIOVISUAL, "SlaveMinerUndeploySound", (VocType)SlaveMinerUndeploySound);
+		SlaveMinerUndeploySound = slave_miner_undeploy_sound;
+		VocType bunker_walls_up_sound = ini.Get_VocType(AUDIOVISUAL, "BunkerWallsUpSound", (VocType)BunkerWallsUpSound);
+		BunkerWallsUpSound = bunker_walls_up_sound;
+		VocType bunker_walls_down_sound = ini.Get_VocType(AUDIOVISUAL, "BunkerWallsDownSound", (VocType)BunkerWallsDownSound);
+		BunkerWallsDownSound = bunker_walls_down_sound;
+		VocType repair_bridge_sound = ini.Get_VocType(AUDIOVISUAL, "RepairBridgeSound", (VocType)RepairBridgeSound);
+		RepairBridgeSound = repair_bridge_sound;
+		VocType psychic_dominator_activate_sound = ini.Get_VocType(AUDIOVISUAL, "PsychicDominatorActivateSound", (VocType)PsychicDominatorActivateSound);
+		PsychicDominatorActivateSound = psychic_dominator_activate_sound;
+		VocType genetic_mutator_activate_sound = ini.Get_VocType(AUDIOVISUAL, "GeneticMutatorActivateSound", (VocType)GeneticMutatorActivateSound);
+		GeneticMutatorActivateSound = genetic_mutator_activate_sound;
+		VocType psychic_reveal_activate_sound = ini.Get_VocType(AUDIOVISUAL, "PsychicRevealActivateSound", (VocType)PsychicRevealActivateSound);
+		PsychicRevealActivateSound = psychic_reveal_activate_sound;
+		VocType master_mind_overload_death_sound = ini.Get_VocType(AUDIOVISUAL, "MasterMindOverloadDeathSound", (VocType)MasterMindOverloadDeathSound);
+		MasterMindOverloadDeathSound = master_mind_overload_death_sound;
+		VocType airstrike_abort_sound = ini.Get_VocType(AUDIOVISUAL, "AirstrikeAbortSound", (VocType)AirstrikeAbortSound);
+		AirstrikeAbortSound = airstrike_abort_sound;
+		VocType airstrike_attack_voice = ini.Get_VocType(AUDIOVISUAL, "AirstrikeAttackVoice", (VocType)AirstrikeAttackVoice);
+		AirstrikeAttackVoice = airstrike_attack_voice;
+		VocType mind_cleared_sound = ini.Get_VocType(AUDIOVISUAL, "MindClearedSound", (VocType)MindClearedSound);
+		MindClearedSound = mind_cleared_sound;
+		VocType enter_grinder_sound = ini.Get_VocType(AUDIOVISUAL, "EnterGrinderSound", (VocType)EnterGrinderSound);
+		EnterGrinderSound = enter_grinder_sound;
+		VocType leave_grinder_sound = ini.Get_VocType(AUDIOVISUAL, "LeaveGrinderSound", (VocType)LeaveGrinderSound);
+		LeaveGrinderSound = leave_grinder_sound;
+		VocType enter_bio_reactor_sound = ini.Get_VocType(AUDIOVISUAL, "EnterBioReactorSound", (VocType)EnterBioReactorSound);
+		EnterBioReactorSound = enter_bio_reactor_sound;
+		VocType leave_bio_reactor_sound = ini.Get_VocType(AUDIOVISUAL, "LeaveBioReactorSound", (VocType)LeaveBioReactorSound);
+		LeaveBioReactorSound = leave_bio_reactor_sound;
+		VocType activate_sound = ini.Get_VocType(AUDIOVISUAL, "ActivateSound", (VocType)ActivateSound);
+		ActivateSound = activate_sound;
+		VocType deactivate_sound = ini.Get_VocType(AUDIOVISUAL, "DeactivateSound", (VocType)DeactivateSound);
+		DeactivateSound = deactivate_sound;
+		VocType spy_plane_camera = ini.Get_VocType(AUDIOVISUAL, "SpyPlaneCamera", (VocType)SpyPlaneCamera);
+		SpyPlaneCamera = spy_plane_camera;
+		VocType lets_do_the_time_warp_out_again = ini.Get_VocType(AUDIOVISUAL, "LetsDoTheTimeWarpOutAgain", (VocType)LetsDoTheTimeWarpOutAgain);
+		LetsDoTheTimeWarpOutAgain = lets_do_the_time_warp_out_again;
+		VocType lets_do_the_time_warp_in_again = ini.Get_VocType(AUDIOVISUAL, "LetsDoTheTimeWarpInAgain", (VocType)LetsDoTheTimeWarpInAgain);
+		LetsDoTheTimeWarpInAgain = lets_do_the_time_warp_in_again;
+		VocType disk_laser_charge_up = ini.Get_VocType(AUDIOVISUAL, "DiskLaserChargeUp", (VocType)DiskLaserChargeUp);
+		DiskLaserChargeUp = disk_laser_charge_up;
 		SpyPlaneCameraFrames = ini.Get_Int(AUDIOVISUAL, "SpyPlaneCameraFrames", SpyPlaneCameraFrames);
-		CreateUnitSound = Read_Sound(ini, AUDIOVISUAL, "CreateUnitSound", CreateUnitSound);
-		CreateInfantrySound = Read_Sound(ini, AUDIOVISUAL, "CreateInfantrySound", CreateInfantrySound);
-		CreateAircraftSound = Read_Sound(ini, AUDIOVISUAL, "CreateAircraftSound", CreateAircraftSound);
-		IFVTransformSound = Read_Sound(ini, AUDIOVISUAL, "IFVTransformSound", IFVTransformSound);
-		PsychicSensorDetectSound = Read_Sound(ini, AUDIOVISUAL, "PsychicSensorDetectSound", PsychicSensorDetectSound);
-		SpySatActivationSound = Read_Sound(ini, AUDIOVISUAL, "SpySatActivationSound", SpySatActivationSound);
-		SpySatDeactivationSound = Read_Sound(ini, AUDIOVISUAL, "SpySatDeactivationSound", SpySatDeactivationSound);
+		VocType create_unit_sound = ini.Get_VocType(AUDIOVISUAL, "CreateUnitSound", (VocType)CreateUnitSound);
+		CreateUnitSound = create_unit_sound;
+		VocType create_infantry_sound = ini.Get_VocType(AUDIOVISUAL, "CreateInfantrySound", (VocType)CreateInfantrySound);
+		CreateInfantrySound = create_infantry_sound;
+		VocType create_aircraft_sound = ini.Get_VocType(AUDIOVISUAL, "CreateAircraftSound", (VocType)CreateAircraftSound);
+		CreateAircraftSound = create_aircraft_sound;
+		VocType ifv_transform_sound = ini.Get_VocType(AUDIOVISUAL, "IFVTransformSound", (VocType)IFVTransformSound);
+		IFVTransformSound = ifv_transform_sound;
+		VocType psychic_sensor_detect_sound = ini.Get_VocType(AUDIOVISUAL, "PsychicSensorDetectSound", (VocType)PsychicSensorDetectSound);
+		PsychicSensorDetectSound = psychic_sensor_detect_sound;
+		VocType spy_sat_activation_sound = ini.Get_VocType(AUDIOVISUAL, "SpySatActivationSound", (VocType)SpySatActivationSound);
+		SpySatActivationSound = spy_sat_activation_sound;
+		VocType spy_sat_deactivation_sound = ini.Get_VocType(AUDIOVISUAL, "SpySatDeactivationSound", (VocType)SpySatDeactivationSound);
+		SpySatDeactivationSound = spy_sat_deactivation_sound;
 		Dig = TGet_Class(ini, AUDIOVISUAL, "Dig", Dig);
 		AtmosphereEntry = TGet_Class(ini, AUDIOVISUAL, "AtmosphereEntry", AtmosphereEntry);
-		GateUpSound = ini.Get_VocType(AUDIOVISUAL, "GateUp", GateUpSound);
-		GateDownSound = ini.Get_VocType(AUDIOVISUAL, "GateDown", GateDownSound);
+		VocType gate_up = ini.Get_VocType(AUDIOVISUAL, "GateUp", GateUpSound);
+		GateUpSound = gate_up;
+		VocType gate_down = ini.Get_VocType(AUDIOVISUAL, "GateDown", GateDownSound);
+		GateDownSound = gate_down;
 		IsShroudGrow = ini.Get_Bool(AUDIOVISUAL, "ShroudGrow", IsShroudGrow);
-		ScrollMultiplier = ini.Get_Float(AUDIOVISUAL, "ScrollMultiplier", ScrollMultiplier);
+		double const scroll_multiplier = ini.Get_Float(AUDIOVISUAL, "ScrollMultiplier", ScrollMultiplier);
+		ScrollMultiplier = scroll_multiplier;
 		ShakeScreen = ini.Get_Int(AUDIOVISUAL, "ShakeScreen", ShakeScreen);
-		CloakSound = ini.Get_VocType(AUDIOVISUAL, "CloakSound", CloakSound);
-		SellSound = ini.Get_VocType(AUDIOVISUAL, "SellSound", SellSound);
-		GameClosed = ini.Get_VocType(AUDIOVISUAL, "GameClosed", GameClosed);
-		IncomingMessage = ini.Get_VocType(AUDIOVISUAL, "IncomingMessage", IncomingMessage);
-		MessageCharTyped = Read_Sound(ini, AUDIOVISUAL, "MessageCharTyped", MessageCharTyped);
-		SystemError = ini.Get_VocType(AUDIOVISUAL, "SystemError", SystemError);
-		OptionsChanged = ini.Get_VocType(AUDIOVISUAL, "OptionsChanged", OptionsChanged);
-		GameForming = ini.Get_VocType(AUDIOVISUAL, "GameForming", GameForming);
-		PlayerLeft = ini.Get_VocType(AUDIOVISUAL, "PlayerLeft", PlayerLeft);
-		PlayerJoined = ini.Get_VocType(AUDIOVISUAL, "PlayerJoined", PlayerJoined);
-		Construction = ini.Get_VocType(AUDIOVISUAL, "Construction", Construction);
+		VocType cloak_sound = ini.Get_VocType(AUDIOVISUAL, "CloakSound", CloakSound);
+		CloakSound = cloak_sound;
+		VocType sell_sound = ini.Get_VocType(AUDIOVISUAL, "SellSound", SellSound);
+		SellSound = sell_sound;
+		VocType game_closed = ini.Get_VocType(AUDIOVISUAL, "GameClosed", GameClosed);
+		GameClosed = game_closed;
+		VocType incoming_message = ini.Get_VocType(AUDIOVISUAL, "IncomingMessage", IncomingMessage);
+		IncomingMessage = incoming_message;
+		VocType message_char_typed = ini.Get_VocType(AUDIOVISUAL, "MessageCharTyped", (VocType)MessageCharTyped);
+		MessageCharTyped = message_char_typed;
+		VocType system_error = ini.Get_VocType(AUDIOVISUAL, "SystemError", SystemError);
+		SystemError = system_error;
+		VocType options_changed = ini.Get_VocType(AUDIOVISUAL, "OptionsChanged", OptionsChanged);
+		OptionsChanged = options_changed;
+		VocType game_forming = ini.Get_VocType(AUDIOVISUAL, "GameForming", GameForming);
+		GameForming = game_forming;
+		VocType player_left = ini.Get_VocType(AUDIOVISUAL, "PlayerLeft", PlayerLeft);
+		PlayerLeft = player_left;
+		VocType player_joined = ini.Get_VocType(AUDIOVISUAL, "PlayerJoined", PlayerJoined);
+		PlayerJoined = player_joined;
+		VocType construction = ini.Get_VocType(AUDIOVISUAL, "Construction", Construction);
+		Construction = construction;
 		CreditTicks = ini.Get_VocType_List(ini, AUDIOVISUAL, "CreditTicks", CreditTicks);
-		BuildingDieSound = Read_Sound(ini, AUDIOVISUAL, "BuildingDieSound", BuildingDieSound);
-		BuildingSlam = ini.Get_VocType(AUDIOVISUAL, "BuildingSlam", BuildingSlam);
-		RadarOn = ini.Get_VocType(AUDIOVISUAL, "RadarOn", RadarOn);
-		RadarOff = ini.Get_VocType(AUDIOVISUAL, "RadarOff", RadarOff);
-		MovieOn = Read_Sound(ini, AUDIOVISUAL, "MovieOn", MovieOn);
-		MovieOff = Read_Sound(ini, AUDIOVISUAL, "MovieOff", MovieOff);
-		ScoldSound = ini.Get_VocType(AUDIOVISUAL, "ScoldSound", ScoldSound);
-		TeslaCharge = ini.Get_VocType(AUDIOVISUAL, "TeslaCharge", TeslaCharge);
-		TeslaZap = ini.Get_VocType(AUDIOVISUAL, "TeslaZap", TeslaZap);
-		BuildingDamageSound = Read_Sound(ini, AUDIOVISUAL, "BuildingDamageSound", BuildingDamageSound);
-		ChuteSound = ini.Get_VocType(AUDIOVISUAL, "ChuteSound", ChuteSound);
-		GenericClick = ini.Get_VocType(AUDIOVISUAL, "GenericClick", GenericClick);
-		GenericBeep = ini.Get_VocType(AUDIOVISUAL, "GenericBeep", GenericBeep);
-		BuildingDrop = ini.Get_VocType(AUDIOVISUAL, "BuildingDrop", BuildingDrop);
-		StopSound = ini.Get_VocType(AUDIOVISUAL, "StopSound", StopSound);
-		GuardSound = ini.Get_VocType(AUDIOVISUAL, "GuardSound", GuardSound);
-		ScatterSound = ini.Get_VocType(AUDIOVISUAL, "ScatterSound", ScatterSound);
-		StormSound = Read_Sound(ini, AUDIOVISUAL, "StormSound", StormSound);
+		VocType building_die_sound = ini.Get_VocType(AUDIOVISUAL, "BuildingDieSound", (VocType)BuildingDieSound);
+		BuildingDieSound = building_die_sound;
+		VocType building_slam = ini.Get_VocType(AUDIOVISUAL, "BuildingSlam", BuildingSlam);
+		BuildingSlam = building_slam;
+		VocType radar_on = ini.Get_VocType(AUDIOVISUAL, "RadarOn", RadarOn);
+		RadarOn = radar_on;
+		VocType radar_off = ini.Get_VocType(AUDIOVISUAL, "RadarOff", RadarOff);
+		RadarOff = radar_off;
+		VocType movie_on = ini.Get_VocType(AUDIOVISUAL, "MovieOn", (VocType)MovieOn);
+		MovieOn = movie_on;
+		VocType movie_off = ini.Get_VocType(AUDIOVISUAL, "MovieOff", (VocType)MovieOff);
+		MovieOff = movie_off;
+		VocType scold_sound = ini.Get_VocType(AUDIOVISUAL, "ScoldSound", ScoldSound);
+		ScoldSound = scold_sound;
+		VocType tesla_charge = ini.Get_VocType(AUDIOVISUAL, "TeslaCharge", TeslaCharge);
+		TeslaCharge = tesla_charge;
+		VocType tesla_zap = ini.Get_VocType(AUDIOVISUAL, "TeslaZap", TeslaZap);
+		TeslaZap = tesla_zap;
+		VocType building_damage_sound = ini.Get_VocType(AUDIOVISUAL, "BuildingDamageSound", (VocType)BuildingDamageSound);
+		BuildingDamageSound = building_damage_sound;
+		VocType chute_sound = ini.Get_VocType(AUDIOVISUAL, "ChuteSound", ChuteSound);
+		ChuteSound = chute_sound;
+		VocType generic_click = ini.Get_VocType(AUDIOVISUAL, "GenericClick", GenericClick);
+		GenericClick = generic_click;
+		VocType generic_beep = ini.Get_VocType(AUDIOVISUAL, "GenericBeep", GenericBeep);
+		GenericBeep = generic_beep;
+		VocType building_drop = ini.Get_VocType(AUDIOVISUAL, "BuildingDrop", BuildingDrop);
+		BuildingDrop = building_drop;
+		VocType stop_sound = ini.Get_VocType(AUDIOVISUAL, "StopSound", StopSound);
+		StopSound = stop_sound;
+		VocType guard_sound = ini.Get_VocType(AUDIOVISUAL, "GuardSound", GuardSound);
+		GuardSound = guard_sound;
+		VocType scatter_sound = ini.Get_VocType(AUDIOVISUAL, "ScatterSound", ScatterSound);
+		ScatterSound = scatter_sound;
+		VocType storm_sound = ini.Get_VocType(AUDIOVISUAL, "StormSound", (VocType)StormSound);
+		StormSound = storm_sound;
 		LightningSounds = ini.Get_VocType_List(ini, AUDIOVISUAL, "LightningSounds", LightningSounds);
-		ShellButtonSlideSound = Read_Sound(ini, AUDIOVISUAL, "ShellButtonSlideSound", ShellButtonSlideSound);
+		VocType shell_button_slide_sound = ini.Get_VocType(AUDIOVISUAL, "ShellButtonSlideSound", (VocType)ShellButtonSlideSound);
+		ShellButtonSlideSound = shell_button_slide_sound;
 		TreeFire = TGet_TypeList<AnimTypeClass>(ini, AUDIOVISUAL, "TreeFire", TreeFire);
 		OnFire = TGet_TypeList<AnimTypeClass>(ini, AUDIOVISUAL, "OnFire", OnFire);
 		Smoke1 = TGet_Class(ini, AUDIOVISUAL, "Smoke", Smoke1);
@@ -1197,27 +1242,41 @@ bool RulesClass::Audio_Visual_Rules(CCINIClass const & ini)
 		LargeFire = TGet_Class(ini, AUDIOVISUAL, "LargeFire", LargeFire);
 		IsAllyReveal = ini.Get_Bool(AUDIOVISUAL, "AllyReveal", IsAllyReveal);
 		ConditionGreen = 1.0;
-		ConditionRed = ini.Get_Float(AUDIOVISUAL, "ConditionRed", ConditionRed);
-		ConditionYellow = ini.Get_Float(AUDIOVISUAL, "ConditionYellow", ConditionYellow);
+		double const condition_red = ini.Get_Float(AUDIOVISUAL, "ConditionRed", ConditionRed);
+		ConditionRed = condition_red;
+		double const condition_yellow = ini.Get_Float(AUDIOVISUAL, "ConditionYellow", ConditionYellow);
+		ConditionYellow = condition_yellow;
 		DropZoneRadius = ini.Get_Lepton(AUDIOVISUAL, "DropZoneRadius", DropZoneRadius);
 		IsHealthBar = ini.Get_Bool(AUDIOVISUAL, "EnemyHealth", IsHealthBar);
 		Gravity = ini.Get_Int(AUDIOVISUAL, "Gravity", Gravity);
-		RandomAnimateTime = ini.Get_Float(AUDIOVISUAL, "IdleActionFrequency", RandomAnimateTime);
-		MessageDelay = ini.Get_Float(AUDIOVISUAL, "MessageDelay", MessageDelay);
-		MovieTime = ini.Get_Float(AUDIOVISUAL, "MovieTime", MovieTime);
+		double const idle_action_frequency = ini.Get_Float(AUDIOVISUAL, "IdleActionFrequency", RandomAnimateTime);
+		RandomAnimateTime = idle_action_frequency;
+		double const message_delay = ini.Get_Float(AUDIOVISUAL, "MessageDelay", MessageDelay);
+		MessageDelay = message_delay;
+		double const movie_time = ini.Get_Float(AUDIOVISUAL, "MovieTime", MovieTime);
+		MovieTime = movie_time;
 		IsNamed = ini.Get_Bool(AUDIOVISUAL, "NamedCivilians", IsNamed);
-		SavourDelay = ini.Get_Float(AUDIOVISUAL, "SavourDelay", SavourDelay);
-		ShroudRate = ini.Get_Float(AUDIOVISUAL, "ShroudRate", ShroudRate);
-		FogRate = ini.Get_Float(AUDIOVISUAL, "FogRate", FogRate);
-		VeinGrowthRate = ini.Get_Float(AUDIOVISUAL, "VeinGrowthRate", VeinGrowthRate);
-		IceGrowthRate = ini.Get_Float(AUDIOVISUAL, "IceGrowthRate", IceGrowthRate);
+		double const savour_delay = ini.Get_Float(AUDIOVISUAL, "SavourDelay", SavourDelay);
+		SavourDelay = savour_delay;
+		double const shroud_rate = ini.Get_Float(AUDIOVISUAL, "ShroudRate", ShroudRate);
+		ShroudRate = shroud_rate;
+		double const fog_rate = ini.Get_Float(AUDIOVISUAL, "FogRate", FogRate);
+		FogRate = fog_rate;
+		double const vein_growth_rate = ini.Get_Float(AUDIOVISUAL, "VeinGrowthRate", VeinGrowthRate);
+		VeinGrowthRate = vein_growth_rate;
+		double const ice_growth_rate = ini.Get_Float(AUDIOVISUAL, "IceGrowthRate", IceGrowthRate);
+		IceGrowthRate = ice_growth_rate;
 		IceSolidifyDelay = ini.Get_Int(AUDIOVISUAL, "IceSolidifyFrameTime", IceSolidifyDelay);
 		IceCrackSounds.Clear();
 		IceCrackSounds = ini.Get_VocType_List(ini, AUDIOVISUAL, "IceCrackSounds", IceCrackSounds);
-		AmbientLightChangeRate = ini.Get_Float(AUDIOVISUAL, "AmbientChangeRate", AmbientLightChangeRate);
-		AmbientLightChangeStep = ini.Get_Float(AUDIOVISUAL, "AmbientChangeStep", AmbientLightChangeStep);
-		SpeakDelay = ini.Get_Float(AUDIOVISUAL, "SpeakDelay", SpeakDelay);
-		TimerWarning = ini.Get_Float(AUDIOVISUAL, "TimerWarning", TimerWarning);
+		double const ambient_change_rate = ini.Get_Float(AUDIOVISUAL, "AmbientChangeRate", AmbientLightChangeRate);
+		AmbientLightChangeRate = ambient_change_rate;
+		double const ambient_change_step = ini.Get_Float(AUDIOVISUAL, "AmbientChangeStep", AmbientLightChangeStep);
+		AmbientLightChangeStep = ambient_change_step;
+		double const speak_delay = ini.Get_Float(AUDIOVISUAL, "SpeakDelay", SpeakDelay);
+		SpeakDelay = speak_delay;
+		double const timer_warning = ini.Get_Float(AUDIOVISUAL, "TimerWarning", TimerWarning);
+		TimerWarning = timer_warning;
 		ExtraUnitLight = (int)(NORMAL_LIGHT * ini.Get_Float(AUDIOVISUAL, "ExtraUnitLight", ExtraUnitLight / NORMAL_LIGHT));
 		ExtraInfantryLight = (int)(NORMAL_LIGHT * ini.Get_Float(AUDIOVISUAL, "ExtraInfantryLight", ExtraInfantryLight / NORMAL_LIGHT));
 		ExtraAircraftLight = (int)(NORMAL_LIGHT * ini.Get_Float(AUDIOVISUAL, "ExtraAircraftLight", ExtraAircraftLight / NORMAL_LIGHT));
@@ -1230,8 +1289,10 @@ bool RulesClass::Audio_Visual_Rules(CCINIClass const & ini)
 		IronCurtainColor = ini.Get_Int(AUDIOVISUAL, "IronCurtainColor", IronCurtainColor);
 		BerserkColor = ini.Get_Int(AUDIOVISUAL, "BerserkColor", BerserkColor);
 		ForceShieldColor = ini.Get_Int(AUDIOVISUAL, "ForceShieldColor", ForceShieldColor);
-		DirectRockingCoefficient = ini.Get_Float(AUDIOVISUAL, "DirectRockingCoefficient", DirectRockingCoefficient);
-		FallBackCoefficient = ini.Get_Float(AUDIOVISUAL, "FallBackCoefficient", FallBackCoefficient);
+		double const direct_rocking_coefficient = ini.Get_Float(AUDIOVISUAL, "DirectRockingCoefficient", DirectRockingCoefficient);
+		DirectRockingCoefficient = direct_rocking_coefficient;
+		double const fall_back_coefficient = ini.Get_Float(AUDIOVISUAL, "FallBackCoefficient", FallBackCoefficient);
+		FallBackCoefficient = fall_back_coefficient;
 		return(true);
 	}
 	return(false);
@@ -1240,7 +1301,7 @@ bool RulesClass::Audio_Visual_Rules(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066B900
 bool RulesClass::Crate_Rules(CCINIClass const & ini)
 {
-	static char const * CRATERULES = "CrateRules";
+	static char const * const CRATERULES = "CrateRules";
 	if (ini.Is_Present(CRATERULES)) {
 		IsFreeMCV = ini.Get_Bool(CRATERULES, "FreeMCV", IsFreeMCV);
 		WoodCrateImg = TGet_Class(ini, CRATERULES, "WoodCrateImg", WoodCrateImg);
@@ -1264,7 +1325,7 @@ bool RulesClass::Crate_Rules(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066BBB0
 bool RulesClass::Combat_Damage(CCINIClass const & ini)
 {
-	static char const * COMBATDAMAGE = "CombatDamage";
+	static char const * const COMBATDAMAGE = "CombatDamage";
 	if (ini.Is_Present(COMBATDAMAGE)) {
 		AmmoCrateDamage = ini.Get_Int(COMBATDAMAGE, "AmmoCrateDamage", AmmoCrateDamage);
 		IonCannonDamage = ini.Get_Int(COMBATDAMAGE, "IonCannonDamage", IonCannonDamage);
@@ -1296,12 +1357,7 @@ bool RulesClass::Combat_Damage(CCINIClass const & ini)
 				? WarheadTypeClass::Find_Or_Make(name) : fallback;
 		}
 		CMislWarhead = TGet_Class(ini, COMBATDAMAGE, "CMislWarhead", CMislWarhead);
-		{
-			char name[128];
-			WarheadTypeClass const * fallback = CMislWarhead;
-			CMislEliteWarhead = ini.Get_String(COMBATDAMAGE, "CMislEliteWarhead", "", name, sizeof(name))
-				? WarheadTypeClass::Find_Or_Make(name) : fallback;
-		}
+		CMislEliteWarhead = TGet_Class(ini, COMBATDAMAGE, "CMislEliteWarhead", CMislWarhead);
 		IvanWarhead = TGet_Class(ini, COMBATDAMAGE, "IvanWarhead", IvanWarhead);
 		CanDetonateTimeBomb = ini.Get_Bool(COMBATDAMAGE, "CanDetonateTimeBomb", CanDetonateTimeBomb);
 		CanDetonateDeathBomb = ini.Get_Bool(COMBATDAMAGE, "CanDetonateDeathBomb", CanDetonateDeathBomb);
@@ -1370,7 +1426,7 @@ bool RulesClass::Combat_Damage(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066CF70
 bool RulesClass::Radiation(CCINIClass const & ini)
 {
-	static char const * RADIATION = "Radiation";
+	static char const * const RADIATION = "Radiation";
 	if (ini.Is_Present(RADIATION)) {
 		RadDurationMultiple = ini.Get_Int(RADIATION, "RadDurationMultiple", RadDurationMultiple);
 		RadApplicationDelay = ini.Get_Int(RADIATION, "RadApplicationDelay", RadApplicationDelay);
@@ -1390,7 +1446,7 @@ bool RulesClass::Radiation(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066D150
 bool RulesClass::Elevation_Model(CCINIClass const & ini)
 {
-	static char const * ELEVATIONMODEL = "ElevationModel";
+	static char const * const ELEVATIONMODEL = "ElevationModel";
 	if (ini.Is_Present(ELEVATIONMODEL)) {
 		ElevationIncrement = ini.Get_Int(ELEVATIONMODEL, "ElevationIncrement", ElevationIncrement);
 		ElevationIncrementBonus = ini.Get_Float(ELEVATIONMODEL, "ElevationIncrementBonus", ElevationIncrementBonus);
@@ -1403,7 +1459,7 @@ bool RulesClass::Elevation_Model(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066D1F0
 bool RulesClass::Wall_Model(CCINIClass const & ini)
 {
-	static char const * WALLMODEL = "WallModel";
+	static char const * const WALLMODEL = "WallModel";
 	if (ini.Is_Present(WALLMODEL)) {
 		AlliedWallTransparency = ini.Get_Bool(WALLMODEL, "AlliedWallTransparency", AlliedWallTransparency);
 		WallPenetratorThreshold = ini.Get_Float(WALLMODEL, "WallPenetratorThreshold", WallPenetratorThreshold);
@@ -1434,13 +1490,13 @@ void Difficulty_Get(CCINIClass const & ini, DifficultyClass & diff, char const *
 // FUNCTION: GAMEMD 0x0066D3A0
 bool RulesClass::Color_Schemes(CCINIClass const & ini)
 {
-	static char const * COLORS = "Colors";
+	static char const * const COLORS = "Colors";
 	if (ini.Is_Present(COLORS)) {
 		int count = ini.Entry_Count(COLORS);
 		for (int i = 0; i < count; i++) {
 			char const * name = ini.Get_Entry(COLORS, i);
 			HSVClass hsv = ini.Get_HSVClass(COLORS, name, HSVClass(0, 0, 0));
-			FUN_00626AB0(name, hsv);
+			SchemeLibrary_Add(name, hsv);
 			ColorScheme::Find_Or_Make(name, hsv, SchemePalette, GamePalette, 1);
 			ColorScheme::Find_Or_Make(name, hsv, SchemePalette, GamePalette, 0x35);
 		}
@@ -1452,7 +1508,7 @@ bool RulesClass::Color_Schemes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x0066D480
 bool RulesClass::Read_ColorAdd(CCINIClass const & ini)
 {
-	static char const * COLORADD = "ColorAdd";
+	static char const * const COLORADD = "ColorAdd";
 	if (ini.Is_Present(COLORADD)) {
 		int count = ini.Entry_Count(COLORADD);
 		for (int index = 0; index < count; index++) {
@@ -1863,7 +1919,7 @@ bool RulesClass::General(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00671EA0
 bool RulesClass::MPlayer(CCINIClass const & ini)
 {
-	static char const * MPLAYER = "MultiplayerDialogSettings";
+	static char const * const MPLAYER = "MultiplayerDialogSettings";
 	if (ini.Is_Present(MPLAYER)) {
 		MinMoney = ini.Get_Int(MPLAYER, "MinMoney", MinMoney);
 		MPMoney = ini.Get_Int(MPLAYER, "Money", MPMoney);
@@ -1900,7 +1956,7 @@ bool RulesClass::MPlayer(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672230
 bool RulesClass::Heap_Maximums(CCINIClass const & ini)
 {
-	static char const * MAXIMUMS = "Maximums";
+	static char const * const MAXIMUMS = "Maximums";
 	if (ini.Is_Present(MAXIMUMS)) {
 		MaxPlayers = ini.Get_Int(MAXIMUMS, "Players", MaxPlayers);
 	}
@@ -1910,7 +1966,7 @@ bool RulesClass::Heap_Maximums(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672280
 bool RulesClass::Do_InfantryTypes(CCINIClass const & ini)
 {
-	static char const * INFANTRYTYPES = "InfantryTypes";
+	static char const * const INFANTRYTYPES = "InfantryTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(INFANTRYTYPES);
 	for (int i = 0; i < count; i++) {
@@ -1924,7 +1980,7 @@ bool RulesClass::Do_InfantryTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x006722F0
 bool RulesClass::Do_HouseTypes(CCINIClass const & ini)
 {
-	static char const * HOUSES = "Countries";
+	static char const * const HOUSES = "Countries";
 	char buffer[32];
 	int count = ini.Entry_Count(HOUSES);
 	for (int i = 0; i < count; i++) {
@@ -1938,7 +1994,7 @@ bool RulesClass::Do_HouseTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672360
 bool RulesClass::Do_VehicleTypes(CCINIClass const & ini)
 {
-	static char const * VEHICLETYPES = "VehicleTypes";
+	static char const * const VEHICLETYPES = "VehicleTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(VEHICLETYPES);
 	for (int i = 0; i < count; i++) {
@@ -1952,7 +2008,7 @@ bool RulesClass::Do_VehicleTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x006723D0
 bool RulesClass::Do_AircraftTypes(CCINIClass const & ini)
 {
-	static char const * AIRCRAFTTYPES = "AircraftTypes";
+	static char const * const AIRCRAFTTYPES = "AircraftTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(AIRCRAFTTYPES);
 	for (int i = 0; i < count; i++) {
@@ -1966,7 +2022,7 @@ bool RulesClass::Do_AircraftTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672440
 bool RulesClass::Do_Sides(CCINIClass const & ini)
 {
-	static char const * SIDES = "Sides";
+	static char const * const SIDES = "Sides";
 	int count = ini.Entry_Count(SIDES);
 	DebugString("Processing sides.\n");
 	for (int i = 0; i < count; i++) {
@@ -1992,7 +2048,7 @@ bool RulesClass::Do_Sides(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x006725F0
 bool RulesClass::Do_SuperWeaponTypes(CCINIClass const & ini)
 {
-	static char const * SUPERWEAPONTYPES = "SuperWeaponTypes";
+	static char const * const SUPERWEAPONTYPES = "SuperWeaponTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(SUPERWEAPONTYPES);
 	for (int i = 0; i < count; i++) {
@@ -2006,7 +2062,7 @@ bool RulesClass::Do_SuperWeaponTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672660
 bool RulesClass::Do_BuildingTypes(CCINIClass const & ini)
 {
-	static char const * BUILDINGTYPES = "BuildingTypes";
+	static char const * const BUILDINGTYPES = "BuildingTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(BUILDINGTYPES);
 	for (int i = 0; i < count; i++) {
@@ -2020,7 +2076,7 @@ bool RulesClass::Do_BuildingTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x006726D0
 bool RulesClass::Do_TerrainTypes(CCINIClass const & ini)
 {
-	static char const * TERRAINTYPES = "TerrainTypes";
+	static char const * const TERRAINTYPES = "TerrainTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(TERRAINTYPES);
 	for (int i = 0; i < count; i++) {
@@ -2034,7 +2090,7 @@ bool RulesClass::Do_TerrainTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672740
 bool RulesClass::Do_TeamTypes(CCINIClass & ini)
 {
-	static char const * TEAMS = "Teams";
+	static char const * const TEAMS = "Teams";
 	int count = ini.Entry_Count(TEAMS);
 	for (int i = 0; i < count; i++) {
 		TeamTypeClass * team = TGet_Class<TeamTypeClass>(ini, TEAMS, ini.Get_Entry(TEAMS, i), NULL);
@@ -2046,7 +2102,7 @@ bool RulesClass::Do_TeamTypes(CCINIClass & ini)
 // FUNCTION: GAMEMD 0x006727D0
 bool RulesClass::Do_SmudgeTypes(CCINIClass const & ini)
 {
-	static char const * SMUDGETYPES = "SmudgeTypes";
+	static char const * const SMUDGETYPES = "SmudgeTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(SMUDGETYPES);
 	for (int i = 0; i < count; i++) {
@@ -2060,7 +2116,7 @@ bool RulesClass::Do_SmudgeTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672840
 bool RulesClass::Do_OverlayTypes(CCINIClass const & ini)
 {
-	static char const * OVERLAYTYPES = "OverlayTypes";
+	static char const * const OVERLAYTYPES = "OverlayTypes";
 	char buffer[32];
 	int count = ini.Entry_Count(OVERLAYTYPES);
 	for (int i = 0; i < count; i++) {
@@ -2143,24 +2199,12 @@ bool RulesClass::Do_ParticleSystemTypes(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00672AE0
 bool RulesClass::AI(CCINIClass const & ini)
 {
-	static char const * AI = "AI";
+	static char const * const AI = "AI";
 	if (ini.Is_Present(AI)) {
-		{
-			TypeList<BuildingTypeClass const *> const & parsed = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildConst", BuildConst);
-			BuildConst = parsed;
-		}
-		{
-			TypeList<BuildingTypeClass const *> const & parsed = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildPower", BuildPower);
-			BuildPower = parsed;
-		}
-		{
-			TypeList<BuildingTypeClass const *> const & parsed = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildRefinery", BuildRefinery);
-			BuildRefinery = parsed;
-		}
-		{
-			TypeList<BuildingTypeClass const *> const & parsed = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildBarracks", BuildBarracks);
-			BuildBarracks = parsed;
-		}
+		BuildConst = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildConst", BuildConst);
+		BuildPower = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildPower", BuildPower);
+		BuildRefinery = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildRefinery", BuildRefinery);
+		BuildBarracks = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildBarracks", BuildBarracks);
 		{
 			TypeList<BuildingTypeClass const *> const & parsed = TGet_TypeList<BuildingTypeClass>(ini, AI, "BuildTech", BuildTech);
 			BuildTech = parsed;
@@ -2243,11 +2287,11 @@ bool RulesClass::AI(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00673E80
 bool RulesClass::Powerups(CCINIClass const & ini)
 {
-	static char const * POWERUPS = "Powerups";
+	static char const * const POWERUPS = "Powerups";
 	if (ini.Is_Present(POWERUPS)) {
 		for (int crate = 0; crate < 19; crate++) {
 			char buffer[128];
-			if (ini.Get_String(POWERUPS, ::Powerups::Effects[crate], "0,NONE", buffer, sizeof(buffer))) {
+			if (ini.Get_String(POWERUPS, CrateNames[crate], "0,NONE", buffer, sizeof(buffer))) {
 				char * token = strtok(buffer, ",");
 				if (token) {
 					strtrim(token);
@@ -2310,7 +2354,7 @@ bool RulesClass::Land_Types(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x00674240
 bool RulesClass::IQ(CCINIClass const & ini)
 {
-	static char const * IQCONTROL = "IQ";
+	static char const * const IQCONTROL = "IQ";
 	if (ini.Is_Present(IQCONTROL)) {
 		MaxIQ = ini.Get_Int(IQCONTROL, "MaxIQLevels", MaxIQ);
 		IQSuperWeapons = ini.Get_Int(IQCONTROL, "SuperWeapons", IQSuperWeapons);
@@ -2331,7 +2375,7 @@ bool RulesClass::IQ(CCINIClass const & ini)
 // FUNCTION: GAMEMD 0x006743D0
 bool RulesClass::Jumpjet_Controls(CCINIClass const & ini)
 {
-	static char const * SECTION = "JumpjetControls";
+	static char const * const SECTION = "JumpjetControls";
 	if (ini.Is_Present(SECTION)) {
 		JumpjetTurnRate = ini.Get_Int(SECTION, "TurnRate", JumpjetTurnRate);
 		JumpjetSpeed = ini.Get_Int(SECTION, "Speed", JumpjetSpeed);
@@ -2373,13 +2417,17 @@ bool RulesClass::Do_Movies(CCINIClass const & ini)
 	return(false);
 }
 
+void __fastcall FUN_006CFD20(int button, int slot);
+int __fastcall FUN_006CFCC0(char const * name);
+void __fastcall FUN_006CFDB0(int count);
+
 // FUNCTION: GAMEMD 0x00674650
 bool RulesClass::Read_AdvancedCommandBar(CCINIClass const & ini, bool multiplayer)
 {
-	static char const * BAR = "AdvancedCommandBar";
-	static char const * MPBAR = "MultiplayerAdvancedCommandBar";
-	static char const * BUTTONLIST = "ButtonList";
-	static char const * NONE = "";
+	static char const * const BAR = "AdvancedCommandBar";
+	static char const * const MPBAR = "MultiplayerAdvancedCommandBar";
+	static char const * const BUTTONLIST = "ButtonList";
+	static char const * const NONE = "";
 	char const * section = multiplayer ? MPBAR : BAR;
 	char buffer[512];
 	if (ini.Is_Present(section)) {
@@ -3162,7 +3210,9 @@ bool RulesClass::Objects(CCINIClass & ini)
 	return(true);
 }
 
-extern bool CoopCampLoaded;
+bool CoopCampLoaded;
+
+unsigned int CoopCampUniqueID;
 
 // FUNCTION: GAMEMD 0x00679CC0
 int Coop_Camp_Unique_ID(void)
@@ -3182,7 +3232,7 @@ int Coop_Camp_Unique_ID(void)
 int RulesClass::Get_Rule_Unique_ID(void)
 {
 	int id = RuleINI->Get_Unique_ID();
-	int count = FUN_005D5ED0();
+	int count = Game_Mode_Total();
 	for (int index = 1; index <= count; index++) {
 		MultiplayerGameMode * mode = MultiplayerGameMode::Get(index);
 		if (mode != NULL) {
@@ -3217,7 +3267,6 @@ void RulesClass::Load_Art_INI(void)
 
 // TEMPLATE: GAMEMD 0x00679F70
 // ??1?$TypeList@H@@UAE@XZ
-template class VectorClass<int>;
 
 class BuildingTypeClass;
 class UnitTypeClass;
@@ -3228,50 +3277,39 @@ class InfantryTypeClass;
 // ??1?$TypeList@PBVBuildingTypeClass@@@@UAE@XZ
 // TEMPLATE: GAMEMD 0x0067B180
 // ??4?$VectorClass@PBVBuildingTypeClass@@@@QAEAAV0@ABV0@@Z
-template class VectorClass<BuildingTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x00679FD0
 // ??1?$TypeList@PBVUnitTypeClass@@@@UAE@XZ
-template class VectorClass<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A000
 // ??1?$TypeList@PBVAircraftTypeClass@@@@UAE@XZ
-template class VectorClass<AircraftTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A030
 // ??1?$TypeList@PBVInfantryTypeClass@@@@UAE@XZ
-template class VectorClass<InfantryTypeClass const *>;
 
 class TerrainTypeClass;
 class VoxelAnimTypeClass;
 
 // TEMPLATE: GAMEMD 0x0067A060
 // ??1?$TypeList@PBVTerrainTypeClass@@@@UAE@XZ
-template class VectorClass<TerrainTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A090
 // ??4?$TypeList@H@@QAEAAV0@ABV0@@Z
-template class TypeList<int>;
 
 // TEMPLATE: GAMEMD 0x0067A110
 // ??4?$TypeList@PBVBuildingTypeClass@@@@QAEAAV0@ABV0@@Z
-template class TypeList<BuildingTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A190
 // ??4?$TypeList@PBVUnitTypeClass@@@@QAEAAV0@ABV0@@Z
-template class TypeList<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A210
 // ??4?$TypeList@PBVAircraftTypeClass@@@@QAEAAV0@ABV0@@Z
-template class TypeList<AircraftTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A290
 // ??4?$TypeList@PBVInfantryTypeClass@@@@QAEAAV0@ABV0@@Z
-template class TypeList<InfantryTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A310
 // ??4?$TypeList@PBVTerrainTypeClass@@@@QAEAAV0@ABV0@@Z
-template class TypeList<TerrainTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A390
 // ??0?$TypeList@PBVVoxelAnimTypeClass@@@@QAE@XZ
@@ -3283,7 +3321,6 @@ template class TypeList<TerrainTypeClass const *>;
 // ?ID@?$DynamicVectorClass@PBVVoxelAnimTypeClass@@@@UAEHPBQBVVoxelAnimTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0067A460
 // ?GetItem@?$VectorClass@PBVVoxelAnimTypeClass@@@@UBEPBVVoxelAnimTypeClass@@H@Z
-template class TypeList<VoxelAnimTypeClass const *>;
 
 class AnimTypeClass;
 class SmudgeTypeClass;
@@ -3292,7 +3329,6 @@ class SmudgeTypeClass;
 // ??0?$TypeList@PBVAnimTypeClass@@@@QAE@XZ
 // TEMPLATE: GAMEMD 0x0067A4A0
 // ?Save@?$TypeList@PBVAnimTypeClass@@@@QBEXPAUIStream@@@Z
-template class TypeList<AnimTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A4F0
 // ??0?$TypeList@H@@QAE@XZ
@@ -3300,7 +3336,6 @@ template class TypeList<AnimTypeClass const *>;
 // ?Save@?$TypeList@H@@QBEXPAUIStream@@@Z
 // TEMPLATE: GAMEMD 0x0067A570
 // ??4?$DynamicVectorClass@H@@QAEAAV0@ABV0@@Z
-template class DynamicVectorClass<int>;
 
 // TEMPLATE: GAMEMD 0x0067A600
 // ??0?$TypeList@PBVSmudgeTypeClass@@@@QAE@XZ
@@ -3312,39 +3347,31 @@ template class DynamicVectorClass<int>;
 // ?ID@?$DynamicVectorClass@PBVSmudgeTypeClass@@@@UAEHPBQBVSmudgeTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0067A6D0
 // ?GetItem@?$VectorClass@PBVSmudgeTypeClass@@@@UBEPBVSmudgeTypeClass@@H@Z
-template class TypeList<SmudgeTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A6E0
 // ?Save@?$TypeList@PBVBuildingTypeClass@@@@QBEXPAUIStream@@@Z
-template class TypeList<BuildingTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A730
 // ?Count@?$DynamicVectorClass@PBVBuildingTypeClass@@@@QBEHXZ
-template class DynamicVectorClass<BuildingTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A740
 // ??0?$TypeList@PBVUnitTypeClass@@@@QAE@XZ
 // TEMPLATE: GAMEMD 0x0067A770
 // ?Save@?$TypeList@PBVUnitTypeClass@@@@QBEXPAUIStream@@@Z
-template class TypeList<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A7C0
 // ?Count@?$DynamicVectorClass@PBVUnitTypeClass@@@@QBEHXZ
-template class DynamicVectorClass<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A7D0
 // ?Save@?$TypeList@PBVAircraftTypeClass@@@@QBEXPAUIStream@@@Z
-template class TypeList<AircraftTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A820
 // ??0?$TypeList@PBVInfantryTypeClass@@@@QAE@XZ
 // TEMPLATE: GAMEMD 0x0067A850
 // ?Save@?$TypeList@PBVInfantryTypeClass@@@@QBEXPAUIStream@@@Z
-template class TypeList<InfantryTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A8A0
 // ?Count@?$DynamicVectorClass@PBVInfantryTypeClass@@@@QBEHXZ
-template class DynamicVectorClass<InfantryTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067A8B0
 // ??0?$TypeList@PBVTerrainTypeClass@@@@QAE@XZ
@@ -3356,23 +3383,19 @@ template class DynamicVectorClass<InfantryTypeClass const *>;
 // ?ID@?$DynamicVectorClass@PBVTerrainTypeClass@@@@UAEHPBQBVTerrainTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0067A980
 // ?GetItem@?$VectorClass@PBVTerrainTypeClass@@@@UBEPBVTerrainTypeClass@@H@Z
-template class TypeList<TerrainTypeClass const *>;
 
 // SYNTHETIC: GAMEMD 0x0067A990
 // ??_G?$TypeList@PBVVoxelAnimTypeClass@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x0067C310
 // ??0?$VectorClass@PBVVoxelAnimTypeClass@@@@QAE@HPBQBVVoxelAnimTypeClass@@@Z
-template class VectorClass<VoxelAnimTypeClass const *>;
 
 // SYNTHETIC: GAMEMD 0x0067A9E0
 // ??_G?$TypeList@PBVSmudgeTypeClass@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x0067C3A0
 // ??0?$VectorClass@PBVSmudgeTypeClass@@@@QAE@HPBQBVSmudgeTypeClass@@@Z
-template class VectorClass<SmudgeTypeClass const *>;
 
 // SYNTHETIC: GAMEMD 0x0067AA30
 // ??_G?$TypeList@PBVTerrainTypeClass@@@@UAEPAXI@Z
-template class TypeList<TerrainTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067AA80
 // ??4?$VectorClass@PBVVoxelAnimTypeClass@@@@QAEAAV0@ABV0@@Z
@@ -3396,7 +3419,6 @@ template class TypeList<TerrainTypeClass const *>;
 // ??0?$TypeList@PBVVoxelAnimTypeClass@@@@QAE@ABV0@@Z
 // TEMPLATE: GAMEMD 0x0067C360
 // ?Delete_Index@?$DynamicVectorClass@PBVAnimTypeClass@@@@QAE_NH@Z
-template class DynamicVectorClass<VoxelAnimTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067ADD0
 // ?ID@?$DynamicVectorClass@PBVVoxelAnimTypeClass@@@@UAEHABQBVVoxelAnimTypeClass@@@Z
@@ -3424,7 +3446,6 @@ template class DynamicVectorClass<VoxelAnimTypeClass const *>;
 // ??0?$TypeList@PBVSmudgeTypeClass@@@@QAE@ABV0@@Z
 // TEMPLATE: GAMEMD 0x0067C3F0
 // ?Delete_Index@?$DynamicVectorClass@PBVInfantryTypeClass@@@@QAE_NH@Z
-template class DynamicVectorClass<SmudgeTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0067B1F0
 // ??8?$VectorClass@PBVTerrainTypeClass@@@@UBE_NABV0@@Z
@@ -3444,11 +3465,9 @@ template class DynamicVectorClass<SmudgeTypeClass const *>;
 // ?Add@?$DynamicVectorClass@PBVTerrainTypeClass@@@@QAE_NABQBVTerrainTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0067B4D0
 // ?ID@?$DynamicVectorClass@PBVTerrainTypeClass@@@@UAEHABQBVTerrainTypeClass@@@Z
-template class DynamicVectorClass<TerrainTypeClass const *>;
 
 // FUNCTION: GAMEMD 0x0067B500
 // ?TGet_Class@@YIPBVWarheadTypeClass@@ABVCCINIClass@@PBD1PBV1@@Z
-template WarheadTypeClass const * TGet_Class<WarheadTypeClass const>(CCINIClass const &, char const *, char const *, WarheadTypeClass const *);
 
 // TEMPLATE: GAMEMD 0x0067B550
 // ?TGet_TypeList@@YI?AV?$TypeList@PBVBuildingTypeClass@@@@ABVCCINIClass@@PBD1ABV1@@Z
@@ -3461,22 +3480,18 @@ template WarheadTypeClass const * TGet_Class<WarheadTypeClass const>(CCINIClass 
 
 // FUNCTION: GAMEMD 0x0067BAC0
 // ?TGet_Class@@YIPBVInfantryTypeClass@@ABVCCINIClass@@PBD1PBV1@@Z
-template InfantryTypeClass const * TGet_Class<InfantryTypeClass const>(CCINIClass const &, char const *, char const *, InfantryTypeClass const *);
 
 // TEMPLATE: GAMEMD 0x0067BB10
 // ?TGet_TypeList@@YI?AV?$TypeList@PBVInfantryTypeClass@@@@ABVCCINIClass@@PBD1ABV1@@Z
 
 // FUNCTION: GAMEMD 0x0067BCE0
 // ?TGet_Class@@YIPBVBuildingTypeClass@@ABVCCINIClass@@PBD1PBV1@@Z
-template BuildingTypeClass const * TGet_Class<BuildingTypeClass const>(CCINIClass const &, char const *, char const *, BuildingTypeClass const *);
 
 // FUNCTION: GAMEMD 0x0067BD30
 // ?TGet_Class@@YIPBVAircraftTypeClass@@ABVCCINIClass@@PBD1PBV1@@Z
-template AircraftTypeClass const * TGet_Class<AircraftTypeClass const>(CCINIClass const &, char const *, char const *, AircraftTypeClass const *);
 
 // FUNCTION: GAMEMD 0x0067BD80
 // ?TGet_Class@@YIPBVTerrainTypeClass@@ABVCCINIClass@@PBD1PBV1@@Z
-template TerrainTypeClass const * TGet_Class<TerrainTypeClass const>(CCINIClass const &, char const *, char const *, TerrainTypeClass const *);
 
 // TEMPLATE: GAMEMD 0x0067BDD0
 // ?TGet_TypeList@@YI?AV?$TypeList@PBVTerrainTypeClass@@@@ABVCCINIClass@@PBD1ABV1@@Z
@@ -3497,18 +3512,6 @@ template TerrainTypeClass const * TGet_Class<TerrainTypeClass const>(CCINIClass 
 // ??_G?$VectorClass@PBVTerrainTypeClass@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x0067C430
 // ??0?$VectorClass@PBVTerrainTypeClass@@@@QAE@HPBQBVTerrainTypeClass@@@Z
-template class VectorClass<TerrainTypeClass const *>;
 
 // SYNTHETIC: GAMEMD 0x0067C1A0
 // ??_G?$DynamicVectorClass@PBVTerrainTypeClass@@@@UAEPAXI@Z
-template class DynamicVectorClass<TerrainTypeClass const *>;
-
-DynamicVectorClass<VoxelAnimTypeClass const *> * Copy_Voxel_Vector(DynamicVectorClass<VoxelAnimTypeClass const *> const & src)
-{
-	return new DynamicVectorClass<VoxelAnimTypeClass const *>(src);
-}
-
-DynamicVectorClass<SmudgeTypeClass const *> * Copy_Smudge_Vector(DynamicVectorClass<SmudgeTypeClass const *> const & src)
-{
-	return new DynamicVectorClass<SmudgeTypeClass const *>(src);
-}

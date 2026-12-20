@@ -20,6 +20,8 @@
 #include "queue.h"
 #include "wsproto.h"
 
+static char DAT_008399EC[] = "mphmd.exe";
+
 // SYNTHETIC: GAMEMD 0x006635F0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x00663620 SYMBOL
@@ -48,8 +50,6 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x006637E0 SYMBOL
 // _$E41
-
-
 char * __fastcall FUN_007350C0(wchar_t const * text);
 
 #pragma pack(push, 1)
@@ -75,10 +75,9 @@ RouterMessageType RouterMessage;
 
 
 // SYNTHETIC: GAMEMD 0x00663800 SYMBOL
-// _$E87
+// _$E80
 // SYNTHETIC: GAMEMD 0x00663850 SYMBOL
-// _$E85
-
+// _$E78
 // FUNCTION: GAMEMD 0x006638E0
 OwnerTalkClass::OwnerTalkClass(void) :
 	IsRouterRunning(false),
@@ -144,7 +143,7 @@ void OwnerTalkClass::Build_Connection_List(void)
 	}
 	for (int i = 0; i < Houses.Count(); i++) {
 		HouseClass * house = Houses[i];
-		if (house->FUN_0050B730() && !house->IsToDie) {
+		if (house->Is_Human_Player() && !house->IsToDie) {
 			ConnectionListStruct * entry = new ConnectionListStruct;
 			entry->ID = i;
 			strncpy(entry->Name, FUN_007350C0(house->UIName), 20);
@@ -259,7 +258,7 @@ bool OwnerTalkClass::Start_Router(unsigned char * ip)
 			DebugString("Session.PacketRouterAddressTranslate = %s\n", Session.PacketRouterAddressTranslate.As_String(0));
 		}
 	}
-	int result = CreateProcess("mphmd.exe", command, NULL, NULL, FALSE, 0x200, NULL, NULL, &startup, &process);
+	int result = CreateProcess(DAT_008399EC, command, NULL, NULL, FALSE, 0x200, NULL, NULL, &startup, &process);
 	if (!result) {
 		DebugString("CreateProcess failed with error %d, %s\n", GetLastError(), result);
 	} else {
@@ -346,8 +345,7 @@ IPXAddressClass * OwnerTalkClass::Address_From_Name(char const * name)
 }
 
 // SYNTHETIC: GAMEMD 0x00664380 SYMBOL
-// _$E90
-
+// _$E83
 // FUNCTION: GAMEMD 0x00664390
 unsigned short OwnerTalkClass::Port_From_Name(char const * name)
 {
@@ -496,7 +494,6 @@ void OwnerTalkClass::Send_Port_Blitz(char port)
 // ?ID@?$DynamicVectorClass@PAUConnectionListStruct@OwnerTalkClass@@@@UAEHPBQAUConnectionListStruct@OwnerTalkClass@@@Z
 // TEMPLATE: GAMEMD 0x00664800
 // ?GetItem@?$VectorClass@PAUConnectionListStruct@OwnerTalkClass@@@@UBEPAUConnectionListStruct@OwnerTalkClass@@H@Z
-template class DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>;
 
 // TEMPLATE: GAMEMD 0x00664810
 // ??8?$VectorClass@PAUConnectionListStruct@OwnerTalkClass@@@@UBE_NABV0@@Z
@@ -516,5 +513,3 @@ template class DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>;
 // ??_G?$VectorClass@PAUConnectionListStruct@OwnerTalkClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x00664AC0
 // ??_G?$DynamicVectorClass@PAUConnectionListStruct@OwnerTalkClass@@@@UAEPAXI@Z
-template class VectorClass<OwnerTalkClass::ConnectionListStruct *>;
-template class DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>;

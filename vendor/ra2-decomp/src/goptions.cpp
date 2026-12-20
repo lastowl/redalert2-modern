@@ -25,39 +25,41 @@
 #include <math.h>
 
 
-namespace Unsorted { extern int MuteSWLaunches; }
 extern BOOL CALLBACK Game_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 extern BOOL CALLBACK Abort_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 extern void __fastcall Restate_Mission(ScenarioClass * scen);
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
+extern int WestwoodOnline_Tournament;
+
 // SYNTHETIC: GAMEMD 0x004F0ED0 SYMBOL
 // _$E2
-
 // SYNTHETIC: GAMEMD 0x004F0EF0 SYMBOL
-// _$E70
+// _$E10
 // SYNTHETIC: GAMEMD 0x004F0F20 SYMBOL
-// _$E73
+// _$E13
 // SYNTHETIC: GAMEMD 0x004F0F40 SYMBOL
-// _$E76
+// _$E16
 // SYNTHETIC: GAMEMD 0x004F0F60 SYMBOL
-// _$E79
+// _$E19
 // SYNTHETIC: GAMEMD 0x004F0F80 SYMBOL
-// _$E82
+// _$E22
 // SYNTHETIC: GAMEMD 0x004F0FA0 SYMBOL
-// _$E85
+// _$E25
 // SYNTHETIC: GAMEMD 0x004F0FC0 SYMBOL
-// _$E88
+// _$E28
 // SYNTHETIC: GAMEMD 0x004F1000 SYMBOL
-// _$E91
+// _$E31
 // SYNTHETIC: GAMEMD 0x004F1030 SYMBOL
-// _$E94
+// _$E34
 // SYNTHETIC: GAMEMD 0x004F1060 SYMBOL
-// _$E97
+// _$E37
 // SYNTHETIC: GAMEMD 0x004F1090 SYMBOL
-// _$E100
+// _$E40
 // SYNTHETIC: GAMEMD 0x004F10A0 SYMBOL
-// _$E103
+// _$E43
 // SYNTHETIC: GAMEMD 0x004F10C0 SYMBOL
-// _$E106
+// _$E46
 
 // FUNCTION: GAMEMD 0x004F10E0
 void Game_Options_Dialog(void)
@@ -66,15 +68,15 @@ void Game_Options_Dialog(void)
 
 	HWND dialog;
 	if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
-		dialog = OwnerDraw::Begin_Dialog(181, Game_Options_Dialog_Proc, 0);
+		dialog = UI::BeginDialog(181, Game_Options_Dialog_Proc, 0);
 	} else if (Session.Type == GAME_INTERNET) {
-		if (Unsorted::MuteSWLaunches) {
-			dialog = OwnerDraw::Begin_Dialog(3002, Game_Options_Dialog_Proc, 0);
+		if (Session.MultiplayerObserver) {
+			dialog = UI::BeginDialog(3002, Game_Options_Dialog_Proc, 0);
 		} else {
-			dialog = OwnerDraw::Begin_Dialog(255, Game_Options_Dialog_Proc, 0);
+			dialog = UI::BeginDialog(255, Game_Options_Dialog_Proc, 0);
 		}
 	} else {
-		dialog = OwnerDraw::Begin_Dialog(3002, Game_Options_Dialog_Proc, 0);
+		dialog = UI::BeginDialog(3002, Game_Options_Dialog_Proc, 0);
 	}
 
 	if (dialog) {
@@ -98,7 +100,9 @@ void Game_Options_Dialog(void)
 void Game_Options_On_INITDIALOG(HWND window);
 
 extern char const * DAT_00822730[];
-extern char const * DAT_00823FD4[];
+char const * DAT_00823FD4[4] = {
+	"TXT_WORST_CONNECTION", "TXT_POOR_CONNECTION", "TXT_GOOD_CONNECTION", "TXT_BEST_CONNECTION"
+};
 namespace Game { namespace Network { extern int Tournament; } }
 
 static BOOL Game_Options_On_COMMAND(HWND window, WPARAM wparam)
@@ -165,7 +169,7 @@ static BOOL Game_Options_On_COMMAND(HWND window, WPARAM wparam)
 		case IDC_RESUME_MISSION:
 		case 0x686:
 			if (!code) {
-				if (Session.Type == GAME_INTERNET && !Unsorted::MuteSWLaunches) {
+				if (Session.Type == GAME_INTERNET && !Session.MultiplayerObserver) {
 					handle = GetDlgItem(window, IDC_CTRLWOL_CONNECTION);
 					if (handle) {
 						int fudge = 3 - SendMessage(handle, TBM_GETPOS, 0, 0);
@@ -202,7 +206,7 @@ static BOOL Game_Options_On_COMMAND(HWND window, WPARAM wparam)
 			if (!code) {
 				if (Session.Type == GAME_INTERNET) {
 					SpecialDialog = SDLG_SURRENDER;
-					if (!Game::Network::Tournament) {
+					if (!WestwoodOnline_Tournament) {
 						SpecialDialog = SDLG_ABORT;
 					}
 				} else {
@@ -275,10 +279,9 @@ BOOL CALLBACK Game_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam,
 }
 
 // SYNTHETIC: GAMEMD 0x004F1700 SYMBOL
-// _$E111
-// SYNTHETIC: GAMEMD 0x004F1710 SYMBOL
 // _$E110
-
+// SYNTHETIC: GAMEMD 0x004F1710 SYMBOL
+// _$E109
 // FUNCTION: GAMEMD 0x004F1720
 void Game_Options_On_INITDIALOG(HWND window)
 {
@@ -296,7 +299,7 @@ void Game_Options_On_INITDIALOG(HWND window)
 		if (handle) {
 			EnableWindow(handle, present);
 		}
-	} else if (Session.Type == GAME_INTERNET && !Unsorted::MuteSWLaunches) {
+	} else if (Session.Type == GAME_INTERNET && !Session.MultiplayerObserver) {
 		handle = GetDlgItem(window, 0x3EF);
 		if (handle) {
 			int fudge = 3 - Session.LatencyFudge;
@@ -317,7 +320,7 @@ int Abort_Dialog(void)
 {
 	int rc = 0;
 
-	HWND dialog = OwnerDraw::Begin_Dialog(182, Abort_Dialog_Proc, 0);
+	HWND dialog = UI::BeginDialog(182, Abort_Dialog_Proc, 0);
 
 	if (dialog) {
 		SetWindowLong(dialog, DWL_USER, (LONG)&rc);
@@ -403,10 +406,8 @@ BOOL CALLBACK Abort_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM
 
 // TEMPLATE: GAMEMD 0x004F1AA0
 // ?Add@?$QueueClass@VEventClass@@$0IA@@@QAEHABVEventClass@@@Z
-template class QueueClass<EventClass, 128>;
 
 // TEMPLATE: GAMEMD 0x004F1B00
 // ??0?$CDTimerClass@VSystemTimerClass@@@@QAE@H@Z
 // TEMPLATE: GAMEMD 0x004F1B20
 // ??B?$CDTimerClass@VSystemTimerClass@@@@QBEHXZ
-template class CDTimerClass<SystemTimerClass>;

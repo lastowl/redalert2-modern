@@ -4,30 +4,39 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "vector.h"
 
+namespace WorldDominationTour {
+	class Map;
+}
+
+#include "refcount.h"
+#include "surface.h"
+#include "wdtfaction.h"
 #include "ini.h"
-#include "wdtnet.h"
+#include "_surface.h"
+
+typedef VectorClass<Rect> RECT_LIST;
+typedef VectorCursor<Rect, RECT_LIST> RECT_ITER;
+
+#include "wdttour.h"
 
 #include <cstdio>
 #include <math.h>
 #include "geometry.h"
 #include "rect.h"
-#include "msanim.h"
-#include "surface.h"
+#include "msbinkanim.h"
 #include "convert.h"
 #include "ccfile.h"
-#include "_surface.h"
 #include "gscreen.h"
 #include "vcursor.h"
 #include "wdtnet.h"
 
 using namespace WorldDominationTour;
 
-extern char DAT_00889F64[];
-
-extern bool DAT_008487BC;
-extern bool DAT_008487BD;
-void __fastcall FUN_0072E450(Surface * surface, Rect * rect, int flag);
+bool DAT_008487BC = true;
+bool DAT_008487BD = true;
+void __fastcall FUN_0072E450(Surface * surface, Rect const * rect, bool flag);
 
 class MSFrameAnim : public MSAnim
 {
@@ -41,7 +50,7 @@ class MSFrameAnim : public MSAnim
 };
 
 // SYNTHETIC: GAMEMD 0x00767C80 SYMBOL
-// _$E3
+// _$E2
 // SYNTHETIC: GAMEMD 0x00767CA0 SYMBOL
 // _$E6
 // SYNTHETIC: GAMEMD 0x00767CD0 SYMBOL
@@ -129,7 +138,7 @@ Map::Map(int id, int vq_anim, int faction) :
 	BackgroundAnim(NULL),
 	HelpBarAnim(NULL),
 	MaskSurface(NULL),
-	Name(DAT_00889F64),
+	Name(""),
 	Origin(0, 0),
 	CancelAnim(NULL),
 	CancelActive(false),
@@ -167,7 +176,7 @@ void Map::Load(INIClass const & ini, Selection * selection, bool value)
 	ini.Get_String("MAPS", Wstring_FromInt(ID), "", name);
 
 	Wstring section;
-	ini.Get_String(name, *FUN_007AF2A0(Faction), "", section);
+	ini.Get_String(name, WDT_Faction_Name(Faction), "", section);
 
 	Wstring art;
 	bool found = ini.Get_String(section, "Art_" + Wstring_FromInt(VideoModeWidth), "", art) > 0;
@@ -198,7 +207,7 @@ void Map::Load(INIClass const & ini, Selection * selection, bool value)
 	ini.Get_String(art, "Opening", "", buffer);
 	if (buffer.length() > 0) {
 		Rect area(Origin, size.X, size.Y);
-		IntroAnim = new MSBinkAnim(buffer, (int)AlternateSurface, selection->Get_Anims(), area, false);
+		IntroAnim = new MSBinkAnim(buffer, AlternateSurface, selection->Get_Anims(), area, false);
 		selection->Add_Animation(IntroAnim);
 	}
 
@@ -364,7 +373,7 @@ Map::AnimationPalette::~AnimationPalette(void)
 
 // FUNCTION: GAMEMD 0x007692F0
 // WorldDominationTour::Map::Start_Intro
-void Map::Start_Intro(Selection * selection, YRVoices * voices)
+void Map::Start_Intro(Selection * selection, Voices * voices)
 {
 	if (IntroAnim) {
 		voices->Queue(0, true, 0);
@@ -463,18 +472,7 @@ unsigned int __fastcall Territory_Index_From_Click_Map_Color(unsigned int value)
 
 Wstring operator+(Wstring const & a, Wstring const & b);
 
-typedef VectorClass<Rect> RECT_LIST;
-typedef VectorCursor<Rect, RECT_LIST> RECT_ITER;
-
-inline RECT_ITER Rect_Cursor(RECT_LIST & list)
-{
-	return(Cursor_Of(list));
-}
-
-inline void Rewind(RECT_ITER & it, RECT_LIST & list)
-{
-	it = Rect_Cursor(list);
-}
+inline void Rewind(RECT_ITER & it, RECT_LIST & list);
 
 // FUNCTION: GAMEMD 0x00769550
 void __fastcall FUN_00769550(Wstring const & map_name, Wstring const & pcx_file_name)
@@ -556,16 +554,22 @@ void __fastcall FUN_00769550(Wstring const & map_name, Wstring const & pcx_file_
 	ini.Save(ifile);
 }
 
+inline RECT_ITER Rect_Cursor(RECT_LIST & list)
+{
+	return(Cursor_Of(list));
+}
+
+inline void Rewind(RECT_ITER & it, RECT_LIST & list)
+{
+	it = Rect_Cursor(list);
+}
+
 // SYNTHETIC: GAMEMD 0x00769BD0
 // ??_GMSFrameAnim@@UAEPAXI@Z
 
 // SYNTHETIC: GAMEMD 0x00769C00
 // ??_GMap@WorldDominationTour@@UAEPAXI@Z
 
-template class VectorClass<Centroid>;
-template class VectorClass<Rect>;
-template class VectorCursor<Rect, VectorClass<Rect> >;
-template class TRect<int>;
 
 // TEMPLATE: GAMEMD 0x00769C20
 // ??4?$VectorCursor@V?$TRect@H@@V?$VectorClass@V?$TRect@H@@@@@@QAEAAV0@ABV0@@Z

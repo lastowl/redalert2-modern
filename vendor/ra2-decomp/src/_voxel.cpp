@@ -5,6 +5,7 @@
 
 #include "always.h"
 
+#include "rect.h"
 #include "_voxel.h"
 
 #include "matrix3d.h"
@@ -30,3 +31,6 @@ StaticBufferClass VoxelStaticBuffer(4000000);
 // _$E16
 // SYNTHETIC: GAMEMD 0x0040F290 SYMBOL
 // _$E14
+
+const float DefaultLightAngle = (float)(45 * (3.1415 / 180.0));
+const float DefaultCameraAngle = (float)(55 * (3.1415 / 180.0));

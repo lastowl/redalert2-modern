@@ -5,18 +5,21 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
+#include "house.hh"
 #include "rect.h"
+#include "vector.h"
+#include "findmake.h"
 #include "geometry.h"
+#include "comtypes.h"
+#include "coord.h"
+#include "swizzle.h"
 #include "houstype.h"
 #include "ccini.h"
 #include "crc.h"
-#include "findmake.h"
-#include "globals.h"
 #include "side.h"
 #include "sun.h"
-#include "swizzle.h"
 #include "tracker.h"
-#include "vector.h"
 #include <cmath>
 
 #include "airctype.h"
@@ -26,31 +29,31 @@
 // SYNTHETIC: GAMEMD 0x005111E0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x00511200 SYMBOL
-// _$E5
+// _$E13
 // SYNTHETIC: GAMEMD 0x00511230 SYMBOL
-// _$E8
+// _$E16
 // SYNTHETIC: GAMEMD 0x00511250 SYMBOL
-// _$E11
+// _$E19
 // SYNTHETIC: GAMEMD 0x00511270 SYMBOL
-// _$E14
+// _$E22
 // SYNTHETIC: GAMEMD 0x00511290 SYMBOL
-// _$E17
+// _$E25
 // SYNTHETIC: GAMEMD 0x005112B0 SYMBOL
-// _$E20
+// _$E28
 // SYNTHETIC: GAMEMD 0x005112D0 SYMBOL
-// _$E23
+// _$E31
 // SYNTHETIC: GAMEMD 0x00511310 SYMBOL
-// _$E26
+// _$E34
 // SYNTHETIC: GAMEMD 0x00511340 SYMBOL
-// _$E29
+// _$E37
 // SYNTHETIC: GAMEMD 0x00511370 SYMBOL
-// _$E32
+// _$E40
 // SYNTHETIC: GAMEMD 0x005113A0 SYMBOL
-// _$E35
+// _$E43
 // SYNTHETIC: GAMEMD 0x005113B0 SYMBOL
-// _$E38
+// _$E46
 // SYNTHETIC: GAMEMD 0x005113D0 SYMBOL
-// _$E41
+// _$E49
 
 // FUNCTION: GAMEMD 0x005113F0
 HouseTypeClass::HouseTypeClass(char const * ininame) :
@@ -153,8 +156,7 @@ bool HouseTypeClass::Read_INI(CCINIClass & ini)
 		buffer[0] = Prefix;
 		buffer[1] = '\0';
 		ini.Get_String(Name(), "Prefix", buffer, prefix, sizeof(prefix));
-		char & p = Prefix;
-		p = prefix[0];
+		Prefix = prefix[0];
 
 		FirepowerBias = ini.Get_Float(Name(), "Firepower", FirepowerBias);
 		GroundspeedBias = ini.Get_Float(Name(), "Groundspeed", GroundspeedBias);
@@ -197,12 +199,11 @@ bool HouseTypeClass::Read_INI(CCINIClass & ini)
 		Side = ini.Get_Side(Name(), "Side", Side);
 
 		if (Side != oldside) {
-			int & house = (int &)House;
 			if (oldside != SIDE_NONE) {
-				Sides[oldside]->Houses.Delete_Index(house);
+				Sides[oldside]->Houses.Delete_Index((int &)House);
 			}
 			if (Side != SIDE_NONE) {
-				Sides[Side]->Houses.Add(house);
+				Sides[Side]->Houses.Add((int &)House);
 			}
 		}
 		return(true);
@@ -369,7 +370,6 @@ ULONG STDMETHODCALLTYPE HouseTypeClass::Release(void)
 
 // TEMPLATE: GAMEMD 0x005128A0
 // ?Clear@?$DynamicVectorClass@PBVInfantryTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<InfantryTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005128D0
 // ?ID@?$DynamicVectorClass@PBVInfantryTypeClass@@@@UAEHPBQBVInfantryTypeClass@@@Z
@@ -378,7 +378,6 @@ template class DynamicVectorClass<InfantryTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00512900
 // ?Clear@?$DynamicVectorClass@PBVUnitTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<UnitTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00512930
 // ?ID@?$DynamicVectorClass@PBVUnitTypeClass@@@@UAEHPBQBVUnitTypeClass@@@Z
@@ -387,11 +386,9 @@ template class DynamicVectorClass<UnitTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00512960
 // ??0?$TypeList@PBVAircraftTypeClass@@@@QAE@XZ
-template class TypeList<AircraftTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00512990
 // ?Clear@?$DynamicVectorClass@PBVAircraftTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<AircraftTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005129C0
 // ?ID@?$DynamicVectorClass@PBVAircraftTypeClass@@@@UAEHPBQBVAircraftTypeClass@@@Z
@@ -439,8 +436,6 @@ template class DynamicVectorClass<AircraftTypeClass *>;
 // ??8?$VectorClass@PBVUnitTypeClass@@@@UBE_NABV0@@Z
 // TEMPLATE: GAMEMD 0x00513050
 // ?Resize@?$VectorClass@PBVUnitTypeClass@@@@UAE_NHPBQBVUnitTypeClass@@@Z
-template class VectorClass<InfantryTypeClass const *>;
-template class DynamicVectorClass<InfantryTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x00513100
 // ?Clear@?$VectorClass@PBVUnitTypeClass@@@@UAEXXZ
@@ -464,8 +459,6 @@ template class DynamicVectorClass<InfantryTypeClass const *>;
 // ??8?$VectorClass@PBVAircraftTypeClass@@@@UBE_NABV0@@Z
 // TEMPLATE: GAMEMD 0x00513420
 // ?Resize@?$VectorClass@PBVAircraftTypeClass@@@@UAE_NHPBQBVAircraftTypeClass@@@Z
-template class VectorClass<UnitTypeClass const *>;
-template class DynamicVectorClass<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x005134D0
 // ?Clear@?$VectorClass@PBVAircraftTypeClass@@@@UAEXXZ
@@ -483,20 +476,15 @@ template class DynamicVectorClass<UnitTypeClass const *>;
 // ?Add@?$DynamicVectorClass@PBVAircraftTypeClass@@@@QAE_NABQBVAircraftTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x00513710
 // ?ID@?$DynamicVectorClass@PBVAircraftTypeClass@@@@UAEHABQBVAircraftTypeClass@@@Z
-template class VectorClass<AircraftTypeClass const *>;
-template class DynamicVectorClass<AircraftTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x00513740
 // ??0?$TypeList@PBVUnitTypeClass@@@@QAE@ABV0@@Z
-template class TypeList<UnitTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x005137D0
 // ??0?$TypeList@PBVAircraftTypeClass@@@@QAE@ABV0@@Z
-template class TypeList<AircraftTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x00513860
 // ??0?$DynamicVectorClass@PBVInfantryTypeClass@@@@QAE@ABV0@@Z
-template class TypeList<InfantryTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x005138F0
 // ??0?$VectorClass@PBVInfantryTypeClass@@@@QAE@HPBQBVInfantryTypeClass@@@Z

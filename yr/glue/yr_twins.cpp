@@ -6,7 +6,4 @@
 #include <mmsystem.h>
 #include "stimer.h"
 
-// SystemTimerClass::operator() / operator int (RA2 0x0069A430, src/recovered/stimer.cpp): the
-// system clock in 16 ms units, timeGetTime() >> 4.
-int SystemTimerClass::operator()(void) const { return (int)(timeGetTime() >> 4); }
-SystemTimerClass::operator int(void) const { return (int)(timeGetTime() >> 4); }
+// (SystemTimerClass::operator() and operator int: upstream's stimer.cpp since 3b739e32; lane P113.)

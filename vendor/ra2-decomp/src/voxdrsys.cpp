@@ -11,9 +11,6 @@
 #include "voxlib.h"
 #include "wwfile.h"
 
-// SYNTHETIC: GAMEMD 0x004068F0 SYMBOL
-// ??_H@YGXPAXIHP6EX0@Z@Z
-
 // SYNTHETIC: GAMEMD 0x007539B0 SYMBOL
 // _$E2
 
@@ -60,6 +57,9 @@ VoxelShadowRenderStruct VoxelShadowRenderData[64];
 int VoxelRenderDataCount;
 
 int VoxelShadowRenderDataCount;
+
+RGBStruct VoxelRGBColors[VOXEL_PALETTE_SIZE];
+unsigned char VoxelPaletteTranslateTable[MAX_PALETTE_LOOKUP_ENTRIES][VOXEL_PALETTE_SIZE];
 
 unsigned short Voxel16BitColors[VOXEL_PALETTE_SIZE];
 

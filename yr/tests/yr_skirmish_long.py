@@ -14,6 +14,11 @@ screen (the player lost) is reported, not a failure. Skipped (77) without the in
 
   yr_skirmish_long.py --binary <yr-native> --data-dir <game folder> --work <dir>
                       [--seconds 600] [--opponents 3] [--difficulty hard|normal|easy]
+                      [--game-mode 1] [--no-score]
+
+--game-mode picks the setup's game mode (MPModesMD.ini's index: 1 Battle, 2 Free For All, 9 Team Game are the
+ones the skirmish setup lists); --no-score makes a score screen a failure (lane P111's yr-native-skirmish-ffa:
+a short Free For All game must still be running at its time limit).
 """
 import argparse
 import glob
@@ -54,12 +59,12 @@ LOAD_SECONDS = 40      # menus and the skirmish load before play starts
 FOUR_PLAYER_SCEN = 30
 
 
-def settings(opponents, difficulty, countries=()):
+def settings(opponents, difficulty, countries=(), game_mode=1):
     def country(i):
         return countries[i - 1] if i <= len(countries) else -2
     slots = ''.join('Slot%02d=%d,%d,-2\n' % (i, SLOT_TYPE[difficulty] if i <= opponents else 1, country(i)) for i in range(1, 8))
     scen = FOUR_PLAYER_SCEN if opponents > 1 else 0
-    return ('[Intro]\nPlay=no\n\n[Skirmish]\nGameMode=1\nScenIndex=%d\nGameSpeed=1\nCredits=10000\nUnitCount=10\n' % scen +
+    return ('[Intro]\nPlay=no\n\n[Skirmish]\nGameMode=%d\nScenIndex=%d\nGameSpeed=1\nCredits=10000\nUnitCount=10\n' % (game_mode, scen) +
             'ShortGame=yes\nSuperWeaponsAllowed=yes\nBuildOffAlly=yes\nMCVRepacks=yes\nCratesAppear=yes\n' + slots)
 
 
@@ -74,6 +79,8 @@ def main():
     ap.add_argument('--dump-ms', type=int, default=10000)
     ap.add_argument('--countries', default='', help="the opponents' countries in slot order, comma-separated "
                     "(the setup's indexes: 0 America .. 8 Russia, 9 Yuri; default random), e.g. 8,8,9 for rockets and Yuri's weapons")
+    ap.add_argument('--game-mode', type=int, default=1, help="the setup's game mode (1 Battle, 2 Free For All, 9 Team Game)")
+    ap.add_argument('--no-score', action='store_true', help='a score screen (the game ended) is a failure')
     a = ap.parse_args()
     if not a.data_dir or not os.path.exists(os.path.join(a.data_dir, 'gamemd.exe')):
         print('skipped: no Yuri\'s Revenge install (gamemd.exe) in --data-dir')
@@ -82,7 +89,7 @@ def main():
     os.makedirs(os.path.join(a.work, 'w'))
     os.makedirs(os.path.join(a.work, 'shots'))
     with open(os.path.join(a.work, 'w', 'RA2MD.INI'), 'w') as f:
-        f.write(settings(a.opponents, a.difficulty, [int(c) for c in a.countries.split(",") if c.strip()]))
+        f.write(settings(a.opponents, a.difficulty, [int(c) for c in a.countries.split(",") if c.strip()], a.game_mode))
     script = os.path.join(a.work, 'long.script')
     with open(script, 'w') as f:
         f.write(SCRIPT)
@@ -107,6 +114,8 @@ def main():
     if dumps < want:
         failures.append('too few window presents (%d dumps, %d expected)' % (dumps, want))
     score = any(re.search(r'"GUI:MultiplayerScore"', l) for l in lines)
+    if score and a.no_score:
+        failures.append('the game ended (score screen) before the time limit')
     for f in failures:
         print('FAIL: ' + f)
     print('%s: %d s of play against %d %s opponent(s), %d window dumps%s (%s)' % (

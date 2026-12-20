@@ -39,6 +39,8 @@
 #include "unit.h"
 #include "unittype.h"
 
+extern int WestwoodOnline_Tournament;
+
 // SYNTHETIC: GAMEMD 0x004C6360 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x004C6390 SYMBOL
@@ -68,8 +70,30 @@
 // SYNTHETIC: GAMEMD 0x004C6550 SYMBOL
 // _$E41
 
-extern int DAT_008209D8;
-extern unsigned char DAT_008A39FC;
+unsigned char EventClass::EventLength[LAST_EVENT] = {
+	0, 5, 5, 4, 23, 24, 5, 5,
+	0, 5, 5, 16, 0, 4, 12, 12,
+	12, 5, 8, 0, 16, 5, 5, 4,
+	4, 0, 0, 1, 7, 0, 10, 4,
+	5, 2, 0, 4, 4, 104, 64, 0,
+	4, 5, 10, 0, 5, 4, 12,
+};
+
+char const * EventClass::EventNames[LAST_EVENT] = {
+	"EMPTY", "POWERON", "POWEROFF", "ALLY", "MEGAMISSION",
+	"MEGAMISSION_F", "IDLE", "SCATTER", "DESTRUCT", "DEPLOY",
+	"DETONATE", "PLACE", "OPTIONS", "GAMESPEED", "PRODUCE",
+	"SUSPEND", "ABANDON", "PRIMARY", "SPECIAL_PLACE", "EXIT",
+	"ANIMATION", "REPAIR", "SELL", "SELLCELL", "SPECIAL",
+	"FRAMESYNC", "MESSAGE", "RESPONSE_TIME", "FRAMEINFO", "SAVEGAME",
+	"ARCHIVE", "ADDPLAYER", "TIMING", "PROCESS_TIME", "PAGEUSER",
+	"REMOVEPLAYER", "LATENCYFUDGE", "MEGAFRAMEINFO", "PACKETTIMING", "ABOUTTOEXIT",
+	"FALLBACKHOST", "ADDRESSCHANGE", "PLANCONNECT", "PLANCOMMIT", "PLANNODEDELETE",
+	"ALLCHEER", "ABANDON_ALL",
+};
+
+int DAT_008209D8 = -1;
+unsigned char DAT_008A39FC;
 
 // FUNCTION: GAMEMD 0x004C6570
 unsigned char FUN_004C6570(void)
@@ -773,10 +797,10 @@ void EventClass::Execute(void)
 			index = Data.General.Value;
 
 			house = Houses[index];
-			if (Session.Type == GAME_INTERNET && Session.ViaPacketRouter && house->FUN_0050B730()) {
+			if (Session.Type == GAME_INTERNET && Session.ViaPacketRouter && house->Is_Human_Player()) {
 				OwnerTalk.Send_Remove_Player(index);
 			}
-			if ((Session.Type == GAME_INTERNET && Game::Network::Tournament) || house->FUN_0050B730()) {
+			if ((Session.Type == GAME_INTERNET && WestwoodOnline_Tournament) || house->Is_Human_Player()) {
 				house->Flag_To_Die();
 			}
 			break;

@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "misc.h"
 
 #include "worlddom.h"
 
@@ -20,7 +21,8 @@
 #include "tiprequest.h"
 #include "pcx.h"
 #include "rcptr.h"
-#include "wdtnet.h"
+#include "wdttour.h"
+#include "wdtfaction.h"
 #include "wonline.h"
 #include "wstring.h"
 
@@ -28,40 +30,34 @@
 
 namespace fastmath { double __cdecl sqrt(double x); double __cdecl tan(double x); double __cdecl atan(double x); }
 
-// FUNCTION: GAMEMD 0x00535A60
-// ??1CDFileClass@@UAE@XZ
-
-// FUNCTION: GAMEMD 0x00535A70
-// ??1CCFileClass@@UAE@XZ
-
 // SYNTHETIC: GAMEMD 0x007AF090 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x007AF0B0 SYMBOL
-// _$E35
+// _$E13
 // SYNTHETIC: GAMEMD 0x007AF0E0 SYMBOL
-// _$E38
+// _$E16
 // SYNTHETIC: GAMEMD 0x007AF100 SYMBOL
-// _$E41
+// _$E19
 // SYNTHETIC: GAMEMD 0x007AF120 SYMBOL
-// _$E44
+// _$E22
 // SYNTHETIC: GAMEMD 0x007AF140 SYMBOL
-// _$E47
+// _$E25
 // SYNTHETIC: GAMEMD 0x007AF160 SYMBOL
-// _$E50
+// _$E28
 // SYNTHETIC: GAMEMD 0x007AF180 SYMBOL
-// _$E53
+// _$E31
 // SYNTHETIC: GAMEMD 0x007AF1C0 SYMBOL
-// _$E56
+// _$E34
 // SYNTHETIC: GAMEMD 0x007AF1F0 SYMBOL
-// _$E59
+// _$E37
 // SYNTHETIC: GAMEMD 0x007AF220 SYMBOL
-// _$E62
+// _$E40
 // SYNTHETIC: GAMEMD 0x007AF250 SYMBOL
-// _$E65
+// _$E43
 // SYNTHETIC: GAMEMD 0x007AF260 SYMBOL
-// _$E68
+// _$E46
 // SYNTHETIC: GAMEMD 0x007AF280 SYMBOL
-// _$E71
+// _$E49
 
 // FUNCTION: GAMEMD 0x007AF2A0
 Wstring & __fastcall WDT_Faction_Name(int side)
@@ -74,20 +70,21 @@ Wstring & __fastcall WDT_Faction_Name(int side)
 		case 1: return dis;
 		case 2: return all;
 		case 3: return sov;
+		default: {
+			static Wstring xx("xx");
+			return xx;
+		}
 	}
-	static Wstring xx("xx");
-	return xx;
 }
 
 // SYNTHETIC: GAMEMD 0x007AF390 SYMBOL
-// _$E77
-// SYNTHETIC: GAMEMD 0x007AF3A0 SYMBOL
 // _$E76
-// SYNTHETIC: GAMEMD 0x007AF3B0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007AF3A0 SYMBOL
 // _$E75
-// SYNTHETIC: GAMEMD 0x007AF3C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007AF3B0 SYMBOL
 // _$E74
-
+// SYNTHETIC: GAMEMD 0x007AF3C0 SYMBOL
+// _$E73
 // FUNCTION: GAMEMD 0x007AF3D0
 Wstring & __fastcall WDT_Country_Name(int side)
 {
@@ -105,14 +102,13 @@ Wstring & __fastcall WDT_Country_Name(int side)
 }
 
 // SYNTHETIC: GAMEMD 0x007AF4C0 SYMBOL
-// _$E82
-// SYNTHETIC: GAMEMD 0x007AF4D0 SYMBOL
 // _$E81
-// SYNTHETIC: GAMEMD 0x007AF4E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007AF4D0 SYMBOL
 // _$E80
-// SYNTHETIC: GAMEMD 0x007AF4F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007AF4E0 SYMBOL
 // _$E79
-
+// SYNTHETIC: GAMEMD 0x007AF4F0 SYMBOL
+// _$E78
 namespace WorldDominationTour {
 	typedef Surface FactionImage;
 	class FactionSelectDialogControl : public OwnerDraw::SimpleDialogControl {
@@ -207,7 +203,7 @@ BOOL CALLBACK Faction_Select_Dialog_Proc(HWND window, UINT message, WPARAM wpara
 				return TRUE;
 
 			case WM_PAINT:
-				OwnerDraw::Draw_Dialog_Back(window);
+				OwnerDraw::Paint(window);
 				control->Draw(0);
 				FUN_00607FD0(window);
 				ValidateRect(window, NULL);
@@ -272,15 +268,15 @@ int Do_WDT_Faction_Choice_Menu(void)
 	return control.FieldC;
 }
 
-GraphicMenu * __fastcall FUN_004F1B80(Wstring const & ini, Wstring const & name);
+GraphicMenu * __fastcall Do_Graphic_Menu(Wstring const & ini, Wstring const & name);
 
 // FUNCTION: GAMEMD 0x007AFAD0
 int __fastcall WDT_Theater_Choice_Menu(int side)
 {
 	char buffer[128];
-
-	sprintf(buffer, "TheaterChoice%sMenu", *WorldDominationTour::FUN_007AF2A0(side));
-	GraphicMenu * gmenu = FUN_004F1B80("WDTChoiceMD.ini", buffer);
+	Wstring const & faction = WDT_Faction_Name(side);
+	sprintf(buffer, "TheaterChoice%sMenu", faction.c_str());
+	GraphicMenu * gmenu = Do_Graphic_Menu("WDTChoiceMD.ini", buffer);
 	if (gmenu == NULL) {
 		return 0;
 	}
@@ -297,15 +293,14 @@ int __fastcall WDT_Theater_Choice_Menu(int side)
 
 #include "goptions.h"
 
-namespace Drawing { extern int RenderWidth; }
 int ODMessageBox(const wchar_t * text, int type, bool (*callback)(void), bool large);
 bool WOL_Wait_Callback(void);
 bool Test_Display_Mode_Dialog(int width, int height);
 bool Request_WDT_Cycle(void);
 int FUN_0079FC40(void);
 void Play_Movie(char const * name, ThemeType theme, bool clrscrn_after, bool stretch, bool clrscrn_before, bool fullscreen);
-extern int DAT_00B77F94;
-extern int DAT_00B77F98;
+int DAT_00B77F94;
+int DAT_00B77F98;
 extern int g_MaxPlayers;
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_New_Campaign(void);
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_Resumed_Campaign(void);
@@ -315,7 +310,7 @@ int __fastcall WDT_Setup_Game(bool first_time)
 {
 	using namespace WorldDominationTour;
 
-	if (Drawing::RenderWidth > 640) {
+	if (VideoModeWidth > 640) {
 		WideWstring query(StringTable::LoadString("WOL:WDTResolutionQuery", NULL, "D:\\ra2mdpost\\WorldDom.cpp", 0x181));
 		if (ODMessageBox(query.get(), 4, WOL_Wait_Callback, true) != 6) {
 			return 0;
@@ -419,40 +414,40 @@ int __fastcall WDT_Setup_Game(bool first_time)
 }
 
 // SYNTHETIC: GAMEMD 0x007B0090 SYMBOL
-// _$E91
+// _$E90
 // SYNTHETIC: GAMEMD 0x007B00B0 SYMBOL
-// _$E89
-WDTPointer<void> g_WDTUnusedPointer1;
+// _$E88
+WDTPointer<char> g_WDTUnusedPointer1;
 
 // SYNTHETIC: GAMEMD 0x007B00D0 SYMBOL
-// _$E96
+// _$E95
 // SYNTHETIC: GAMEMD 0x007B00F0 SYMBOL
-// _$E94
-WDTPointer<void> g_WDTUnusedPointer2;
+// _$E93
+WDTPointer<char> g_WDTUnusedPointer2;
 
 // SYNTHETIC: GAMEMD 0x007B0110 SYMBOL
-// _$E101
+// _$E100
 // SYNTHETIC: GAMEMD 0x007B0130 SYMBOL
-// _$E99
-rc_ptr<WDTState> DAT_00B77F58;
+// _$E98
+rc_ptr<WDTState> g_WDTNewState;
 
 // SYNTHETIC: GAMEMD 0x007B0150 SYMBOL
-// _$E106
+// _$E105
 // SYNTHETIC: GAMEMD 0x007B0170 SYMBOL
-// _$E104
-rc_ptr<WDTState> DAT_00B77F70;
+// _$E103
+rc_ptr<WDTState> g_WDTResumedState;
 
 // SYNTHETIC: GAMEMD 0x007B0190 SYMBOL
-// _$E111
+// _$E110
 // SYNTHETIC: GAMEMD 0x007B01B0 SYMBOL
-// _$E109
-rc_ptr<WorldDominationTour::Campaign> DAT_00B77F68;
+// _$E108
+rc_ptr<WorldDominationTour::Campaign> g_WDTNewCampaign;
 
 // SYNTHETIC: GAMEMD 0x007B01D0 SYMBOL
-// _$E116
+// _$E115
 // SYNTHETIC: GAMEMD 0x007B01F0 SYMBOL
-// _$E114
-rc_ptr<WorldDominationTour::Campaign> DAT_00B77F78;
+// _$E113
+rc_ptr<WorldDominationTour::Campaign> g_WDTResumedCampaign;
 
 rc_ptr<WorldDominationTour::CampaignProperties> __fastcall FUN_0076BE90(rc_ptr<WDTState> const & state);
 rc_ptr<WorldDominationTour::Campaign> __fastcall FUN_00764B30(Wstring const & name, rc_ptr<WorldDominationTour::CampaignProperties> const & props);
@@ -460,73 +455,63 @@ rc_ptr<WorldDominationTour::Campaign> __fastcall FUN_00764B30(Wstring const & na
 // FUNCTION: GAMEMD 0x007B0210
 rc_ptr<WDTState> * __cdecl WDT_Get_New_State(void)
 {
-	return &DAT_00B77F58;
+	return &g_WDTNewState;
 }
 
 // FUNCTION: GAMEMD 0x007B0220
 void __fastcall WDT_Start_New_Campaign(rc_ptr<WDTState> const & state)
 {
-	DAT_00B77F58 = state;
-	DAT_00B77F68 = FUN_00764B30(g_NickName, FUN_0076BE90(state));
+	g_WDTNewState = state;
+	g_WDTNewCampaign = FUN_00764B30(g_NickName, FUN_0076BE90(state));
 }
 
 // FUNCTION: GAMEMD 0x007B0290
 rc_ptr<WDTState> * __cdecl WDT_Get_Resumed_State(void)
 {
-	return &DAT_00B77F70;
+	return &g_WDTResumedState;
 }
 
 // FUNCTION: GAMEMD 0x007B02A0
 void __fastcall WDT_Resume_Campaign(rc_ptr<WDTState> const & state)
 {
-	DAT_00B77F70 = state;
-	DAT_00B77F78 = FUN_00764B30(g_NickName, FUN_0076BE90(state));
+	g_WDTResumedState = state;
+	g_WDTResumedCampaign = FUN_00764B30(g_NickName, FUN_0076BE90(state));
 }
-
-char * DAT_00B77F54;
 
 // FUNCTION: GAMEMD 0x007B0310
 char * __cdecl FUN_007B0310(void)
 {
-	return DAT_00B77F54;
+	return(*g_WDTUnusedPointer1);
 }
 
 // FUNCTION: GAMEMD 0x007B0320
 void __fastcall FUN_007B0320(char * state)
 {
-	if (DAT_00B77F54 != NULL) {
-		delete DAT_00B77F54;
-	}
-	DAT_00B77F54 = state;
+	g_WDTUnusedPointer1 = state;
 }
-
-char * DAT_00B77F60;
 
 // FUNCTION: GAMEMD 0x007B0340
 char * __cdecl FUN_007B0340(void)
 {
-	return DAT_00B77F60;
+	return(*g_WDTUnusedPointer2);
 }
 
 // FUNCTION: GAMEMD 0x007B0350
 void __fastcall FUN_007B0350(char * state)
 {
-	if (DAT_00B77F60 != NULL) {
-		delete DAT_00B77F60;
-	}
-	DAT_00B77F60 = state;
+	g_WDTUnusedPointer2 = state;
 }
 
 // FUNCTION: GAMEMD 0x007B0370
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_New_Campaign(void)
 {
-	return &DAT_00B77F68;
+	return &g_WDTNewCampaign;
 }
 
 // FUNCTION: GAMEMD 0x007B0380
 rc_ptr<WorldDominationTour::Campaign> * __cdecl WDT_Get_Resumed_Campaign(void)
 {
-	return &DAT_00B77F78;
+	return &g_WDTResumedCampaign;
 }
 
 // FUNCTION: GAMEMD 0x007B0390

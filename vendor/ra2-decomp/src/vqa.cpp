@@ -35,38 +35,37 @@ long __cdecl VQAMemoryHandler(VQAHandle * vqa, long action, void * buffer, long 
 
 // SYNTHETIC: GAMEMD 0x00758F70 SYMBOL
 // _$E6
-
 // SYNTHETIC: GAMEMD 0x00758F90 SYMBOL
-// _$E36
+// _$E19
 // SYNTHETIC: GAMEMD 0x00758FC0 SYMBOL
-// _$E39
+// _$E22
 // SYNTHETIC: GAMEMD 0x00758FE0 SYMBOL
-// _$E42
+// _$E25
 // SYNTHETIC: GAMEMD 0x00759000 SYMBOL
-// _$E45
+// _$E28
 // SYNTHETIC: GAMEMD 0x00759020 SYMBOL
-// _$E48
+// _$E31
 // SYNTHETIC: GAMEMD 0x00759040 SYMBOL
-// _$E51
+// _$E34
 // SYNTHETIC: GAMEMD 0x00759060 SYMBOL
-// _$E54
+// _$E37
 // SYNTHETIC: GAMEMD 0x007590A0 SYMBOL
-// _$E57
+// _$E40
 // SYNTHETIC: GAMEMD 0x007590D0 SYMBOL
-// _$E60
+// _$E43
 // SYNTHETIC: GAMEMD 0x00759100 SYMBOL
-// _$E63
+// _$E46
 // SYNTHETIC: GAMEMD 0x00759130 SYMBOL
-// _$E66
+// _$E49
 // SYNTHETIC: GAMEMD 0x00759140 SYMBOL
-// _$E69
+// _$E52
 // SYNTHETIC: GAMEMD 0x00759160 SYMBOL
-// _$E72
+// _$E55
 
 // SYNTHETIC: GAMEMD 0x00759180 SYMBOL
-// _$E77
+// _$E76
 // SYNTHETIC: GAMEMD 0x007591C0 SYMBOL
-// _$E75
+// _$E74
 DynamicVectorClass<MovieHandle *> IngameVQ;
 
 extern int MessageLoopCount;
@@ -398,7 +397,7 @@ void VQAClass::Seek_To_Frame(int frame)
 	}
 }
 
-unsigned long __fastcall FUN_007C3990(VQAHandle *vqa);
+unsigned long __fastcall VQA_GetMovieTime(VQAHandle *vqa);
 
 // FUNCTION: GAMEMD 0x00759900
 bool VQAClass::Seek_To_Stored_Frame(void)
@@ -475,7 +474,7 @@ int VQAClass::Play_VQA(int last_frame_to_play, bool nobreakout)
 					HasPaletteChanged = false;
 				}
 				if (Subtitles != NULL) {
-					Subtitles->Process(FUN_007C3990(Handle));
+					Subtitles->Process(VQA_GetMovieTime(Handle));
 				}
 				if (SurfaceDrawCallback) {
 					SurfaceDrawCallback();
@@ -566,7 +565,7 @@ bool VQAClass::Advance_Frame(bool & finished)
 				HasPaletteChanged = false;
 			}
 			if (Subtitles != NULL) {
-				Subtitles->Process(FUN_007C3990(Handle));
+				Subtitles->Process(VQA_GetMovieTime(Handle));
 			}
 			if (SurfaceDrawCallback) {
 				SurfaceDrawCallback();
@@ -982,4 +981,3 @@ void vqanoop3(void)
 // SYNTHETIC: GAMEMD 0x0075A740
 // ??_G?$DynamicVectorClass@PAVMovieHandle@@@@UAEPAXI@Z
 
-template class DynamicVectorClass<MovieHandle *>;

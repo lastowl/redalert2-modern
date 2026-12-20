@@ -72,8 +72,6 @@ class MapSelect : public MSEngine {
 		void Start_Voice(Wstring const & name);
 		void Stop_Voice(bool fade);
 
-		virtual void Do_Custom_Draw(Surface * surface);
-
 		virtual void Process_Idle(void);
 		const char * Process_Input(MapStage * stage);
 
@@ -94,7 +92,7 @@ class MapSelect : public MSEngine {
 		int VoiceHandle;
 };
 
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 
 // SYNTHETIC: GAMEMD 0x005ADCF0 SYMBOL
 // _$E52
@@ -107,7 +105,7 @@ const char * Map_Selection(ScenarioClass * scen)
 		return(NULL);
 	}
 
-	FUN_004068E0("MapSelect: Scenario - %s, Stage - %ld\n", scen->ScenarioName, scen->Stage);
+	DebugString("MapSelect: Scenario - %s, Stage - %ld\n", scen->ScenarioName, scen->Stage);
 
 	return((strlen(scen->ScenarioName) == 0) ? NULL : scen->ScenarioName);
 }
@@ -132,11 +130,11 @@ bool MapSelect::Advance_Progression(ScenarioClass * scen, Wstring const & map_na
 
 	SideClass * side = Sides[HouseTypes[scen->PlayerHouse]->Side];
 	if (side == NULL) {
-		FUN_004068E0("MapSelect: Invalid side!\n");
+		DebugString("MapSelect: Invalid side!\n");
 		return(false);
 	}
 
-	FUN_004068E0("MapSelect: Side %s\n", (const char *)side->IniName);
+	DebugString("MapSelect: Side %s\n", (const char *)side->IniName);
 
 	bool failed;
 	{
@@ -145,7 +143,7 @@ bool MapSelect::Advance_Progression(ScenarioClass * scen, Wstring const & map_na
 	}
 	if (failed) {
 		Choices.Deinit();
-		FUN_004068E0("MapSelect: Unable to initialize choices!\n");
+		DebugString("MapSelect: Unable to initialize choices!\n");
 		return(false);
 	}
 
@@ -153,7 +151,7 @@ bool MapSelect::Advance_Progression(ScenarioClass * scen, Wstring const & map_na
 
 	if (stage == NULL) {
 		Choices.Deinit();
-		FUN_004068E0("MapSelect: Invalid stage!\n");
+		DebugString("MapSelect: Invalid stage!\n");
 		return(false);
 	}
 
@@ -192,7 +190,7 @@ bool MapSelect::SetNextScenario(ScenarioClass * scen)
 
 	MapStage * stage = Choices.Find_Stage_By_Scenario(scen->ScenarioName);
 
-	FUN_004068E0("MapSelect: Stage: %s\n", stage->Get_Stage_Label().c_str());
+	DebugString("MapSelect: Stage: %s\n", stage->Get_Stage_Label().c_str());
 
 	if (stage->Get_Map_VQ_Name() != NULL) {
 		Theme.Play_Song(Theme.From_Name("LOADING"));
@@ -200,7 +198,7 @@ bool MapSelect::SetNextScenario(ScenarioClass * scen)
 		char const * label = stage->Get_Selection(0)->Get_Stage_Label().text();
 
 		if (label != NULL) {
-			FUN_004068E0("Selected %s\n", label);
+			DebugString("Selected %s\n", label);
 
 			MapStage * next = Choices.Find_Stage_By_Name(label);
 			Wstring name = next->Get_Scenario_Name();
@@ -225,17 +223,17 @@ bool MapSelect::Init(ScenarioClass * scenario)
 	Font = NULL;
 
 	if (scenario == NULL) {
-		FUN_004068E0("MapSelect: Invalid Scenario pointer!\n");
+		DebugString("MapSelect: Invalid Scenario pointer!\n");
 		return(false);
 	}
 
 	SideClass * side = Sides[HouseTypes[scenario->PlayerHouse]->Side];
 	if (side == NULL) {
-		FUN_004068E0("MapSelect: Invalid side!\n");
+		DebugString("MapSelect: Invalid side!\n");
 		return(false);
 	}
 
-	FUN_004068E0("MapSelect: Side %s\n", (const char *)side->IniName);
+	DebugString("MapSelect: Side %s\n", (const char *)side->IniName);
 
 	bool failed;
 	{
@@ -244,14 +242,14 @@ bool MapSelect::Init(ScenarioClass * scenario)
 	}
 	if (failed) {
 		Choices.Deinit();
-		FUN_004068E0("MapSelect: Unable to initialize choices!\n");
+		DebugString("MapSelect: Unable to initialize choices!\n");
 		return(false);
 	}
 
 	MapStage * map_stage = Choices.Find_Stage_By_Scenario(scenario->ScenarioName);
 
 	if (map_stage == NULL) {
-		FUN_004068E0("MapSelect: Invalid stage!\n");
+		DebugString("MapSelect: Invalid stage!\n");
 		Deinit();
 		return(false);
 	}
@@ -259,7 +257,7 @@ bool MapSelect::Init(ScenarioClass * scenario)
 	Font = new MSFont(true);
 
 	if (Font == NULL) {
-		FUN_004068E0("MapSelect: Unable to create font!\n");
+		DebugString("MapSelect: Unable to create font!\n");
 		Deinit();
 		return(false);
 	}
@@ -352,9 +350,7 @@ void MapSelect::Stop_Voice(bool fade)
 }
 
 // FUNCTION: GAMEMD 0x005AE590
-void MapSelect::Do_Custom_Draw(Surface * surface)
-{
-}
+// MSEngine::Do_Custom_Draw
 
 // SYNTHETIC: GAMEMD 0x005AE5A0
 // ??_GMapSelect@@UAEPAXI@Z

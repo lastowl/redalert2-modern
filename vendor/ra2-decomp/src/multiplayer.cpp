@@ -4,22 +4,23 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
+#include <wchar.h>
 #include "multiplayer.h"
+#include "geometry.h"
 #include "ccini.h"
+#include "_rules.h"
+#include "mpfreeforall.h"
 #include "ccfile.h"
 #include "session.h"
 #include "scenario.h"
+#include "unittype.h"
 #include "house.h"
 #include "houstype.h"
-#include "unittype.h"
 #include "unit.h"
 #include "techno.h"
 #include "team.h"
 #include "infatype.h"
 #include "rules.h"
-#include "_rules.h"
-#include <wchar.h>
 #include <windows.h>
 #undef LoadString
 #include "stringtable.h"
@@ -52,20 +53,16 @@
 // SYNTHETIC: GAMEMD 0x005D5A80 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x005D5AA0 SYMBOL
-// _$E41
+// _$E56
 
-static char const * DAT_007EED18 = "MultiplayerDialogSettings";
-extern char DAT_00889F64[];
-
-bool __cdecl FUN_0077D940(void);
+static char const * const DAT_007EED18 = "MultiplayerDialogSettings";
+bool __fastcall FUN_0077D940(void);
 int __fastcall FUN_00623840(HWND hwnd);
-int __fastcall FUN_0069B670(SessionClass * session);
 MultiplayerTeam * __fastcall Create_Battle_Team(int index);
-extern bool DAT_00ABFDD4;
-extern bool DAT_00ABFDD5;
-void __cdecl FUN_004068E0(char const * format, ...);
-double __cdecl FUN_004CAC40(double);
-DynamicVectorClass<Cell> __fastcall FUN_00688380(char arg);
+bool DAT_00ABFDD4;
+bool DAT_00ABFDD5;
+#include "dbgprint.h"
+
 
 
 // FUNCTION: GAMEMD 0x005D5AC0
@@ -76,7 +73,7 @@ DynamicVectorClass<MultiplayerGameMode *> & Game_Modes(void)
 }
 
 // SYNTHETIC: GAMEMD 0x005D5B20 SYMBOL
-// _$E135
+// _$E89
 
 static int Game_Mode_Count(void)
 {
@@ -198,7 +195,7 @@ void __fastcall Fill_Game_Mode_Combo(HWND combo, int id)
 	}
 }
 
-bool __cdecl FUN_0077D970(void);
+bool __fastcall FUN_0077D970(void);
 extern int DAT_008316A4;
 
 // FUNCTION: GAMEMD 0x005D6130
@@ -243,13 +240,13 @@ bool MultiplayerGameMode::vt_entry_14(WideWstring * message)
 }
 
 // FUNCTION: GAMEMD 0x005D6320
-bool MultiplayerGameMode::vt_entry_04(void)
+bool MultiplayerGameMode::vt_entry_60(void)
 {
 	return(true);
 }
 
 // FUNCTION: GAMEMD 0x005D6330
-bool MultiplayerGameMode::vt_entry_08(void)
+bool MultiplayerGameMode::vt_entry_64(void)
 {
 	return(true);
 }
@@ -309,7 +306,7 @@ bool MultiplayerGameMode::IsMapAllowed(MultiMission const * map)
 // FUNCTION: GAMEMD 0x005D6430
 int MultiplayerGameMode::RandomHumanCountryIndex(void)
 {
-	return(FUN_0069B670(&Session));
+	return(Session.Random_Side());
 }
 
 // FUNCTION: GAMEMD 0x005D6440
@@ -430,7 +427,7 @@ static inline bool Is_Observer(HouseClass * house)
 {
 	if (house != NULL) {
 		for (int k = 0; k < Session.Players.Count(); k++) {
-			if (house->FUN_0050B730() && wcscmp(house->UIName, Session.Players[k]->Name) == 0) {
+			if (house->Is_Human_Player() && wcscmp(house->UIName, Session.Players[k]->Name) == 0) {
 				return(Session.Players[k]->Slot.SpectatorFlag == -1);
 			}
 		}
@@ -453,12 +450,12 @@ Cell * MultiplayerGameMode::AssignStartingPositionsToHouse(Cell * result, int ho
 			satisfied[i] = 1;
 			Scen->HouseIndices[i] = house;
 			DAT_00ABFDD4 = true;
-			FUN_004068E0("Observer observing random cell: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
+			DebugString("Observer observing random cell: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
 			*result = (*coords)[i];
 			return(result);
 		}
 		i = Scen->RandomNumber(0, coords->Count() - 1);
-		FUN_004068E0("First cell taken: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
+		DebugString("First cell taken: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
 		satisfied[i] = 1;
 		Scen->HouseIndices[i] = house;
 		*result = (*coords)[i];
@@ -473,7 +470,7 @@ Cell * MultiplayerGameMode::AssignStartingPositionsToHouse(Cell * result, int ho
 	if (Is_Observer(Houses[house])) {
 		DAT_00ABFDD5 = true;
 		DAT_00ABFDD4 = true;
-		FUN_004068E0("Observer Observing cell: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
+		DebugString("Observer Observing cell: %d (%d,%d)\n", i, (*coords)[i].X, (*coords)[i].Y);
 		*result = (*coords)[i];
 		return(result);
 	}
@@ -495,7 +492,7 @@ Cell * MultiplayerGameMode::AssignStartingPositionsToHouse(Cell * result, int ho
 	}
 	satisfied[best] = 1;
 	Scen->HouseIndices[best] = house;
-	FUN_004068E0("Starting cell taken: %d (%d,%d)\n", best, (*coords)[best].X, (*coords)[best].Y);
+	DebugString("Starting cell taken: %d (%d,%d)\n", best, (*coords)[best].X, (*coords)[best].Y);
 	*result = (*coords)[best];
 	return(result);
 }
@@ -503,7 +500,7 @@ Cell * MultiplayerGameMode::AssignStartingPositionsToHouse(Cell * result, int ho
 // FUNCTION: GAMEMD 0x005D6BE0
 bool MultiplayerGameMode::StartingPositionsToHouseBaseCells(char unused)
 {
-	DynamicVectorClass<Cell> cells = FUN_00688380(unused);
+	DynamicVectorClass<Cell> cells = Build_Start_Waypoint_List(unused);
 	for (int i = 0; i < Houses.Count(); i++) {
 		HouseClass * house = Houses[i];
 		if (!house->Class->IsMultiplayPassive) {
@@ -520,7 +517,7 @@ bool MultiplayerGameMode::StartingPositionsToHouseBaseCells(char unused)
 // FUNCTION: GAMEMD 0x005D6C70
 bool MultiplayerGameMode::StartingPositionsToHouseBaseCells2(bool arg)
 {
-	DynamicVectorClass<Cell> cells = FUN_00688380(arg);
+	DynamicVectorClass<Cell> cells = Build_Start_Waypoint_List(arg);
 	unsigned char used[16];
 	for (int slot = 0; slot < 16; slot++) {
 		if (Scen->HouseIndices[slot] == -1) {
@@ -542,7 +539,7 @@ bool MultiplayerGameMode::StartingPositionsToHouseBaseCells2(bool arg)
 				}
 			}
 			if (!found) {
-				FUN_004068E0("Assigning Starting Points for house %d (%s)\n", i, type->Name());
+				DebugString("Assigning Starting Points for house %d (%s)\n", i, type->Name());
 				Cell cell;
 				Cell chosen = *AssignStartingPositionsToHouse(&cell, i, &cells, used);
 				house->Set_Base_Spawn_Cell(chosen);
@@ -554,16 +551,6 @@ bool MultiplayerGameMode::StartingPositionsToHouseBaseCells2(bool arg)
 	return(true);
 }
 
-static inline void Player_Owner_Mask(int & mask)
-{
-	for (int h = 0; h < Houses.Count(); h++) {
-		HouseTypeClass * type = Houses[h]->Class;
-		if (!type->IsMultiplayPassive) {
-			mask |= 1 << Houses[h]->Class->HeapID;
-		}
-	}
-}
-
 // FUNCTION: GAMEMD 0x005D6D80
 bool MultiplayerGameMode::Create_Starting_Objects(void)
 {
@@ -571,20 +558,18 @@ bool MultiplayerGameMode::Create_Starting_Objects(void)
 	int amount;
 	if (Session.Options.UnitCount > 0) {
 		amount = 0;
-		Player_Owner_Mask(amount);
+		for (int h = 0; h < Houses.Count(); h++) {
+			HouseTypeClass * type = Houses[h]->Class;
+			if (!type->IsMultiplayPassive) {
+				amount |= 1 << Houses[h]->Class->HeapID;
+			}
+		}
 		int total = 0;
 		int count = 0;
 		for (int u = 0; u < UnitTypes.Count(); u++) {
 			UnitTypeClass * type = UnitTypes[u];
 			if (type->IsAllowedToStartInMultiplayer && (amount & type->Ownable) && type->Level <= BuildLevel) {
-				bool excluded = false;
-				for (int j = 0; j < Rule->BaseUnit.Count(); j++) {
-					if (Rule->BaseUnit[j] == type) {
-						excluded = true;
-						break;
-					}
-				}
-				if (!excluded) {
+				if (!Rule->BaseUnit.Is_In_List(type)) {
 					count++;
 					total += type->Raw_Cost();
 				}
@@ -623,11 +608,11 @@ bool MultiplayerGameMode::Create_Starting_Objects(void)
 			}
 		}
 	}
-	FUN_004068E0("Finished unit generation. Random number is %d\n", Scen->RandomNumber(0, 0xFFFF));
+	DebugString("Finished unit generation. Random number is %d\n", Scen->RandomNumber(0, 0xFFFF));
 	return(true);
 }
 
-int __fastcall FUN_00688ED0(ObjectClass * object, Cell const & cell, int flag);
+int __fastcall Scan_Place_Object(ObjectClass * object, Cell const & cell, int flag);
 
 // FUNCTION: GAMEMD 0x005D7030
 bool MultiplayerGameMode::SpawnBaseUnits(HouseClass * house, unsigned unused)
@@ -642,7 +627,7 @@ bool MultiplayerGameMode::SpawnBaseUnits(HouseClass * house, unsigned unused)
 			if (unit->Unlimbo(house->FUN_0050DF30())) {
 				return(true);
 			}
-			if (FUN_00688ED0(unit, house->Get_Base_Center(), 1)) {
+			if (Scan_Place_Object(unit, house->Get_Base_Center(), 1)) {
 				return(true);
 			}
 			delete unit;
@@ -662,14 +647,7 @@ bool MultiplayerGameMode::GenerateStartingUnits(HouseClass * house, int & amount
 		for (int i = 0; i < UnitTypes.Count(); i++) {
 			UnitTypeClass * type = UnitTypes[i];
 			if (type->IsAllowedToStartInMultiplayer && (type->Ownable & owner) && type->Level <= house->Control.TechLevel) {
-				bool excluded = false;
-				for (int j = 0; j < Rule->BaseUnit.Count(); j++) {
-					if (Rule->BaseUnit[j] == type) {
-						excluded = true;
-						break;
-					}
-				}
-				if (!excluded) {
+				if (!Rule->BaseUnit.Is_In_List(type)) {
 					units.Add(type);
 				}
 			}
@@ -693,7 +671,7 @@ bool MultiplayerGameMode::GenerateStartingUnits(HouseClass * house, int & amount
 			}
 			ObjectClass * object = type->Create_One_Of(house);
 			TechnoClass * techno = dynamic_cast<TechnoClass *>(object);
-			if (!FUN_00688ED0(techno, house->Get_Base_Center(), 4)) {
+			if (!Scan_Place_Object(techno, house->Get_Base_Center(), 4)) {
 				delete techno;
 				tries--;
 			} else {
@@ -701,7 +679,7 @@ bool MultiplayerGameMode::GenerateStartingUnits(HouseClass * house, int & amount
 				if (Scen->Special.IsInitialVeteran) {
 					techno->Veterancy.Set_Elite(true);
 				}
-				if (house->FUN_0050B730()) {
+				if (house->Is_Human_Player()) {
 					techno->Set_Mission(MISSION_GUARD);
 				} else {
 					techno->Set_Mission(MISSION_GUARD_AREA);
@@ -768,7 +746,7 @@ void __fastcall Read_Game_Modes(Wstring const & section, MultiplayerGameMode::In
 				Wstring entry = ini.Get_Entry(section, i);
 				int index = entry.toInt();
 				Wstring value;
-				int length = ini.Get_String(section, entry, DAT_00889F64, value);
+				int length = ini.Get_String(section, entry, "", value);
 				if (length <= 0) continue;
 
 				Wstring name;
@@ -831,33 +809,20 @@ MultiplayerGameMode::InitializerBase::~InitializerBase(void)
 {
 }
 
-class MPBattleInit : public MultiplayerGameMode::InitializerBase
+#include "mpbattle.h"
+#include "mpmanbattle.h"
+#include "mpunholyalliance.h"
+#include "mpcoop.h"
+
+template<class Mode>
+class MultiplayerGameMode::Initializer : public MultiplayerGameMode::InitializerBase
 {
 	public:
-		MPBattleInit(void);
-		virtual MultiplayerGameMode * Allocate(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex);
+		virtual MultiplayerGameMode * Allocate(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
+		{
+			return new Mode(title, tooltip, inifile, mapfilter, aiallowed, modeindex);
+		}
 };
-
-MPBattleInit::MPBattleInit(void)
-{
-}
-
-#define MP_INIT_CLASS(name) \
-class name : public MultiplayerGameMode::InitializerBase \
-{ \
-	public: \
-		name(void); \
-		virtual MultiplayerGameMode * Allocate(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex); \
-}; \
-name::name(void) \
-{ \
-}
-
-MP_INIT_CLASS(MPManBattleInit)
-MP_INIT_CLASS(MPSiegeInit)
-MP_INIT_CLASS(MPUnholyAllianceInit)
-MP_INIT_CLASS(MPFreeForAllInit)
-MP_INIT_CLASS(MPMegawealthInit)
 
 void Free_Game_Modes(void);
 
@@ -865,17 +830,17 @@ void Free_Game_Modes(void);
 void Init_Game_Modes(void)
 {
 	Free_Game_Modes();
-	MPBattleInit battle;
+	MultiplayerGameMode::Initializer<MultiplayerBattle> battle;
 	Read_Game_Modes("Battle", battle);
-	MPManBattleInit manbattle;
+	MultiplayerGameMode::Initializer<MultiplayerManBattle> manbattle;
 	Read_Game_Modes("ManBattle", manbattle);
-	MPSiegeInit siege;
+	MultiplayerGameMode::Initializer<MultiplayerSiege> siege;
 	Read_Game_Modes("Siege", siege);
-	MPUnholyAllianceInit unholy;
+	MultiplayerGameMode::Initializer<UnholyAlliance> unholy;
 	Read_Game_Modes("Unholy", unholy);
-	MPFreeForAllInit freeforall;
+	MultiplayerGameMode::Initializer<FreeForAll> freeforall;
 	Read_Game_Modes("FreeForAll", freeforall);
-	MPMegawealthInit cooperative;
+	MultiplayerGameMode::Initializer<MPCooperative> cooperative;
 	Read_Game_Modes("Cooperative", cooperative);
 }
 
@@ -894,19 +859,19 @@ void Free_Game_Modes(void)
 // ??_GInitializerBase@MultiplayerGameMode@@UAEPAXI@Z
 
 // SYNTHETIC: GAMEMD 0x005D7FF0
-// ??_GMPBattleInit@@UAEPAXI@Z
+// ??_G?$Initializer@VMultiplayerBattle@@@MultiplayerGameMode@@UAEPAXI@Z
 
 
 // SYNTHETIC: GAMEMD 0x005D8010
-// ??_GMPManBattleInit@@UAEPAXI@Z
+// ??_G?$Initializer@VMultiplayerManBattle@@@MultiplayerGameMode@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005D8030
-// ??_GMPSiegeInit@@UAEPAXI@Z
+// ??_G?$Initializer@VMultiplayerSiege@@@MultiplayerGameMode@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005D8050
-// ??_GMPUnholyAllianceInit@@UAEPAXI@Z
+// ??_G?$Initializer@VUnholyAlliance@@@MultiplayerGameMode@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005D8070
-// ??_GMPFreeForAllInit@@UAEPAXI@Z
+// ??_G?$Initializer@VFreeForAll@@@MultiplayerGameMode@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005D8090
-// ??_GMPMegawealthInit@@UAEPAXI@Z
+// ??_G?$Initializer@VMPCooperative@@@MultiplayerGameMode@@UAEPAXI@Z
 
 // TEMPLATE: GAMEMD 0x005D80B0
 // ?Clear@?$DynamicVectorClass@PAVMultiplayerTeam@@@@UAEXXZ
@@ -920,50 +885,24 @@ void Free_Game_Modes(void)
 // ?ID@?$DynamicVectorClass@PAVMultiplayerGameMode@@@@UAEHPBQAVMultiplayerGameMode@@@Z
 // TEMPLATE: GAMEMD 0x005D8160
 // ?GetItem@?$VectorClass@PAVMultiplayerGameMode@@@@UBEPAVMultiplayerGameMode@@H@Z
-template class DynamicVectorClass<MultiplayerGameMode *>;
 
-#include "mpmanbattle.h"
-#include "mpunholyalliance.h"
-#include "mpfreeforall.h"
-#include "mpcoop.h"
+// TEMPLATE: GAMEMD 0x005D8170
+// ?Allocate@?$Initializer@VMultiplayerBattle@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
-#include "mpbattle.h"
+// TEMPLATE: GAMEMD 0x005D81B0
+// ?Allocate@?$Initializer@VMultiplayerManBattle@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
-// FUNCTION: GAMEMD 0x005D8170
-MultiplayerBattle * __stdcall Allocate_MPBattle(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new MultiplayerBattle(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
+// TEMPLATE: GAMEMD 0x005D81F0
+// ?Allocate@?$Initializer@VMultiplayerSiege@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
-// FUNCTION: GAMEMD 0x005D81B0
-MultiplayerManBattle * __stdcall Allocate_MPManBattle(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new MultiplayerManBattle(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
+// TEMPLATE: GAMEMD 0x005D8230
+// ?Allocate@?$Initializer@VUnholyAlliance@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
-// FUNCTION: GAMEMD 0x005D81F0
-MultiplayerSiege * __stdcall Allocate_MPSiege(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new MultiplayerSiege(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
+// TEMPLATE: GAMEMD 0x005D8270
+// ?Allocate@?$Initializer@VFreeForAll@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
-// FUNCTION: GAMEMD 0x005D8230
-UnholyAlliance * __stdcall Allocate_MPUnholyAlliance(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new UnholyAlliance(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
-
-// FUNCTION: GAMEMD 0x005D8270
-FreeForAll * __stdcall Allocate_MPFreeForAll(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new FreeForAll(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
-
-// FUNCTION: GAMEMD 0x005D82B0
-MPCooperative * __stdcall Allocate_MPCoop(WideWstring const & title, WideWstring const & tooltip, Wstring const & inifile, Wstring const & mapfilter, bool aiallowed, int modeindex)
-{
-	return(new MPCooperative(title, tooltip, inifile, mapfilter, aiallowed, modeindex));
-}
+// TEMPLATE: GAMEMD 0x005D82B0
+// ?Allocate@?$Initializer@VMPCooperative@@@MultiplayerGameMode@@UAEPAV2@ABVWideWstring@@0ABVWstring@@1_NH@Z
 
 // TEMPLATE: GAMEMD 0x005D82F0
 // ??8?$VectorClass@PAVMultiplayerTeam@@@@UBE_NABV0@@Z
@@ -979,7 +918,6 @@ MPCooperative * __stdcall Allocate_MPCoop(WideWstring const & title, WideWstring
 // ?Resize@?$DynamicVectorClass@PAVMultiplayerTeam@@@@UAE_NHPBQAVMultiplayerTeam@@@Z
 // TEMPLATE: GAMEMD 0x005D8520
 // ?ID@?$DynamicVectorClass@PAVMultiplayerTeam@@@@UAEHABQAVMultiplayerTeam@@@Z
-template class DynamicVectorClass<MultiplayerTeam *>;
 
 // TEMPLATE: GAMEMD 0x005D8550
 // ??8?$VectorClass@PAVMultiplayerGameMode@@@@UBE_NABV0@@Z
@@ -1005,17 +943,12 @@ template class DynamicVectorClass<MultiplayerTeam *>;
 // ??_G?$VectorClass@PAVMultiplayerGameMode@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005D8900
 // ??_G?$DynamicVectorClass@PAVMultiplayerGameMode@@@@UAEPAXI@Z
-template class DynamicVectorClass<MultiplayerGameMode *>;
-template class DynamicVectorClass<MultiplayerTeam *>;
 
 // TEMPLATE: GAMEMD 0x005D8950
 // ??0?$VectorClass@PAVUnitTypeClass@@@@QAE@HPBQAVUnitTypeClass@@@Z
-template class VectorClass<UnitTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005D89A0
 // ??0?$VectorClass@PAVInfantryTypeClass@@@@QAE@HPBQAVInfantryTypeClass@@@Z
-template class VectorClass<InfantryTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005D89F0
 // ??0?$VectorClass@PAVMultiplayerGameMode@@@@QAE@HPBQAVMultiplayerGameMode@@@Z
-template class VectorClass<MultiplayerGameMode *>;

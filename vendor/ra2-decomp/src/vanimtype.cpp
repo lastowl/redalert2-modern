@@ -6,6 +6,7 @@
 #define INCLUDE_COM
 #include "always.h"
 #include "geometry.h"
+#include "rect.h"
 #include "vanimtype.h"
 #include "animtype.h"
 #include "ccfile.h"
@@ -154,7 +155,7 @@ bool VoxelAnimTypeClass::Read_INI(CCINIClass & ini)
 		IsSharesSourceData = share_body_data || share_barrel_data || share_turret_data;
 
 		if (IsSharesSourceData) {
-			TechnoTypeClass const * source = ini.GetTechnoType(IniName, "ShareSource");
+			TechnoTypeClass const * source = ini.Get_TechnoType(IniName, "ShareSource");
 			if (source) {
 				if (share_body_data) {
 					Voxel = source->Voxel;

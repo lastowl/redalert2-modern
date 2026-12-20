@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_surface.h"
 #include "geometry.h"
 #include "rect.h"
 #include <stdlib.h>
@@ -41,12 +42,10 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x00659070 SYMBOL
 // _$E41
-
-
 // SYNTHETIC: GAMEMD 0x00659090 SYMBOL
-// _$E77
+// _$E70
 // SYNTHETIC: GAMEMD 0x006590D0 SYMBOL
-// _$E75
+// _$E68
 DynamicVectorClass<RadBeam *> RadBeamArray;
 
 // FUNCTION: GAMEMD 0x00659110
@@ -56,6 +55,77 @@ RadBeam * RadBeam::Allocate(int type)
 	RadBeamArray.Add(beam);
 	beam->SegmentLength = (type == 1) ? 10 : 20;
 	return(beam);
+}
+
+#include "cast.h"
+#include "random.h"
+#include "_rand.h"
+#include "bound.h"
+#include "session.h"
+
+namespace FPSCounter {
+extern unsigned CurrentFrameRate;
+}
+
+// FUNCTION: GAMEMD 0x006591B0
+void RadBeam::Update_All(void)
+{
+	int total = RadBeamArray.Count();
+	int count = 0;
+	int active = 0;
+	for (int i = total - 1; i >= 0; --i) {
+		RadBeam * beam = RadBeamArray[i];
+		if (beam->Type == 2) {
+			++count;
+			if (beam->IsVisible)
+				++active;
+		}
+	}
+	double requested_rate = Session.DesiredFrameRate;
+	double rate = FPSCounter::CurrentFrameRate / requested_rate;
+	rate = rate * rate * rate;
+	double excess = double(active) / count - rate;
+	double drop = 0.0;
+	if (excess > 0.0)
+		drop = count * excess;
+	drop /= active;
+	double inverse_rate = 1.0 / rate;
+	for (i = total - 1; i >= 0; --i) {
+		RadBeam * beam = RadBeamArray[i];
+		bool finished;
+		if (beam->Type == 1) {
+			int step = int(inverse_rate * 10.0);
+			if (step < 10)
+				step = 10;
+			else if (step > 100)
+				step = 100;
+			beam->Set_Segment_Length(step);
+			finished = beam->Draw_Pulse();
+		} else if (beam->Type == 2) {
+			if (beam->IsVisible) {
+				if (NonCriticalRandomNumber(0, 99) < int(drop * 100.0)) {
+					beam->Hide();
+				}
+			}
+			finished = beam->Draw_Swing();
+		} else {
+			continue;
+		}
+		if (finished) {
+			if (beam->Firer != NULL && beam->Firer->FiringRadBeam == beam) {
+				beam->Firer->FiringRadBeam = NULL;
+				beam->Firer = NULL;
+			}
+			if (beam->Owner != NULL && (beam->Owner->AbstractFlags & 1)) {
+				if (As_Techno(beam->Owner)->FiringRadBeam == beam) {
+					As_Techno(beam->Owner)->FiringRadBeam = NULL;
+					beam->Owner = NULL;
+				}
+			}
+			RadBeamArray.Delete(beam);
+			delete beam;
+		}
+	}
 }
 
 // FUNCTION: GAMEMD 0x006593F0
@@ -161,11 +231,11 @@ void RadBeam::Set_Segment_Length(int value)
 
 #include "tactical.h"
 #include "dsurface.h"
+#include "_rect.h"
 
-extern bool __fastcall Line_In_Bounds(Point2D & start, Point2D & end, Rect const & bounds);
 extern const double DAT_007F04C0;
 extern const double DAT_007E2800;
-extern const double DegreesToRadians;
+extern double DegreesToRadians;
 extern const double DAT_007E1738;
 
 // FUNCTION: GAMEMD 0x00659590
@@ -175,20 +245,20 @@ void RadBeam::Draw_Line(Coord const & from, Coord const & to, short color)
 	TacticalMap->Coord_To_Pixel(from, p1);
 	Point2D p2;
 	TacticalMap->Coord_To_Pixel(to, p2);
-	Rect bounds = DSurface::ViewBounds;
-	if (Line_In_Bounds(p1, p2, bounds)) {
+	Rect bounds = TacticalRect;
+	if (Clip_Line_To_Rect(p1, p2, bounds)) {
 		int d1 = ZAdjust - Tactical::Z_Lepton_To_Pixel(from.Z) - 2;
 		int d2 = -2 - Tactical::Z_Lepton_To_Pixel(to.Z);
-		DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, p1, p2, color, d1, d2, false);
+		LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, p1, p2, color, d1, d2, false);
 	}
 }
 
 // FUNCTION: GAMEMD 0x00659650
-bool RadBeam::FUN_00659650(void)
+bool RadBeam::Draw_Pulse(void)
 {
 	if (!IsInitialized) {
 		IsInitialized = 1;
-		FUN_006599C0();
+		Compute_Delta();
 	}
 	if (unknown_58 && Owner != NULL) {
 		Coord target;
@@ -198,12 +268,12 @@ bool RadBeam::FUN_00659650(void)
 			target = ((ObjectClass *)Owner)->Target_Coord();
 		}
 		TargetLocation = target;
-		FUN_006599C0();
+		Compute_Delta();
 	}
 	if (IsVisible) {
-		FUN_00659A30();
+		Start_Pass();
 		for (Segment = 0; double(Segment) * SegmentLength < Length; Segment++) {
-			FUN_00659AC0();
+			Compute_Pulse_Step();
 			unsigned short green = Tint.Get_Green();
 			short color = DSurface::Build_Hicolor_Pixel(Tint.Get_Red(), green, Tint.Get_Blue());
 			Draw_Line(PointA, PointB, color);
@@ -223,7 +293,7 @@ bool RadBeam::FUN_00659650(void)
 }
 
 // FUNCTION: GAMEMD 0x006599C0
-void RadBeam::FUN_006599C0(void)
+void RadBeam::Compute_Delta(void)
 {
 	Delta = TargetLocation - SourceLocation;
 	int squared_length = Delta.X * Delta.X + Delta.Y * Delta.Y + Delta.Z * Delta.Z;
@@ -231,7 +301,7 @@ void RadBeam::FUN_006599C0(void)
 }
 
 // FUNCTION: GAMEMD 0x00659A30
-void RadBeam::FUN_00659A30(void)
+void RadBeam::Start_Pass(void)
 {
 	SegmentCount = (int)(Length / SegmentLength);
 	Point3D step(Delta.X, Delta.Y, Delta.Z);
@@ -243,6 +313,38 @@ void RadBeam::FUN_00659A30(void)
 	Tint = Color;
 }
 
+// FUNCTION: GAMEMD 0x00659AC0
+void RadBeam::Compute_Pulse_Step(void)
+{
+	double span = (Length < 360.0 ? 360.0 : Length) * 2.0;
+	double i = Segment;
+	double fraction = i / SegmentCount;
+	double angle = fraction * span;
+	double wave = fastmath::sin(angle * DegreesToRadians) * CurrentAmplitude;
+	Point3D offset = AndAnotherLocation * (int)i;
+	PointA = SourceLocation + offset;
+	double first_z = PointA.Z;
+	first_z += wave;
+	PointA.Z = first_z;
+	double j = Segment + 1;
+	fraction = j / SegmentCount;
+	angle = fraction * span;
+	wave = fastmath::sin(angle * DegreesToRadians) * CurrentAmplitude;
+	offset = AndAnotherLocation * (int)j;
+	PointB = SourceLocation + offset;
+	double next_z = PointB.Z;
+	next_z += wave;
+	PointB.Z = next_z;
+	int height = (int)wave;
+	unknown_B8 = abs(height) * 0.5 / Amplitude + 0.5;
+	double red = Color.Get_Red() * unknown_B8;
+	double green = Color.Get_Green() * unknown_B8;
+	double blue = Color.Get_Blue() * unknown_B8;
+	Tint.Set_Red(red);
+	Tint.Set_Green(green);
+	Tint.Set_Blue(blue);
+}
+
 // FUNCTION: GAMEMD 0x00659CA0
 bool RadBeam::Draw_Swing(void)
 {
@@ -252,25 +354,9 @@ bool RadBeam::Draw_Swing(void)
 	}
 	if (IsVisible) {
 		Update_Swing();
-		Segment = 0;
-		if (SegmentCount > 0) {
-			do {
-				Compute_Swing_Step();
-				short color = DSurface::Build_Hicolor_Pixel(Tint);
-				Coord * b = &PointB;
-				Coord * a = &PointA;
-				Point2D p1;
-				TacticalMap->Coord_To_Pixel(*a, p1);
-				Point2D p2;
-				TacticalMap->Coord_To_Pixel(*b, p2);
-				Rect bounds = DSurface::ViewBounds;
-				if (Line_In_Bounds(p1, p2, bounds)) {
-					int d1 = ZAdjust - Tactical::Z_Lepton_To_Pixel(a->Z) - 2;
-					int d2 = -2 - Tactical::Z_Lepton_To_Pixel(b->Z);
-					DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, p1, p2, color, d1, d2, false);
-				}
-				Segment++;
-			} while (Segment < SegmentCount);
+		for (Segment = 0; Segment < SegmentCount; Segment++) {
+			Compute_Swing_Step();
+			Draw_Line(PointA, PointB, DSurface::Build_Hicolor_Pixel(Tint.Get_Red(), Tint.Get_Green(), Tint.Get_Blue()));
 		}
 	}
 	return ++Frame >= Period;
@@ -310,11 +396,9 @@ void RadBeam::Update_Swing(void)
 
 // TEMPLATE: GAMEMD 0x0065A1B0
 // ??_0?$TPoint3D@H@@QAEABV0@H@Z
-template class TPoint3D<int>;
 
 // TEMPLATE: GAMEMD 0x0065A1E0
 // ?Clear@?$DynamicVectorClass@PAVRadBeam@@@@UAEXXZ
-template class DynamicVectorClass<RadBeam *>;
 
 // TEMPLATE: GAMEMD 0x0065A210
 // ?ID@?$DynamicVectorClass@PAVRadBeam@@@@UAEHPBQAVRadBeam@@@Z
@@ -349,109 +433,6 @@ template class DynamicVectorClass<RadBeam *>;
 // SYNTHETIC: GAMEMD 0x0065A4F0
 // ??_G?$DynamicVectorClass@PAVRadBeam@@@@UAEPAXI@Z
 
-#include "cast.h"
-#include "random.h"
-#include "_rand.h"
-#include "bound.h"
-#include "session.h"
-
-namespace FPSCounter {
-extern unsigned CurrentFrameRate;
-}
-
-// FUNCTION: GAMEMD 0x006591B0
-void RadBeam::Update_All(void)
-{
-	int total = RadBeamArray.Count();
-	int count = 0;
-	int active = 0;
-	for (int i = total - 1; i >= 0; --i) {
-		RadBeam * beam = RadBeamArray[i];
-		if (beam->Type == 2) {
-			++count;
-			if (beam->IsVisible)
-				++active;
-		}
-	}
-	double requested_rate = Session.DesiredFrameRate;
-	double rate = FPSCounter::CurrentFrameRate / requested_rate;
-	rate = rate * rate * rate;
-	double excess = double(active) / count - rate;
-	double drop = 0.0;
-	if (excess > 0.0)
-		drop = count * excess;
-	drop /= active;
-	double inverse_rate = 1.0 / rate;
-	for (i = total - 1; i >= 0; --i) {
-		RadBeam * beam = RadBeamArray[i];
-		bool finished;
-		if (beam->Type == 1) {
-			int step = int(inverse_rate * 10.0);
-			if (step < 10)
-				step = 10;
-			else if (step > 100)
-				step = 100;
-			beam->Set_Segment_Length(step);
-			finished = beam->FUN_00659650();
-		} else if (beam->Type == 2) {
-			if (beam->IsVisible) {
-				if (NonCriticalRandomNumber(0, 99) < int(drop * 100.0)) {
-					beam->Hide();
-				}
-			}
-			finished = beam->Draw_Swing();
-		} else {
-			continue;
-		}
-		if (finished) {
-			if (beam->Firer != NULL && beam->Firer->FiringRadBeam == beam) {
-				beam->Firer->FiringRadBeam = NULL;
-				beam->Firer = NULL;
-			}
-			if (beam->Owner != NULL && (beam->Owner->AbstractFlags & 1)) {
-				if (As_Techno(beam->Owner)->FiringRadBeam == beam) {
-					As_Techno(beam->Owner)->FiringRadBeam = NULL;
-					beam->Owner = NULL;
-				}
-			}
-			RadBeamArray.Delete(beam);
-			delete beam;
-		}
-	}
-}
-
-// FUNCTION: GAMEMD 0x00659AC0
-void RadBeam::FUN_00659AC0(void)
-{
-	double span = (Length < 360.0 ? 360.0 : Length) * 2.0;
-	double i = Segment;
-	double fraction = i / SegmentCount;
-	double angle = fraction * span;
-	double wave = fastmath::sin(angle * DegreesToRadians) * CurrentAmplitude;
-	Point3D offset = AndAnotherLocation * (int)i;
-	PointA = SourceLocation + offset;
-	double first_z = PointA.Z;
-	first_z += wave;
-	PointA.Z = first_z;
-	double j = Segment + 1;
-	fraction = j / SegmentCount;
-	angle = fraction * span;
-	wave = fastmath::sin(angle * DegreesToRadians) * CurrentAmplitude;
-	offset = AndAnotherLocation * (int)j;
-	PointB = SourceLocation + offset;
-	double next_z = PointB.Z;
-	next_z += wave;
-	PointB.Z = next_z;
-	int height = (int)wave;
-	unknown_B8 = abs(height) * 0.5 / Amplitude + 0.5;
-	double red = Color.Get_Red() * unknown_B8;
-	double green = Color.Get_Green() * unknown_B8;
-	double blue = Color.Get_Blue() * unknown_B8;
-	Tint.Set_Red(red);
-	Tint.Set_Green(green);
-	Tint.Set_Blue(blue);
-}
-
 // FUNCTION: GAMEMD 0x00659FF0
 void RadBeam::Compute_Swing_Step(void)
 {
@@ -481,3 +462,5 @@ void RadBeam::Compute_Swing_Step(void)
 	Tint.Set_Green(green);
 	Tint.Set_Blue(blue);
 }
+
+double DegreesToRadians = 0.017453292519943295;

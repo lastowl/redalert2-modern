@@ -4,43 +4,49 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
+
+namespace WorldDominationTour {
+	class Campaign;
+}
+
+#include "vector.h"
 #include "rect.h"
 #include <math.h>
+#include "geometry.h"
 #include "ccfile.h"
 #include "ini.h"
-#include "wdtnet.h"
+#include "wdtcampaign.h"
 
 using namespace WorldDominationTour;
 
 // SYNTHETIC: GAMEMD 0x00764810 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x00764830 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x00764860 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764830 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x00764880 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764860 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x007648A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764880 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x007648C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007648A0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x007648E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007648C0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x00764900 SYMBOL
+// SYNTHETIC: GAMEMD 0x007648E0 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x00764940 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764900 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x00764970 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764940 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x007649A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00764970 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x007649D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007649A0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x007649E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007649D0 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x00764A00 SYMBOL
+// SYNTHETIC: GAMEMD 0x007649E0 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x00764A00 SYMBOL
+// _$E41
 
 Wstring & __fastcall WDT_Country_Name(int index);
 // FUNCTION: GAMEMD 0x00764A20
@@ -63,11 +69,6 @@ rc_ptr<Campaign> __fastcall FUN_00764B30(Wstring const & name, rc_ptr<CampaignPr
 		return rc_ptr<Campaign>();
 	}
 	return rc_ptr<Campaign>(new Campaign(name, props));
-}
-
-static inline int Nonnegative(int value)
-{
-	return value < 0 ? 0 : value;
 }
 
 // FUNCTION: GAMEMD 0x00764B90
@@ -102,12 +103,12 @@ Campaign::Campaign(Wstring const &name, rc_ptr<CampaignProperties> const &proper
 			Wstring key("CampaignID");
 			saved_id = ini.Get_Int(Name, key, -1);
 		}
-		CycleID = Nonnegative(saved_id);
+		CycleID = (saved_id < 0) ? 0 : saved_id;
 		if (CycleID == properties->Get_Cycle_ID()) {
 			for (int faction = 0; faction < 4; faction++) {
 				Wstring key = Wstring("LastDay") + WDT_Country_Name(faction);
 				int day = ini.Get_Int(Name, key, 0);
-				PreviousTicks[faction] = Nonnegative(day);
+				PreviousTicks[faction] = (day < 0) ? 0 : day;
 			}
 			{
 				Wstring key("PlayerFaction");
@@ -230,7 +231,6 @@ void __stdcall Load_History_Out(INIClass & ini)
 // ?ID@?$DynamicVectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@UAEHPBV?$rc_ptr@VConflict@WorldDominationTour@@@@@Z
 // TEMPLATE: GAMEMD 0x007656D0
 // ?GetItem@?$VectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@UBE?AV?$rc_ptr@VConflict@WorldDominationTour@@@@H@Z
-template class DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict> >;
 
 // TEMPLATE: GAMEMD 0x00765700
 // ??B?$VectorCursor@V?$rc_ptr@VConflict@WorldDominationTour@@@@V?$DynamicVectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@@@UBE_NXZ
@@ -240,14 +240,12 @@ template class DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict> >;
 // ??_G?$rc_ptr@VHistory@WorldDominationTour@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x00765770
 // ??_G?$VectorCursor@V?$rc_ptr@VConflict@WorldDominationTour@@@@V?$DynamicVectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@@@UAEPAXI@Z
-template class VectorCursor<rc_ptr<WorldDominationTour::Conflict>, DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict> > >;
 
 // SYNTHETIC: GAMEMD 0x00765790
 // ??_G?$rc_ptr@VCampaign@WorldDominationTour@@@@UAEPAXI@Z
 
 // SYNTHETIC: GAMEMD 0x007657C0
 // ??_G?$rc_ptr@VState@WorldDominationTour@@@@UAEPAXI@Z
-template class rc_ptr<WorldDominationTour::State>;
 
 // TEMPLATE: GAMEMD 0x007657F0
 // ??8?$VectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@UBE_NABV0@@Z
@@ -280,4 +278,3 @@ template class rc_ptr<WorldDominationTour::State>;
 
 // TEMPLATE: GAMEMD 0x00765C90
 // ??0?$VectorClass@V?$rc_ptr@VConflict@WorldDominationTour@@@@@@QAE@HPBV?$rc_ptr@VConflict@WorldDominationTour@@@@@Z
-template class VectorClass<rc_ptr<WorldDominationTour::Conflict> >;

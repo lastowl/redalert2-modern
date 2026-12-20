@@ -6,6 +6,8 @@
 #define INCLUDE_COM
 #include "always.h"
 #include "geometry.h"
+#include "globals.h"
+#include "overtype.h"
 #include "bullet.h"
 #include "_convert.h"
 #include "_map.h"
@@ -31,7 +33,6 @@
 #include "map.h"
 #include "missile.h"
 #include "notify.h"
-#include "overtype.h"
 #include "partsys.h"
 #include "radsite.h"
 #include "rules.h"
@@ -48,6 +49,8 @@
 #include "warhead.h"
 #include "weapon.h"
 #include "cast.h"
+
+extern DynamicVectorClass<BulletClass *> Bullets;
 
 // SYNTHETIC: GAMEMD 0x004660D0 SYMBOL
 // _$E2
@@ -76,13 +79,11 @@
 // SYNTHETIC: GAMEMD 0x004662A0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x004662C0 SYMBOL
-// _$E47
-
+// _$E46
 DynamicVectorClass<BulletClass *> BulletClass::ScalableBullets;
 
-extern Cell DAT_0089DDF0;
-extern int DAT_0089DE70;
-extern int DAT_0081AF00;
+double DAT_0081AEF8 = 100.0;
+int DAT_0081AF00 = -65;
 extern ULONG COMRefCount;
 #include "airstrike.h"
 #include "bomb.h"
@@ -97,15 +98,10 @@ extern ULONG COMRefCount;
 #include "vector3.h"
 #include "voc.h"
 
-extern double DAT_0081AEF8;
-
-
-
 // SYNTHETIC: GAMEMD 0x004662E0 SYMBOL
-// _$E166
+// _$E159
 // SYNTHETIC: GAMEMD 0x00466320 SYMBOL
-// _$E163
-
+// _$E156
 // FUNCTION: GAMEMD 0x00466380
 BulletClass::BulletClass(void) :
 	BASECLASS(),
@@ -138,7 +134,7 @@ BulletClass::BulletClass(void) :
 	TargetCoords.X = 0;
 	TargetCoords.Y = 0;
 	TargetCoords.Z = 0;
-	Array.Add(this);
+	Bullets.Add(this);
 }
 
 // FUNCTION: GAMEMD 0x004664C0
@@ -170,7 +166,7 @@ BulletClass::~BulletClass(void)
 	Detach_This_From_All(this, true);
 
 	if (SpawnNextAnim) {
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(this);
+		AnimPtrTracker.Delete(this);
 	}
 
 	if (GameActive) {
@@ -180,7 +176,7 @@ BulletClass::~BulletClass(void)
 	Class = NULL;
 	Payback = NULL;
 	NextAnim = NULL;
-	Array.Delete(this);
+	Bullets.Delete(this);
 }
 
 // FUNCTION: GAMEMD 0x00466660
@@ -192,8 +188,7 @@ Cell const * BulletClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x004666B0 SYMBOL
-// _$E171
-
+// _$E164
 // FUNCTION: GAMEMD 0x004666C0
 bool BulletClass::Mark(MarkType mark)
 {
@@ -612,7 +607,7 @@ void BulletClass::AI(void)
 						if (anim_type != NULL) {
 							NextAnim = new AnimClass(anim_type, PositionCoord, 0, 1, ShapeFlags_Type(0x2600), Get_Explosion_Z(PositionCoord));
 							SpawnNextAnim = true;
-							PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+							AnimPtrTracker.Add(this);
 							break;
 						}
 					}
@@ -694,7 +689,7 @@ void BulletClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 void BulletClass::LoseTarget(void)
 {
 	Cell cell = TarCom->Center_Coord();
-	if (!ScenarioInit && !TarCom->In_Air() && cell != DAT_0089DDF0) {
+	if (!ScenarioInit && !TarCom->In_Air() && cell != CELL_NONE) {
 		TarCom = &Map[cell];
 	} else {
 		TarCom = NULL;
@@ -818,7 +813,7 @@ bool BulletClass::Is_Forced_To_Explode(Coord & coord) const
 		}
 	}
 
-	if (HeightAGL <= -DAT_0089DE70 * 4) {
+	if (HeightAGL <= -LEVEL_LEPTON_H * 4) {
 		return(true);
 	}
 
@@ -896,16 +891,6 @@ void BulletClass::Bullet_Explodes(bool forced)
 	}
 }
 
-static inline ObjectClass * Object_Of(AbstractClass * target)
-{
-	return(target == NULL ? NULL : ((target->AbstractFlags & 2) ? (ObjectClass *)target : NULL));
-}
-
-static inline bool Is_Foot_Object(AbstractClass const * target)
-{
-	return(target != NULL && (target->AbstractFlags & 4));
-}
-
 // FUNCTION: GAMEMD 0x004690B0
 void BulletClass::Detonate(Coord const & coord)
 {
@@ -925,11 +910,11 @@ void BulletClass::Detonate(Coord const & coord)
 
 	if (Warhead->MindControl) {
 		if (Payback != NULL && Payback->CaptureManager != NULL) {
-			ObjectClass * object = Object_Of(TarCom);
+			ObjectClass * object = As_Object(TarCom);
 			bool player = (TarCom != NULL && (TarCom->AbstractFlags & 1) && ((TechnoClass *)TarCom)->House->Is_Player_Control());
 			if (object != NULL && object->IsActive && object->Tag != NULL) {
-				object->Tag->Spring(TEVENT_ATTACKED, object, DAT_0089DDF0, false, Payback);
-				object->Tag->Spring(TEVENT_ATTACKED_BY, object, DAT_0089DDF0, false, Payback);
+				object->Tag->Spring(TEVENT_ATTACKED, object, CELL_NONE, false, Payback);
+				object->Tag->Spring(TEVENT_ATTACKED_BY, object, CELL_NONE, false, Payback);
 			}
 			if (Payback->CaptureManager->CaptureUnit(TarCom) && Rule->YuriMindControlSound != -1) {
 				if (Payback->House->Is_Player_Control() || player) {
@@ -964,7 +949,7 @@ void BulletClass::Detonate(Coord const & coord)
 		}
 	} else if (Warhead->IsLocomotor) {
 		if (Payback != NULL && Payback->LocomotorTarget != TarCom && Payback->LocomotorSource == NULL) {
-			if (!Is_Foot_Object(Payback) || !As_Foot(Payback)->IsAttackedByLocomotor) {
+			if (!As_Foot(Payback) || !As_Foot(Payback)->IsAttackedByLocomotor) {
 				bool infactory = false;
 				if (TarCom != NULL && TarCom->Fetch_RTTI() == RTTI_UNIT) {
 					TechnoClass * contact = As_Unit(TarCom)->FUN_0065AD30(0);
@@ -980,9 +965,9 @@ void BulletClass::Detonate(Coord const & coord)
 				}
 
 				if (TarCom != NULL && !infactory) {
-					if (!Is_Foot_Object(TarCom) || As_Foot(TarCom)->In_Which_Layer() == LAYER_GROUND) {
+					if (!As_Foot(TarCom) || As_Foot(TarCom)->In_Which_Layer() == LAYER_GROUND) {
 						FootClass * foot = (FootClass *)TarCom;
-						if (Is_Foot_Object(foot) && !foot->IsIronCurtained()) {
+						if (As_Foot(foot) && !foot->IsIronCurtained()) {
 							if ((TarCom != NULL && TarCom->Fetch_RTTI() == RTTI_UNIT) || (TarCom != NULL && TarCom->Fetch_RTTI() == RTTI_AIRCRAFT)) {
 								if (!foot->IsAttackedByLocomotor && foot->Techno_Type_Class()->Size < Strength) {
 									Payback->ImbueLocomotor(foot, Warhead->Locomotor);
@@ -1007,7 +992,7 @@ void BulletClass::Detonate(Coord const & coord)
 			Coord pcoord = Payback->PositionCoord;
 			TPoint3D<float> dir((float)(pcoord.X - tcoord.X), (float)(pcoord.Y - tcoord.Y), (float)(pcoord.Z - tcoord.Z));
 			dir = dir.Normalize() * 10.0f;
-			tcoord += Coord((int)dir.X, (int)dir.Y, (int)dir.Z);
+			tcoord += Coord(dir.X, dir.Y, dir.Z);
 			techno->vt_entry_3D8(tcoord, (float)force, true);
 			techno->DirectRockerLinkedUnit = (FootClass *)Payback;
 			Payback->DirectRockerLinkedUnit = (FootClass *)techno;
@@ -1031,7 +1016,7 @@ void BulletClass::Detonate(Coord const & coord)
 		if (Payback != NULL) {
 			house = Payback->House;
 		}
-		result = MapClass::DamageArea(coord, damage, Payback, Warhead, true, house);
+		result = Explosion_Damage(coord, damage, Payback, Warhead, true, house);
 		if (!IsActive) return;
 		if (result == 2) {
 			nullified = true;
@@ -1044,7 +1029,7 @@ void BulletClass::Detonate(Coord const & coord)
 	}
 
 	LandType land = LAND_NONE;
-	if (HeightAGL < DAT_0089DE70 * 2) {
+	if (HeightAGL < LEVEL_LEPTON_H * 2) {
 		land = Map[Get_Coord()].Land_Type();
 		if (land == LAND_WATER && result == 0) {
 			ObjectClass * occupier = Map[Get_Coord()].Cell_Occupier();
@@ -1117,7 +1102,7 @@ void BulletClass::Detonate(Coord const & coord)
 		CellClass * cell = Get_Cell_Ptr();
 		for (int i = 0; i < 8; i++) {
 			CellClass * adjacent = &cell->Adjacent_Cell(face);
-			face = FacingType((face + 1) & 7);
+			face = Facing_Add(face, 1);
 			BulletClass * bullet = Create_Bullet(btype, adjacent, Payback, weapon->Attack, weapon->WarheadPtr, 50, false);
 			if (bullet != NULL) {
 				TVelocity3D<double> velocity(DirType((Dir256)Random_Pick(DIR_MIN, DIR_NE)), DirType(DIR_S), weapon->MaxSpeed / 10);
@@ -1133,7 +1118,6 @@ void BulletClass::Detonate(Coord const & coord)
 	}
 }
 
-extern int DAT_007ED3D0[];
 namespace Unsorted { extern Cell CellSpreadTable[]; }
 
 // FUNCTION: GAMEMD 0x0046A310
@@ -1166,8 +1150,8 @@ void BulletClass::Shrapnel(void)
 	int fired = 0;
 	TVelocity3D<double> velocity;
 	for (int radius = 1; radius <= range; radius++) {
-		int end = DAT_007ED3D0[radius];
-		for (int index = DAT_007ED3D0[radius - 1]; index < end; index++) {
+		int end = MapClass::RadiusCount[radius];
+		for (int index = MapClass::RadiusCount[radius - 1]; index < end; index++) {
 			CellClass * cellptr = &Map[center + Unsorted::CellSpreadTable[index]];
 			ObjectClass * object = cellptr->Cell_Occupier();
 			if (object != NULL && object != Payback && Payback != NULL &&
@@ -1246,7 +1230,7 @@ HRESULT STDMETHODCALLTYPE BulletClass::Load(IStream * stream)
 	if (SUCCEEDED(result)) {
 		new (this) BulletClass(NoInitClass());
 		if (NextAnim != NULL) {
-			PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+			AnimPtrTracker.Add(this);
 		}
 
 		Swizzle_Pointer(&Class);
@@ -1378,14 +1362,6 @@ void BulletClass::NukeMaker(void)
 	}
 }
 
-// FUNCTION: GAMEMD 0x0046B560
-HRESULT STDMETHODCALLTYPE BulletClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_BulletClass;
-	return(S_OK);
-}
-
 // FUNCTION: GAMEMD 0x0046B540
 int BulletClass::Fetch_Object_Size(void) const
 {
@@ -1396,6 +1372,14 @@ int BulletClass::Fetch_Object_Size(void) const
 RTTIType BulletClass::Fetch_RTTI(void) const
 {
 	return(RTTI_BULLET);
+}
+
+// FUNCTION: GAMEMD 0x0046B560
+HRESULT STDMETHODCALLTYPE BulletClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_BulletClass;
+	return(S_OK);
 }
 
 // FUNCTION: GAMEMD 0x0046B5A0
@@ -1419,11 +1403,9 @@ ObjectTypeClass const * BulletClass::Class_Of(void) const
 // ?ID@?$DynamicVectorClass@PAVBulletClass@@@@UAEHPBQAVBulletClass@@@Z
 // TEMPLATE: GAMEMD 0x0046B630
 // ?GetItem@?$VectorClass@PAVBulletClass@@@@UBEPAVBulletClass@@H@Z
-template class DynamicVectorClass<BulletClass *>;
 
 // TEMPLATE: GAMEMD 0x0046B640
 // ??0?$CDTimerClass@VFrameTimerClass@@@@QAE@H@Z
-template class CDTimerClass<FrameTimerClass>;
 
 // TEMPLATE: GAMEMD 0x0046B660
 // ??8?$VectorClass@PAVBulletClass@@@@UBE_NABV0@@Z
@@ -1431,7 +1413,6 @@ template class CDTimerClass<FrameTimerClass>;
 // ?Resize@?$VectorClass@PAVBulletClass@@@@UAE_NHPBQAVBulletClass@@@Z
 // TEMPLATE: GAMEMD 0x0046B750
 // ?Clear@?$VectorClass@PAVBulletClass@@@@UAEXXZ
-template class VectorClass<BulletClass *>;
 
 // TEMPLATE: GAMEMD 0x0046B780
 // ?ID@?$VectorClass@PAVBulletClass@@@@UAEHABQAVBulletClass@@@Z
@@ -1448,7 +1429,6 @@ template class VectorClass<BulletClass *>;
 
 // TEMPLATE: GAMEMD 0x0046B960
 // ??Y?$TVelocity3D@N@@QAEAAV0@ABV0@@Z
-template class TVelocity3D<double>;
 
 // FUNCTION: GAMEMD 0x0046B990
 // BulletClass::AddRef

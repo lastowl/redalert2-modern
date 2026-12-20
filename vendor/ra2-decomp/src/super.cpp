@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "ilocos.h"
 #include "rect.h"
 #include "geometry.h"
 #include "super.h"
@@ -42,25 +43,6 @@
 #include "stringtable.h"
 #include "lightstorm.h"
 
-extern Cell DAT_00B0C038[9];
-extern wchar_t DAT_00887734[];
-extern int CurrentSWType;
-
-
-
-static inline void Release_Animation(SuperClass * super)
-{
-	if (super->Animation != NULL) {
-		super->Animation->RemainingIterations = 0;
-		super->Animation = NULL;
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(super);
-	}
-	if (super->AnimationGotInvalid) {
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(super);
-		super->AnimationGotInvalid = false;
-	}
-}
-
 // SYNTHETIC: GAMEMD 0x006CABF0 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x006CAC10 SYMBOL
@@ -89,20 +71,14 @@ static inline void Release_Animation(SuperClass * super)
 // _$E38
 // SYNTHETIC: GAMEMD 0x006CADE0 SYMBOL
 // _$E41
+VoxType __fastcall Vox_From_Name(char const * name);
 
-// FUNCTION: GAMEMD 0x006CAE00
-void Init_006CAE00(void)
-{
-	DAT_00B0C038[0] = Cell(0, 0);
-	DAT_00B0C038[1] = Cell(1, 0);
-	DAT_00B0C038[2] = Cell(1, -1);
-	DAT_00B0C038[3] = Cell(0, -1);
-	DAT_00B0C038[4] = Cell(-1, -1);
-	DAT_00B0C038[5] = Cell(-1, 0);
-	DAT_00B0C038[6] = Cell(-1, 1);
-	DAT_00B0C038[7] = Cell(0, 1);
-	DAT_00B0C038[8] = Cell(1, 1);
-}
+// SYNTHETIC: GAMEMD 0x006CAE00 SYMBOL
+// _$E155
+Cell DAT_00B0C038[9] = {
+	Cell(0, 0), Cell(1, 0), Cell(1, -1), Cell(0, -1), Cell(-1, -1),
+	Cell(-1, 0), Cell(-1, 1), Cell(0, 1), Cell(1, 1)
+};
 
 // FUNCTION: GAMEMD 0x006CAEC0
 SuperClass::SuperClass(void) :
@@ -123,7 +99,7 @@ SuperClass::SuperClass(void) :
 	IsSuspended(false),
 	ChargeDrainState(SUSPENDED)
 {
-	UIName = DAT_00887734;
+	UIName = L"";
 	SuperWeapons.Add(this);
 }
 
@@ -150,8 +126,8 @@ SuperClass::SuperClass(SuperWeaponTypeClass * type, HouseClass * owner) :
 {
 	Create_ID();
 	SuperWeapons.Add(this);
-	PointerExpiredNotification::NotifyInvalidType.Add(this);
-	PointerExpiredNotification::NotifyInvalidHouse.Add(this);
+	AbstractTypePtrTracker.Add(this);
+	HousePtrTracker.Add(this);
 }
 
 // FUNCTION: GAMEMD 0x006CB120
@@ -161,8 +137,8 @@ SuperClass::~SuperClass(void)
 	DetachAnimation();
 	ShowTimers.Delete(this);
 	SuperWeapons.Delete(this);
-	PointerExpiredNotification::NotifyInvalidType.Delete(this);
-	PointerExpiredNotification::NotifyInvalidHouse.Delete(this);
+	AbstractTypePtrTracker.Delete(this);
+	HousePtrTracker.Delete(this);
 }
 
 // FUNCTION: GAMEMD 0x006CB2E0
@@ -171,10 +147,10 @@ void SuperClass::DetachAnimation(void)
 	if (Animation != NULL) {
 		Animation->RemainingIterations = 0;
 		Animation = NULL;
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(this);
+		AnimPtrTracker.Delete(this);
 	}
 	if (AnimationGotInvalid) {
-		PointerExpiredNotification::NotifyInvalidAnim.Delete(this);
+		AnimPtrTracker.Delete(this);
 		AnimationGotInvalid = false;
 	}
 }
@@ -182,11 +158,11 @@ void SuperClass::DetachAnimation(void)
 // FUNCTION: GAMEMD 0x006CB3A0
 void SuperClass::CreateChronoAnim(Coord coords)
 {
-	Release_Animation(this);
+	DetachAnimation();
 	AnimClass * anim = new AnimClass(Rule->ChronoPlacement, coords + Coord(0, 0, 5), 0, 1, (ShapeFlags_Type)0x600, 0, false);
 	if (anim != NULL) {
 		Animation = anim;
-		PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+		AnimPtrTracker.Add(this);
 	}
 }
 
@@ -273,7 +249,7 @@ bool SuperClass::StopPreclickAnim(bool isPlayer)
 bool SuperClass::Discharged(bool player, Cell const & cell)
 {
 	if (Class->UseChargeDrain) {
-		if (House->FUN_0050B730()) {
+		if (House->Is_Human_Player()) {
 			if (ChargeDrainState == FIRESTORM_ON) {
 				ChargeDrainState = READY;
 				Control = Charge_Time(this) - Control.Value() / Rule->ChargeToDrainRatio;
@@ -330,7 +306,7 @@ bool SuperClass::AI(bool player)
 		SpecialSoundDuration = -1;
 		VocClass::PlayAt(Class->SpecialSound, *(Coord *)SpecialSoundLocation, NULL);
 	}
-	if (CurrentSWType != 4 && Animation != NULL) {
+	if (Map.IsTargettingMode != 4 && Animation != NULL) {
 		Animation->Invisible = true;
 		Animation->StartSoundAudioController.End();
 	}
@@ -488,7 +464,7 @@ void SuperClass::SetCharge(int percentage)
 {
 	if (IsPresent && percentage >= 0 && percentage <= 100) {
 		int time = (CustomChargeTime == -1) ? Class->RechargeTime : CustomChargeTime;
-		int remaining = time - int(time * (percentage * 0.01f));
+		int remaining = time - int(time * (percentage / 100.0f));
 		if (remaining == 0) IsReady = true;
 		Control.Start();
 		Control = remaining;
@@ -578,16 +554,15 @@ char SuperClass::CanFire(void) const
 #include "velocity.h"
 #include "voc.h"
 
-namespace Unsorted { extern int MuteSWLaunches; }
-int __fastcall FUN_00753250(char const * name);
+#include "session.h"
 void __fastcall FUN_0053AE50(HouseClass * owner, Cell cell);
 int __fastcall Create_Paradrop_Planes(HouseClass * house, int air, int number, MissionType mission, AbstractClass * tarcom, AbstractClass * navcom, int passenger, int passengers);
 int __fastcall Create_Spy_Planes(HouseClass * house, int air, int number, MissionType mission, AbstractClass * tarcom, AbstractClass * navcom);
 
 static inline void Ready_Voice(char const * name)
 {
-	CurrentSWType = SUPER_NONE;
-	VoxClass::SilenceIndex(FUN_00753250(name));
+	Map.IsTargettingMode = SUPER_NONE;
+	VoxClass::SilenceIndex(Vox_From_Name(name));
 }
 
 // FUNCTION: GAMEMD 0x006CC390
@@ -603,7 +578,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 				}
 				CreateChronoAnim(coord + Coord(0, 0, 5));
 				if (player) {
-					CurrentSWType = SUPER_CHRONO_WARP;
+					Map.IsTargettingMode = SUPER_CHRONO_WARP;
 					return;
 				}
 				if (Animation != NULL) {
@@ -660,7 +635,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 						As_Building(foot->BunkerLinkedItem)->ClearBunker();
 					}
 					IPiggybackPtr piggy(foot->Locomotion);
-					ILocomotionPtr teleport(LocomotionClass::CLSIDs::Teleport);
+					ILocomotionPtr teleport(CLSID_TeleportLocomotion);
 					UnitClass * unit = As_Unit(foot);
 					Coord dest = Map[offset + cell].Center_Coord();
 					if (Map[dest].IsUnderBridge) {
@@ -695,7 +670,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 					object = object->Next;
 				}
 			}
-			if (!Unsorted::MuteSWLaunches) {
+			if (!Session.MultiplayerObserver) {
 				VoxClass::Play("EVA_ChronosphereActivated");
 			}
 			if (player) {
@@ -708,7 +683,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 		case SUPER_LIGHTNING_STORM:
 			if (Is_Ready()) {
 				IonStormClass::Ion_Storm_Begin(Rule->LightningStormDuration, Rule->LightningDeferment, cell, House);
-				if (!Unsorted::MuteSWLaunches) {
+				if (!Session.MultiplayerObserver) {
 					VoxClass::Play("EVA_LightningStormCreated");
 				}
 				if (player) {
@@ -722,7 +697,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 			if (Is_Ready()) {
 				RadarEventClass::Create(RADAREVENT_SUPERWEAPON_ACTIVATED, cell);
 				FUN_0053AE50(House, cell);
-				if (!Unsorted::MuteSWLaunches) {
+				if (!Session.MultiplayerObserver) {
 					VoxClass::Play("EVA_PsychicDominatorActivated");
 				}
 				VocClass::PlayIndexAtPos(Rule->PsychicDominatorActivateSound, Map[cell].Center_Coord(), 0);
@@ -740,7 +715,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 					coord.Z += BRIDGE_LEPTON_HEIGHT;
 				}
 				new AnimClass(Rule->IronCurtainInvokeAnim, coord + Coord(0, 0, 5), 0, 1, (ShapeFlags_Type)0x600, 0, false);
-				if (!Unsorted::MuteSWLaunches) {
+				if (!Session.MultiplayerObserver) {
 					VoxClass::Play("EVA_IronCurtainActivated");
 				}
 				RadarEventClass::Create(RADAREVENT_SUPERWEAPON_ACTIVATED, cell);
@@ -919,7 +894,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 					coord.Z += BRIDGE_LEPTON_HEIGHT;
 				}
 				new AnimClass(Rule->IonBlast, coord + Coord(0, 0, 5), 0, 1, (ShapeFlags_Type)0x600, 0, false);
-				if (!Unsorted::MuteSWLaunches) {
+				if (!Session.MultiplayerObserver) {
 					VoxClass::Play("EVA_GeneticMutatorActivated");
 				}
 				VocClass::PlayIndexAtPos(Rule->GeneticMutatorActivateSound, coord, 0);
@@ -967,7 +942,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 					if (bullet != NULL) {
 						TVelocity3D<double> velocity(Dir256(DIR_N), Dir256(DIR_N), -100.0);
 						bullet->Unlimbo(launch, velocity);
-						if (!Unsorted::MuteSWLaunches) {
+						if (!Session.MultiplayerObserver) {
 							VoxClass::Play("EVA_NuclearMissileLaunched");
 						}
 						VocClass::PlayIndexAtPos(Rule->DigSound, sound, 0);
@@ -991,7 +966,7 @@ void SuperClass::Launch(Cell const & cell, bool player)
 								House->NukeDest = cell;
 								launchsite->LastSuperWeaponIndex = Class->Type;
 								VocClass::PlayIndexAtPos(Rule->DigSound, sound, 0);
-								if (!Unsorted::MuteSWLaunches) {
+								if (!Session.MultiplayerObserver) {
 									VoxClass::Play("EVA_NuclearMissileLaunched");
 								}
 							}
@@ -1034,7 +1009,7 @@ HRESULT STDMETHODCALLTYPE SuperClass::Load(IStream * stream)
 	HRESULT result = BASECLASS::Load(stream);
 	if (SUCCEEDED(result)) {
 		new (this) SuperClass(NoInitClass());
-		if (Animation != NULL) PointerExpiredNotification::NotifyInvalidAnim.Add(this);
+		if (Animation != NULL) AnimPtrTracker.Add(this);
 		Swizzle_Pointer(&Class);
 		Swizzle_Pointer(&House);
 		Swizzle_Pointer(&Animation);
@@ -1085,11 +1060,11 @@ void SuperClass::Compute_CRC(CRCEngine & crc) const
 // FUNCTION: GAMEMD 0x006CE0B0
 void SuperClass::Reset(void)
 {
-	Release_Animation(this);
+	DetachAnimation();
 	IsReady = false;
 	OldStage = -1;
 	bool active = Control.Is_Active();
-	Control = Charge_Time(this);
+	Control = GetRechargeTime();
 	if (!active) Control.Stop();
 }
 
@@ -1131,9 +1106,6 @@ done:
 // ?Delete@?$DynamicVectorClass@PAVAbstractClass@@@@QAE_NABQAVAbstractClass@@@Z
 // TEMPLATE: GAMEMD 0x006CE320
 // ?Delete_Index@?$DynamicVectorClass@PAVSuperClass@@@@QAE_NH@Z
-template class DynamicVectorClass<SuperClass *>;
-template class TPoint3D<int>;
 
 // TEMPLATE: GAMEMD 0x006CE270
 // ?_AddRef@?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<ILocomotion, &__uuidof(ILocomotion)> >;

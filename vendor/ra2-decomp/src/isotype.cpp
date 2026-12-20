@@ -5,14 +5,15 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "_convert.h"
+#include "_rules.h"
+#include "rect.h"
 #include "geometry.h"
 #include "isotype.h"
 #include "_alpha.h"
-#include "_convert.h"
 #include "_map.h"
 #include "_mixfile.h"
 #include "_palette.h"
-#include "_rules.h"
 #include "_surface.h"
 #include "_theater.h"
 #include "_zbuffer.h"
@@ -26,6 +27,7 @@
 #include "dbgprint.h"
 #include "draw.h"
 #include "dsurface.h"
+#include "_rect.h"
 #include "globals.h"
 #include "isotile.h"
 #include "lightcalc.h"
@@ -41,46 +43,102 @@
 #include "vector.h"
 #include "zbuffer.h"
 
-#include "filesystem.h"
+
+IsometricTileType IsometricTileTypeClass::RampStart;
+IsometricTileType IsometricTileTypeClass::RampSmooth;
+IsometricTileType IsometricTileTypeClass::MMRampBase;
+IsometricTileType IsometricTileTypeClass::ClearTile;
+IsometricTileType IsometricTileTypeClass::RoughTile;
+IsometricTileType IsometricTileTypeClass::SandTile;
+IsometricTileType IsometricTileTypeClass::GreenTile;
+IsometricTileType IsometricTileTypeClass::PaveTile;
+IsometricTileType IsometricTileTypeClass::MiscPaveTile;
+IsometricTileType IsometricTileTypeClass::ClearToRoughLat;
+IsometricTileType IsometricTileTypeClass::ClearToSandLat;
+IsometricTileType IsometricTileTypeClass::ClearToGreenLat;
+IsometricTileType IsometricTileTypeClass::ClearToPaveLat;
+IsometricTileType IsometricTileTypeClass::HeightBase;
+IsometricTileType IsometricTileTypeClass::BlackTile;
+IsometricTileType IsometricTileTypeClass::BridgeSet;
+IsometricTileType IsometricTileTypeClass::TrainBridgeSet;
+IsometricTileType IsometricTileTypeClass::CliffSet;
+IsometricTileType IsometricTileTypeClass::ShorePieces;
+IsometricTileType IsometricTileTypeClass::WaterSet;
+IsometricTileType IsometricTileTypeClass::WaterBridge;
+IsometricTileType IsometricTileTypeClass::SlopeSetPieces;
+IsometricTileType IsometricTileTypeClass::SlopeSetPieces2;
+IsometricTileType IsometricTileTypeClass::MonorailSlopes;
+IsometricTileType IsometricTileTypeClass::Tunnels;
+IsometricTileType IsometricTileTypeClass::TrackTunnels;
+IsometricTileType IsometricTileTypeClass::DirtTunnels;
+IsometricTileType IsometricTileTypeClass::DirtTrackTunnels;
+IsometricTileType IsometricTileTypeClass::WaterfallEast;
+IsometricTileType IsometricTileTypeClass::WaterfallWest;
+IsometricTileType IsometricTileTypeClass::WaterfallNorth;
+IsometricTileType IsometricTileTypeClass::WaterfallSouth;
+IsometricTileType IsometricTileTypeClass::CliffRamps;
+IsometricTileType IsometricTileTypeClass::PavedRoads;
+IsometricTileType IsometricTileTypeClass::PavedRoadEnds;
+IsometricTileType IsometricTileTypeClass::Medians;
+IsometricTileType IsometricTileTypeClass::RoughGround;
+IsometricTileType IsometricTileTypeClass::DirtRoadJunction;
+IsometricTileType IsometricTileTypeClass::DirtRoadCurve;
+IsometricTileType IsometricTileTypeClass::DirtRoadStraight;
+IsometricTileType IsometricTileTypeClass::DestroyableCliffs;
+IsometricTileType IsometricTileTypeClass::WaterCaves;
+IsometricTileType IsometricTileTypeClass::WaterCliffs;
+IsometricTileType IsometricTileTypeClass::PavedRoadSlopes;
+IsometricTileType IsometricTileTypeClass::DirtRoadSlopes;
+IsometricTileType IsometricTileTypeClass::Rocks;
+IsometricTileType IsometricTileTypeClass::BridgeTopLeft1;
+IsometricTileType IsometricTileTypeClass::BridgeTopLeft2;
+IsometricTileType IsometricTileTypeClass::BridgeBottomRight1;
+IsometricTileType IsometricTileTypeClass::BridgeBottomRight2;
+IsometricTileType IsometricTileTypeClass::BridgeTopRight1;
+IsometricTileType IsometricTileTypeClass::BridgeTopRight2;
+IsometricTileType IsometricTileTypeClass::BridgeBottomLeft1;
+IsometricTileType IsometricTileTypeClass::BridgeBottomLeft2;
+IsometricTileType IsometricTileTypeClass::BridgeMiddle1;
+IsometricTileType IsometricTileTypeClass::BridgeMiddle2;
 
 // SYNTHETIC: GAMEMD 0x00543C40 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x00543C60 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x00543C90 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543C60 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x00543CB0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543C90 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x00543CD0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543CB0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x00543CF0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543CD0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x00543D10 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543CF0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x00543D30 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543D10 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x00543D70 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543D30 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x00543DA0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543D70 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x00543DD0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543DA0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x00543E00 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543DD0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x00543E10 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543E00 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x00543E30 SYMBOL
+// SYNTHETIC: GAMEMD 0x00543E10 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x00543E30 SYMBOL
+// _$E41
 // SYNTHETIC: GAMEMD 0x00543E50 SYMBOL
-// _$E197
+// _$E191
 // SYNTHETIC: GAMEMD 0x00543E70 SYMBOL
-// _$E203
+// _$E197
 // SYNTHETIC: GAMEMD 0x00543EB0 SYMBOL
-// _$E200
+// _$E194
 // SYNTHETIC: GAMEMD 0x00543F10 SYMBOL
-// _$E206
+// _$E200
 // SYNTHETIC: GAMEMD 0x00544690 SYMBOL
-// _$E209
+// _$E203
 
 enum {
 	ISO_WIDTH = 48,
@@ -93,7 +151,7 @@ void * IsometricTileTypeClass::CellShadowShapes;
 
 int TileSetLookupCount;
 
-int TileSetIDLookup[255];
+int TileSetIDLookup[256];
 
 PaletteClass IsoTilePalette;
 
@@ -340,7 +398,7 @@ Cell const * IsometricTileTypeClass::Occupy_List(bool placement) const
 }
 
 // SYNTHETIC: GAMEMD 0x00544DF0 SYMBOL
-// _$E212
+// _$E206
 
 // FUNCTION: GAMEMD 0x00544E00
 IsometricTileTypeClass * IsometricTileTypeClass::Next_Tile_From_Set(int index)
@@ -430,8 +488,8 @@ void IsometricTileTypeClass::Init_Drawers(void)
 
 	TileDrawers.Add(new LightConvertClass(IsoTilePalette, GamePalette, *VisibleSurface, 1000, 1000, 1000, false, NULL, 53));
 
-	BlubCell.Drawer = NULL;
-	BlubCell.Init_Drawer();
+	InvalidCell.Drawer = NULL;
+	InvalidCell.Init_Drawer();
 
 	Map.Reset_Iterator();
 	CellClass * cptr = Map.Iterate();
@@ -440,6 +498,8 @@ void IsometricTileTypeClass::Init_Drawers(void)
 		cptr = Map.Iterate();
 	}
 }
+
+#include "filesystem.h"
 
 // FUNCTION: GAMEMD 0x00545150
 void IsometricTileTypeClass::Read_Control_File(TheaterType theater, bool from_ccfile)
@@ -962,20 +1022,6 @@ void IsometricTileTypeClass::Read_Control_File(TheaterType theater, bool from_cc
 	}
 }
 
-// FUNCTION: GAMEMD 0x005471F0
-bool IsometricTileTypeClass::Is_Randomized(int tile) const
-{
-	IsoTileSet const * tileset = (IsoTileSet const *)Get_Image_Data();
-
-	if (tileset != NULL) {
-		IsoTileRecord const * record = tileset->Fetch_Record_Pointer(tile);
-		if (record != NULL) {
-			return(record->IsRandomized);
-		}
-	}
-	return(0);
-}
-
 // FUNCTION: GAMEMD 0x00546DA0
 void IsometricTileTypeClass::Load_Tiles(bool skipiteration, bool isrand)
 {
@@ -1127,6 +1173,95 @@ int IsometricTileTypeClass::Ramp_Type(int tile) const
 	return(0);
 }
 
+// FUNCTION: GAMEMD 0x005471F0
+bool IsometricTileTypeClass::Is_Randomized(int tile) const
+{
+	IsoTileSet const * tileset = (IsoTileSet const *)Get_Image_Data();
+
+	if (tileset != NULL) {
+		IsoTileRecord const * record = tileset->Fetch_Record_Pointer(tile);
+		if (record != NULL) {
+			return(record->IsRandomized);
+		}
+	}
+	return(0);
+}
+
+// FUNCTION: GAMEMD 0x00547230
+void IsometricTileTypeClass::Draw_Shadow_Caster(int index, Surface * surf, Point2D point, Rect cliprect, int offset)
+{
+	int x;
+	int y;
+	int frame;
+	int caster_index;
+
+	int tiletype = HeapID;
+
+	bool flat = false;
+
+	int pieces;
+	if (tiletype >= SlopeSetPieces && tiletype < SlopeSetPieces + ARRAY_SIZE(ShadowCasterSlopeInfo)) {
+		pieces = SlopeSetPieces;
+		flat = true;
+	} else {
+		if (tiletype >= SlopeSetPieces2 && tiletype < SlopeSetPieces2 + ARRAY_SIZE(ShadowCasterSlopeInfo)) {
+			pieces = SlopeSetPieces2;
+			flat = true;
+		}
+	}
+
+	bool can_draw = false;
+
+	if (flat && tiletype - pieces != -1) {
+		caster_index = tiletype - pieces;
+
+		if (index == ShadowCasterSlopeInfo[caster_index].Index) {
+
+			frame = ShadowCasterSlopeInfo[caster_index].Frame;
+
+			if (frame != 0) {
+				x = (ISO_TILE_PIXEL_W / 2) + ShadowCasterSlopeInfo[caster_index].XOffset;
+				y = (ISO_TILE_PIXEL_H / 2) + ShadowCasterSlopeInfo[caster_index].YOffset;
+				can_draw = true;
+			}
+		}
+	} else if (IsShadowCaster) {
+
+		for (int i = 0; i < ARRAY_SIZE(ShadowCasterTiles); i++) {
+			caster_index = tiletype - ShadowCasterTiles[i];
+			if (caster_index >= 0 && caster_index < ARRAY_SIZE(ShadowCasterCliffInfo)) break;
+			if (i == 4) return;
+		}
+		if (index == ShadowCasterCliffInfo[caster_index].Index) {
+			frame = ShadowCasterCliffInfo[caster_index].Frame;
+			if (frame != 0) {
+				x = ISO_TILE_PIXEL_W / 2 + ShadowCasterCliffInfo[caster_index].XOffset;
+				y = ISO_TILE_PIXEL_H / 2 + ShadowCasterCliffInfo[caster_index].YOffset;
+				can_draw = true;
+			}
+		}
+	}
+
+	if (can_draw) {
+		point.X += x;
+		point.Y += y;
+		point.X += TacticalRect.X;
+		point.Y += TacticalRect.Y;
+		point.X -= cliprect.X;
+		point.Y -= cliprect.Y;
+		Draw_Shape(
+			*surf,
+			*TileDrawers[0],
+			(const ShapeSet *)CellShadowShapes,
+			frame - 1,
+			point,
+			cliprect,
+			ShapeFlags_Type(SHAPE_ZWRITE|SHAPE_WIN_REL|SHAPE_CENTER|SHAPE_DARKEN),
+			0,
+			offset);
+	}
+}
+
 // FUNCTION: GAMEMD 0x00547370
 Cell const * IsometricTileTypeClass::Shadow_Caster_List(void) const
 {
@@ -1185,7 +1320,7 @@ Cell const * IsometricTileTypeClass::Shadow_Caster_List(void) const
 }
 
 // SYNTHETIC: GAMEMD 0x00547CE0 SYMBOL
-// _$E214
+// _$E211
 
 
 struct IsoBlitState {
@@ -2360,77 +2495,4 @@ ShadowCasterInfo::ShadowCasterInfo(int frame, int index, int x, int y) : Frame(f
 // TEMPLATE: GAMEMD 0x0054A850
 // ??0?$VectorClass@PAG@@QAE@HPBQAG@Z
 
-// FUNCTION: GAMEMD 0x00547230
-void IsometricTileTypeClass::Draw_Shadow_Caster(int index, Surface * surf, Point2D point, Rect cliprect, int offset)
-{
-	int x;
-	int y;
-	int frame;
-	int caster_index;
-
-	int tiletype = HeapID;
-
-	bool flat = false;
-
-	int pieces;
-	if (tiletype >= SlopeSetPieces && tiletype < SlopeSetPieces + ARRAY_SIZE(ShadowCasterSlopeInfo)) {
-		pieces = SlopeSetPieces;
-		flat = true;
-	} else {
-		if (tiletype >= SlopeSetPieces2 && tiletype < SlopeSetPieces2 + ARRAY_SIZE(ShadowCasterSlopeInfo)) {
-			pieces = SlopeSetPieces2;
-			flat = true;
-		}
-	}
-
-	bool can_draw = false;
-
-	if (flat && tiletype - pieces != -1) {
-		caster_index = tiletype - pieces;
-
-		if (index == ShadowCasterSlopeInfo[caster_index].Index) {
-
-			frame = ShadowCasterSlopeInfo[caster_index].Frame;
-
-			if (frame != 0) {
-				x = (ISO_TILE_PIXEL_W / 2) + ShadowCasterSlopeInfo[caster_index].XOffset;
-				y = (ISO_TILE_PIXEL_H / 2) + ShadowCasterSlopeInfo[caster_index].YOffset;
-				can_draw = true;
-			}
-		}
-	} else if (IsShadowCaster) {
-
-		for (int i = 0; i < ARRAY_SIZE(ShadowCasterTiles); i++) {
-			caster_index = tiletype - ShadowCasterTiles[i];
-			if (caster_index >= 0 && caster_index < ARRAY_SIZE(ShadowCasterCliffInfo)) break;
-			if (i == 4) return;
-		}
-		if (index == ShadowCasterCliffInfo[caster_index].Index) {
-			frame = ShadowCasterCliffInfo[caster_index].Frame;
-			if (frame != 0) {
-				x = ISO_TILE_PIXEL_W / 2 + ShadowCasterCliffInfo[caster_index].XOffset;
-				y = ISO_TILE_PIXEL_H / 2 + ShadowCasterCliffInfo[caster_index].YOffset;
-				can_draw = true;
-			}
-		}
-	}
-
-	if (can_draw) {
-		point.X += x;
-		point.Y += y;
-		point.X += DSurface::ViewBounds.X;
-		point.Y += DSurface::ViewBounds.Y;
-		point.X -= cliprect.X;
-		point.Y -= cliprect.Y;
-		Draw_Shape(
-			*surf,
-			*TileDrawers[0],
-			(const ShapeSet *)CellShadowShapes,
-			frame - 1,
-			point,
-			cliprect,
-			ShapeFlags_Type(SHAPE_ZWRITE|SHAPE_WIN_REL|SHAPE_CENTER|SHAPE_DARKEN),
-			0,
-			offset);
-	}
-}
+IsometricTileType IsometricTileTypeClass::ShadowCasterTiles[5];

@@ -5,6 +5,11 @@
 
 #define INCLUDE_COM
 #include "always.h"
+
+static float const _smoke_speed_decay = 0.35f;
+
+#include "ftimer.h"
+#include "globals.h"
 #include "geometry.h"
 #include "partsys.h"
 #include "_map.h"
@@ -12,7 +17,6 @@
 #include "ccrand.h"
 #include "cell.h"
 #include "foot.h"
-#include "globals.h"
 #include "goptions.h"
 #include "inline.h"
 #include "laser.h"
@@ -56,7 +60,7 @@
 // SYNTHETIC: GAMEMD 0x0062DC10 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0062DC30 SYMBOL
-// _$E47
+// _$E41
 
 static inline void _Add_System(ParticleSystemClass * system)
 {
@@ -379,19 +383,12 @@ void ParticleSystemClass::Spark_AI(void)
 
 #include "cast.h"
 
-static inline bool Is_Object(AbstractClass const * a)
-{
-	if (a == NULL) return(false);
-	unsigned char flag = (a->AbstractFlags >> 1) & 1;
-	return(flag != 0);
-}
-
 // FUNCTION: GAMEMD 0x0062ED40
 void ParticleSystemClass::Smoke_AI(void)
 {
 	int i;
 
-	if (Is_Object(Source) && Source->What_Am_I() != RTTI_BUILDING) {
+	if (Source->Is_Object() && Source->What_Am_I() != RTTI_BUILDING) {
 		Set_Coord(Source->Center_Coord() + CoordOffset);
 	}
 
@@ -446,7 +443,7 @@ void ParticleSystemClass::Smoke_AI(void)
 					if (SpawnFrames > Class->SpawnTranslucencyCutoff) {
 						npart->Translucency += 25;
 					}
-					npart->Speed = npart->Speed - (SpawnFrames - Class->SpawnFrames) * 0.35f;
+					npart->Speed = npart->Speed - (SpawnFrames - Class->SpawnFrames) * _smoke_speed_decay;
 					if (npart->Speed < 2.0) {
 						npart->Speed = 2.0f;
 					}
@@ -461,7 +458,8 @@ void ParticleSystemClass::Smoke_AI(void)
 	}
 }
 
-namespace Unsorted { extern int CurrentFrame; }
+extern int const DAT_007EFB68 = 12;
+
 extern short SineTable[];
 
 static int _FireStepX[FACING_COUNT] = { 1,  1,  0, -1, -1, -1,  0,  1 };
@@ -617,8 +615,8 @@ void ParticleSystemClass::Fire_AI(void)
 		Delete_Me();
 	}
 
-	if (!IsMarkedForDeletion && (!(Unsorted::CurrentFrame % Class->SpawnFrames) || (!(Unsorted::CurrentFrame % 3) && reaimed))) {
-		int index = Unsorted::CurrentFrame % 500;
+	if (!IsMarkedForDeletion && (!(::Frame % Class->SpawnFrames) || (!(::Frame % 3) && reaimed))) {
+		int index = ::Frame % 500;
 
 		Coord delta = Get_Coord() - SpawnCoord;
 		int distsq = delta.Dot_Product(delta);
@@ -782,7 +780,10 @@ HRESULT STDMETHODCALLTYPE ParticleSystemClass::GetClassID(CLSID * retval)
 }
 
 // FUNCTION: GAMEMD 0x006301E0
-// ParticleSystemClass::Delete_Me
+void ParticleSystemClass::Delete_Me(void)
+{
+	IsMarkedForDeletion = true;
+}
 
 // FUNCTION: GAMEMD 0x006301F0
 void ParticleSystemClass::FUN_006301F0(int lifetime)
@@ -816,4 +817,3 @@ ObjectTypeClass const * ParticleSystemClass::Class_Of(void) const
 
 // TEMPLATE: GAMEMD 0x006302A0
 // ??0?$VectorClass@PAVParticleClass@@@@QAE@HPBQAVParticleClass@@@Z
-template class DynamicVectorClass<ParticleClass *>;

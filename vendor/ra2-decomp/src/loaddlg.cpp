@@ -31,7 +31,6 @@
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -45,32 +44,32 @@ wchar_t * __fastcall wcstrim(wchar_t * buffer);
 // SYNTHETIC: GAMEMD 0x00558530 SYMBOL
 // _$E9
 // SYNTHETIC: GAMEMD 0x00558550 SYMBOL
-// _$E32
+// _$E13
 // SYNTHETIC: GAMEMD 0x00558580 SYMBOL
-// _$E35
+// _$E16
 // SYNTHETIC: GAMEMD 0x005585A0 SYMBOL
-// _$E38
+// _$E19
 // SYNTHETIC: GAMEMD 0x005585C0 SYMBOL
-// _$E41
+// _$E22
 // SYNTHETIC: GAMEMD 0x005585E0 SYMBOL
-// _$E44
+// _$E25
 // SYNTHETIC: GAMEMD 0x00558600 SYMBOL
-// _$E47
+// _$E28
 // SYNTHETIC: GAMEMD 0x00558620 SYMBOL
-// _$E50
+// _$E31
 // SYNTHETIC: GAMEMD 0x00558660 SYMBOL
-// _$E53
+// _$E34
 // SYNTHETIC: GAMEMD 0x00558690 SYMBOL
-// _$E56
+// _$E37
 // SYNTHETIC: GAMEMD 0x005586C0 SYMBOL
-// _$E59
+// _$E40
 // SYNTHETIC: GAMEMD 0x005586F0 SYMBOL
-// _$E62
+// _$E43
 // SYNTHETIC: GAMEMD 0x00558700 SYMBOL
-// _$E65
+// _$E46
 
 // SYNTHETIC: GAMEMD 0x00558720 SYMBOL
-// _$E68
+// _$E49
 
 // FUNCTION: GAMEMD 0x00558740
 LoadOptionsClass::LoadOptionsClass(void) :
@@ -317,7 +316,7 @@ bool LoadOptionsClass::Dialog(void)
 				button = GetDlgItem(dialog, 0x40F);
 				HWND title = GetDlgItem(dialog, 0x694);
 				SendMessage(title, 0x4B2, 0, (LPARAM)GetUIString_Load());
-				if (!Session.FUN_0069BBE0()) {
+				if (!Session.Is_In_Game()) {
 					HWND hide = GetDlgItem(dialog, 0x40C);
 					ShowWindow(hide, SW_HIDE);
 				}
@@ -337,7 +336,7 @@ bool LoadOptionsClass::Dialog(void)
 				button = GetDlgItem(dialog, 0x6C7);
 				HWND title = GetDlgItem(dialog, 0x694);
 				SendMessage(title, 0x4B2, 0, (LPARAM)GetUIString_Save());
-				if (!Session.FUN_0069BBE0()) {
+				if (!Session.Is_In_Game()) {
 					HWND hide = GetDlgItem(dialog, 0x40C);
 					ShowWindow(hide, SW_HIDE);
 				}
@@ -350,7 +349,7 @@ bool LoadOptionsClass::Dialog(void)
 				button = GetDlgItem(dialog, 0x6C8);
 				HWND title = GetDlgItem(dialog, 0x694);
 				SendMessage(title, 0x4B2, 0, (LPARAM)GetUIString_Delete());
-				if (!Session.FUN_0069BBE0()) {
+				if (!Session.Is_In_Game()) {
 					HWND hide = GetDlgItem(dialog, 0x40C);
 					ShowWindow(hide, SW_HIDE);
 				}
@@ -369,7 +368,7 @@ bool LoadOptionsClass::Dialog(void)
 			EnableWindow(button, bool(ListBox_GetCount(list) > 0));
 		}
 
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 
 		do {
 			while (State == STATE_PENDING) {
@@ -841,7 +840,6 @@ wchar_t const * LoadOptionsClass::GetUIString_GameSaved(void) const
 
 // TEMPLATE: GAMEMD 0x0055A150
 // ?Clear@?$DynamicVectorClass@PAVFileEntryClass@@@@UAEXXZ
-template class DynamicVectorClass<FileEntryClass *>;
 
 // TEMPLATE: GAMEMD 0x0055A180
 // ?ID@?$DynamicVectorClass@PAVFileEntryClass@@@@UAEHPBQAVFileEntryClass@@@Z
@@ -863,7 +861,6 @@ template class DynamicVectorClass<FileEntryClass *>;
 // ?ID@?$DynamicVectorClass@PAVFileEntryClass@@@@UAEHABQAVFileEntryClass@@@Z
 // SYNTHETIC: GAMEMD 0x0055A410
 // ??_G?$VectorClass@PAVFileEntryClass@@@@UAEPAXI@Z
-template class VectorClass<FileEntryClass *>;
 
 // SYNTHETIC: GAMEMD 0x0055A460
 // ??_G?$DynamicVectorClass@PAVFileEntryClass@@@@UAEPAXI@Z

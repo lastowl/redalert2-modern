@@ -4,16 +4,14 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "rect.h"
 #include "house.h"
-#include "globals.h"
 #include "scenario.h"
 #include <string.h>
 #include <windows.h>
 #undef LoadString
-
-extern char DAT_00889F64[];
 
 // SYNTHETIC: GAMEMD 0x00510B00 SYMBOL
 // _$E2
@@ -109,7 +107,7 @@ void __fastcall FUN_00510E10(int index, char * buffer, int size)
 	} else if (index == 0x1182) {
 		strcpy(buffer, "<Player @ H>");
 	} else {
-		strcpy(buffer, DAT_00889F64);
+		strcpy(buffer, "");
 	}
 }
 

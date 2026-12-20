@@ -4,9 +4,12 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "ftimer.h"
 #include "rect.h"
 #include "geometry.h"
 #include "cast.h"
+
+extern bool AllowVoice;
 
 // SYNTHETIC: GAMEMD 0x00730760 SYMBOL
 // _$E2
@@ -72,26 +75,25 @@
 #include "stringtable.h"
 
 typedef DynamicVectorClass<TechnoClass *> TechnoList;
-extern TechnoList * DAT_00B0FE6C;
+TechnoList * DAT_00B0FE6C;
 extern HouseClass * PlayerPtr;
 extern QueueClass<EventClass, 128> OutList;
-extern int DAT_0084555C;
-namespace Unsorted { extern int MuteSWLaunches; extern int CurrentFrame; }
+
+int LastGroupSelectionTime = -100;
+int LastSelectedGroup = -1;
+int LastRadarEventRecallTime = -100;
+int LastCheerFrame = -100;
+int LastSelectedHealthStatus = -1;
+int LastSelectedVeterancyLevel = -1;
+
 bool Planning_Active(void);
 void Planning_Refuse_No_Guard_Area(void);
-extern int DAT_00845550;
-extern int DAT_00845554;
 void __fastcall Group_Reselect(int group);
 void __fastcall FUN_006DA740(Tactical * tactical);
-void FUN_0070D150(void);
-namespace Unsorted { extern bool MoveFeedback; }
-extern Coord DAT_00B0FE10;
-extern Coord DAT_00B0FE38;
-extern Cell DAT_00B0FDF0;
-extern int DAT_00880990;
-class PlanningNode;
-PlanningNode * FUN_0063AC60(void);
-void __fastcall FUN_00637D00(PlanningNode * node);
+
+class PlanningNodeClass;
+PlanningNodeClass * FUN_0063AC60(void);
+void __fastcall FUN_00637D00(PlanningNodeClass * node);
 void Planning_Begin(void);
 void Planning_End(void);
 void __fastcall Planning_Intro(bool a, bool b);
@@ -143,17 +145,22 @@ int __fastcall FUN_00730A10(int group)
 	return total;
 }
 
+static int Command_Message_Color(void)
+{
+	int color = 3;
+	if (PlayerPtr) {
+		color = PlayerPtr->Scheme;
+	}
+	return color;
+}
+
 // FUNCTION: GAMEMD 0x00730A90
 void __fastcall FUN_00730A90(wchar_t const * text, int timeout)
 {
 	if (timeout == -1) {
 		timeout = 240;
 	}
-	int color = 3;
-	if (PlayerPtr) {
-		color = PlayerPtr->Scheme;
-	}
-	Session.Messages.Add_Message(NULL, 0, text, color, TextPrintType(TPF_USE_GRAD_PAL | TPF_FULLSHADOW | TPF_6PT_GRAD), timeout, true);
+	Session.Messages.Add_Message(NULL, 0, text, Command_Message_Color(), TextPrintType(TPF_USE_GRAD_PAL | TPF_FULLSHADOW | TPF_6PT_GRAD), timeout, true);
 }
 
 // FUNCTION: GAMEMD 0x00730AD0
@@ -290,9 +297,9 @@ void FUN_00730EA0(void)
 // FUNCTION: GAMEMD 0x00730F30
 void FUN_00730F30(void)
 {
-	if (!Unsorted::MuteSWLaunches && Rule->MaximumCheerRate + DAT_0084555C < Unsorted::CurrentFrame) {
+	if (!Session.MultiplayerObserver && Rule->MaximumCheerRate + LastCheerFrame < ::Frame) {
 		OutList.Add(EventClass(PlayerPtr->HeapID, (unsigned char)EventClass::ALL_CHEER));
-		DAT_0084555C = Unsorted::CurrentFrame;
+		LastCheerFrame = ::Frame;
 	}
 }
 
@@ -376,24 +383,24 @@ static inline void Cancel_Modes(void)
 void __fastcall FUN_007311C0(int group)
 {
 	Cancel_Modes();
-	if (timeGetTime() - DAT_00845550 < 800 && group == DAT_00845554 && FUN_00731130(group)) {
+	if (timeGetTime() - LastGroupSelectionTime < 800 && group == LastSelectedGroup && FUN_00731130(group)) {
 		Group_Reselect(group);
 		return;
 	}
-	DAT_00845550 = timeGetTime();
-	DAT_00845554 = group;
+	LastGroupSelectionTime = timeGetTime();
+	LastSelectedGroup = group;
 	FUN_006DA740(TacticalMap);
-	Unsorted::MoveFeedback = true;
+	AllowVoice = true;
 	for (int i = 0; i < Technos.Count(); i++) {
 		TechnoClass * techno = Technos[i];
 		if (techno && !techno->IsInLimbo && techno->Group == group - 1 && Player_Owned(techno) && !techno->IsSelected) {
 			techno->Select();
 			techno->RadarFlashTimer = Rule->RadarCombatFlashTime;
-			Unsorted::MoveFeedback = false;
+			AllowVoice = false;
 		}
 	}
-	Unsorted::MoveFeedback = true;
-	FUN_0070D150();
+	AllowVoice = true;
+	TechnoClass::Reset_Action_Line_Timer();
 }
 
 // FUNCTION: GAMEMD 0x007313A0
@@ -409,44 +416,34 @@ void __fastcall Group_Reselect(int group)
 		TechnoClass * techno = Technos[i];
 		if (techno && !techno->IsInLimbo && techno->Group == group - 1 && Player_Owned(techno) && !techno->IsSelected) {
 			techno->Select();
-			Unsorted::MoveFeedback = false;
+			AllowVoice = false;
 		}
 	}
 	Map.Center_Map();
 	Map.Flag_To_Redraw(GS_REDRAW_TACTICAL);
-	Unsorted::MoveFeedback = true;
+	AllowVoice = true;
 }
 
 // FUNCTION: GAMEMD 0x007314C0
 void __fastcall Group_Select_Members(int group)
 {
 	Cancel_Modes();
-	Unsorted::MoveFeedback = true;
+	AllowVoice = true;
 	for (int i = 0; i < Technos.Count(); i++) {
 		TechnoClass * techno = Technos[i];
 		if (techno && !techno->IsInLimbo && techno->Group == group - 1 && Player_Owned(techno) && !techno->IsSelected) {
 			techno->Select();
-			Unsorted::MoveFeedback = false;
+			AllowVoice = false;
 		}
 	}
-	Unsorted::MoveFeedback = true;
-}
-
-static inline bool Is_Base_Unit(UnitTypeClass const * type)
-{
-	for (int k = 0; k < Rule->BaseUnit.Count(); k++) {
-		if (Rule->BaseUnit[k] == type) {
-			return true;
-		}
-	}
-	return false;
+	AllowVoice = true;
 }
 
 // FUNCTION: GAMEMD 0x007315A0
 void FUN_007315A0(void)
 {
-	Coord yard = DAT_00B0FE10;
-	Coord other = DAT_00B0FE10;
+	Coord yard = COORD_NONE;
+	Coord other = COORD_NONE;
 	int i = PlayerPtr->Buildings.Count() - 1;
 	if (i >= 0) {
 		for (; i >= 0; i--) {
@@ -457,12 +454,12 @@ void FUN_007315A0(void)
 					if (building->IsLeader) {
 						break;
 					}
-				} else if (other == DAT_00B0FE10) {
+				} else if (other == COORD_NONE) {
 					other = building->Center_Coord();
 				}
 			}
 		}
-		if (!(other == DAT_00B0FE10 && yard == DAT_00B0FE10)) {
+		if (!(other == COORD_NONE && yard == COORD_NONE)) {
 			goto place;
 		}
 	}
@@ -470,7 +467,7 @@ void FUN_007315A0(void)
 		for (int j = Units.Count() - 1; j >= 0; j--) {
 			UnitClass * unit = Units[j];
 			if (unit && !unit->IsInLimbo && unit->House->Is_Player_Control()) {
-				if (Is_Base_Unit(unit->Class)) {
+				if (Rule->BaseUnit.Is_In_List(unit->Class)) {
 					yard = unit->Center_Coord();
 					break;
 				}
@@ -478,17 +475,17 @@ void FUN_007315A0(void)
 		}
 	}
 place:
-	Coord base = PlayerPtr->Get_Base_Coord();
-	if (!(base == DAT_00B0FE10) && !(base == DAT_00B0FE38)) {
+	Coord base = PlayerPtr->FUN_0050DF30();
+	if (!(base == COORD_NONE) && !(base == CELL_CENTER_COORD)) {
 		other = base;
 	}
-	if (!(yard == DAT_00B0FE10)) {
+	if (!(yard == COORD_NONE)) {
 		TacticalMap->Set_Tactical_Position(yard);
-	} else if (!(other == DAT_00B0FE10)) {
+	} else if (!(other == COORD_NONE)) {
 		TacticalMap->Set_Tactical_Position(other);
 	}
-	if (DAT_00880990) {
-		Map.Set_Cursor_Pos(DAT_00B0FDF0);
+	if (Map.PendingObject) {
+		Map.Set_Cursor_Pos(CELL_NONE);
 	}
 	Map.Set_To_Follow(NULL);
 	Map.Flag_To_Redraw(GS_REDRAW_TACTICAL);
@@ -515,7 +512,7 @@ void FUN_007318F0(void)
 // FUNCTION: GAMEMD 0x00731A10
 void Delete_Command(void)
 {
-	PlanningNode * node = FUN_0063AC60();
+	PlanningNodeClass * node = FUN_0063AC60();
 	if (node) {
 		FUN_00637D00(node);
 	} else {
@@ -526,7 +523,7 @@ void Delete_Command(void)
 // FUNCTION: GAMEMD 0x00731A30
 void Command_Beacon(void)
 {
-	if (!Unsorted::MuteSWLaunches) {
+	if (!Session.MultiplayerObserver) {
 		Map.Place_Beacon_Mode_Control(-1);
 	}
 }
@@ -534,7 +531,7 @@ void Command_Beacon(void)
 // FUNCTION: GAMEMD 0x00731A50
 void __fastcall Command_Planning_Mode_On(bool flag)
 {
-	if (!Unsorted::MuteSWLaunches) {
+	if (!Session.MultiplayerObserver) {
 		Planning_Begin();
 		Planning_Intro(flag, true);
 	}
@@ -544,14 +541,14 @@ void __fastcall Command_Planning_Mode_On(bool flag)
 void __fastcall Command_Planning_Mode_Off(bool flag)
 {
 	Planning_End();
-	if (!Unsorted::MuteSWLaunches) {
+	if (!Session.MultiplayerObserver) {
 		Planning_Intro(flag, false);
 	}
 }
 
-extern bool DAT_00B0FE58;
-extern bool DAT_00B0FE64;
-namespace Unsorted { extern int NavCycleMode; }
+bool DAT_00B0FE58;
+bool DAT_00B0FE64;
+namespace Unsorted { int NavCycleMode; }
 
 // FUNCTION: GAMEMD 0x00731A90
 bool FUN_00731A90(void)
@@ -674,11 +671,10 @@ wchar_t * __fastcall FUN_00731D10(wchar_t * buffer)
 
 
 extern bool DAT_00B0FE64;
-extern int DAT_00A8ECC8;
 unsigned char __fastcall Is_Techno(ObjectClass * object);
 bool __fastcall Is_Owned_Active(TechnoClass * techno, int unused);
-int __fastcall FUN_007325C0(TechnoClass * techno, int unused);
-void __fastcall FUN_006DA770(Tactical * tactical);
+bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, int unused);
+bool __fastcall FUN_006DA770(Tactical * tactical);
 extern Tactical * TacticalMap;
 
 // FUNCTION: GAMEMD 0x00731D90
@@ -687,7 +683,7 @@ void __fastcall FUN_00731D90(wchar_t * buffer, wchar_t const * name)
 	wchar_t upper[100];
 	if (DAT_00B0FE6C->Count() && name) {
 		wcscpy(upper, name);
-		_wcsupr(upper);
+		wcsupr(upper);
 		int count = CurrentObject.Count();
 		if (count == 0) {
 			swprintf(buffer, StringTable::LoadString("MSG:NoUnitsSel", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x408), upper);
@@ -739,7 +735,7 @@ TechnoList * __fastcall Collect_Visible(bool (__fastcall * test)(TechnoClass *, 
 TechnoList * Collect_Selected(void)
 {
 	TechnoList * result = new TechnoList;
-	int count = DAT_00A8ECC8;
+	int count = CurrentObject.Count();
 	for (int i = 0; i < count; i++) {
 		ObjectClass * object = CurrentObject[i];
 		if (object && object->Is_Techno()) {
@@ -821,24 +817,26 @@ static inline TechnoList * Collect_Owned_Visible(void)
 	return list;
 }
 
-static inline bool Has_Unselected_Combatants(TechnoList * list)
+static bool __fastcall Combatant_Selection_Test(TechnoClass * techno, int unused)
 {
-	int count = list->Count();
-	for (int i = 0; i < count; ++i) {
-		TechnoClass * techno = (*list)[i];
-		if (techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant &&
-		    techno->CanBeSelectedNow() && !techno->IsSelected) {
-			return true;
-		}
+	bool selectable = techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant &&
+		techno->CanBeSelectedNow();
+	bool selected = techno->IsSelected;
+	return selectable && !selected;
+}
+
+static void __fastcall Select_Combatant(TechnoClass * techno, int arg)
+{
+	if (Is_Selectable_Combatant(techno, arg)) {
+		techno->Select();
 	}
-	return false;
 }
 
 // FUNCTION: GAMEMD 0x00732280
 void __fastcall FUN_00732280(bool clear)
 {
 	wchar_t text[256];
-	if (Unsorted::MuteSWLaunches) {
+	if (Session.MultiplayerObserver) {
 		return;
 	}
 	FUN_006DA770(TacticalMap);
@@ -851,7 +849,7 @@ void __fastcall FUN_00732280(bool clear)
 		list = Collect_Technos(Is_Owned_Active, 0);
 	} else {
 		list = Collect_Owned_Visible();
-		if (!Has_Unselected_Combatants(list)) {
+		if (!Any_Of(list, Combatant_Selection_Test, 0)) {
 			DAT_00B0FE64 = true;
 		}
 		if (DAT_00B0FE64) {
@@ -862,13 +860,7 @@ void __fastcall FUN_00732280(bool clear)
 	if (clear) {
 		FUN_006DA740(TacticalMap);
 	}
-	int count = list->Count();
-	for (int i = 0; i < count; ++i) {
-		TechnoClass * techno = (*list)[i];
-		if ((unsigned char)FUN_007325C0(techno, 0)) {
-			techno->Select();
-		}
-	}
+	For_Each(list, Select_Combatant, 0);
 	FUN_00731D10(text);
 	FUN_00730A90(text, 240);
 	delete list;
@@ -892,17 +884,16 @@ bool __fastcall Is_Owned_Active(TechnoClass * techno, int unused)
 }
 
 // FUNCTION: GAMEMD 0x007325C0
-int __fastcall Is_Selectable_Combatant(TechnoClass * techno, int unused)
+bool __fastcall Is_Selectable_Combatant(TechnoClass * techno, int unused)
 {
-	if (techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant && techno->CanBeSelectedNow()) {
-		return true;
-	}
-	return false;
+	return techno->Fetch_RTTI() != RTTI_BUILDING && techno->Techno_Type_Class()->IsSelectableCombatant && techno->CanBeSelectedNow();
 }
 
-bool __fastcall FUN_00732770(TechnoClass * techno, char const * name);
+bool __fastcall Is_Player_Alive_Unit_Of(TechnoClass * techno, char const * name);
 
-static inline TechnoList * Visible_Of_Name(char const * name)
+typedef bool (__fastcall *NamedUnitTest)(TechnoClass *, char const *);
+
+static inline TechnoList * Collect_Visible_Named_Units(NamedUnitTest test, char const * name)
 {
 	TechnoList * list = new TechnoList(0, NULL);
 	int count = TacticalMap->Selectable_Count();
@@ -910,7 +901,7 @@ static inline TechnoList * Visible_Of_Name(char const * name)
 		ObjectClass * object = TacticalMap->Selectable_Object(i);
 		if (object && object->Is_Techno()) {
 			TechnoClass * item = (TechnoClass *)object;
-			if (FUN_00732770(item, name)) {
+			if (test(item, name)) {
 				list->Add(item);
 			}
 		}
@@ -918,13 +909,13 @@ static inline TechnoList * Visible_Of_Name(char const * name)
 	return list;
 }
 
-static inline TechnoList * All_Of_Name(char const * name)
+static inline TechnoList * Collect_Named_Units(NamedUnitTest test, char const * name)
 {
 	TechnoList * list = new TechnoList(0, NULL);
 	int count = Technos.Count();
 	for (int i = 0; i < count; i++) {
 		TechnoClass * techno = Technos[i];
-		if (FUN_00732770(techno, name)) {
+		if (test(techno, name)) {
 			list->Add(techno);
 		}
 	}
@@ -934,32 +925,28 @@ static inline TechnoList * All_Of_Name(char const * name)
 // FUNCTION: GAMEMD 0x00732600
 void __fastcall Unselect_Units_Of_Type(char const * name)
 {
+	NamedUnitTest test = Is_Player_Alive_Unit_Of;
 	TechnoList * list;
 	if (DAT_00B0FE64) {
-		list = All_Of_Name(name);
+		list = Collect_Named_Units(test, name);
 	} else {
-		list = Visible_Of_Name(name);
+		list = Collect_Visible_Named_Units(test, name);
 	}
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
 		(*list)[i]->Unselect();
 	}
-	if (list) {
-		delete list;
-	}
+	delete list;
 }
 
 // FUNCTION: GAMEMD 0x00732770
-int __fastcall Is_Player_Alive_Unit_Of(TechnoClass * techno, char const * name)
+bool __fastcall Is_Player_Alive_Unit_Of(TechnoClass * techno, char const * name)
 {
-	if (techno && techno->IsActive && Player_Owned(techno) && techno->Is_Type_Named(name)) {
-		return true;
-	}
-	return false;
+	return techno && techno->IsActive && Player_Owned(techno) && techno->Is_Type_Named(name);
 }
 
-namespace Unsorted { extern bool TypeSelecting; }
-extern unsigned TypeSelectKeyTime;
+namespace Unsorted { bool TypeSelecting; }
+unsigned TypeSelectKeyTime;
 void __fastcall FUN_00732950(void);
 
 typedef DynamicVectorClass<char const *> NameList;
@@ -971,22 +958,21 @@ namespace Game { void __fastcall UICommands_TypeSelect_7327D0(char const * name)
 // FUNCTION: GAMEMD 0x007327D0
 void __fastcall Game::UICommands_TypeSelect_7327D0(char const * name)
 {
-	bool feedback = Unsorted::MoveFeedback;
-	Unsorted::MoveFeedback = false;
+	bool feedback = AllowVoice;
+	AllowVoice = false;
+	NamedUnitTest test = Is_Player_Alive_Unit_Of;
 	TechnoList * list;
 	if (DAT_00B0FE64) {
-		list = All_Of_Name(name);
+		list = Collect_Named_Units(test, name);
 	} else {
-		list = Visible_Of_Name(name);
+		list = Collect_Visible_Named_Units(test, name);
 	}
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
 		(*list)[i]->Select();
 	}
-	if (list) {
-		delete list;
-	}
-	Unsorted::MoveFeedback = feedback;
+	delete list;
+	AllowVoice = feedback;
 }
 
 static bool __fastcall Named_Selection_Test(TechnoClass * techno, int context)
@@ -1000,7 +986,7 @@ static bool __fastcall Named_Selection_Test(TechnoClass * techno, int context)
 void __fastcall FUN_00732950(void)
 {
 	wchar_t text[256];
-	if (Unsorted::MuteSWLaunches) {
+	if (Session.MultiplayerObserver) {
 		return;
 	}
 	FUN_006DA770(TacticalMap);
@@ -1109,7 +1095,7 @@ static inline bool Add_Name(NameList * list, char const * name)
 NameList * FUN_00732D10(void)
 {
 	NameList * list = new NameList(0, NULL);
-	int count = DAT_00A8ECC8;
+	int count = CurrentObject.Count();
 	for (int i = 0; i < count; i++) {
 		ObjectClass * object = CurrentObject[i];
 		if (Add_Name(list, object->Class_Of()->IniName)) {
@@ -1127,26 +1113,18 @@ NameList * FUN_00732D10(void)
 // FUNCTION: GAMEMD 0x00732FF0
 void __fastcall For_Each_Of_Type(char const * name, void (__fastcall * fn)(ObjectClass *, int), int arg)
 {
+	NamedUnitTest test = Is_Player_Alive_Unit_Of;
 	TechnoList * list;
 	if (DAT_00B0FE64) {
-		list = new TechnoList(0, NULL);
-		int count = Technos.Count();
-		for (int i = 0; i < count; i++) {
-			TechnoClass * techno = Technos[i];
-			if (FUN_00732770(techno, name)) {
-				list->Add(techno);
-			}
-		}
+		list = Collect_Named_Units(test, name);
 	} else {
-		list = Visible_Of_Name(name);
+		list = Collect_Visible_Named_Units(test, name);
 	}
 	int count = list->Count();
 	for (int i = 0; i < count; i++) {
 		fn((*list)[i], arg);
 	}
-	if (list) {
-		delete list;
-	}
+	delete list;
 }
 
 // FUNCTION: GAMEMD 0x00733160
@@ -1180,7 +1158,50 @@ void Refresh_Type_Select_List(void)
 	}
 }
 
-extern wchar_t const DAT_00887734[];
+int __fastcall FUN_007336A0(int value);
+wchar_t const * __fastcall FUN_00733640(int status);
+int __fastcall FUN_00733990(int value);
+wchar_t const * __fastcall FUN_00733930(int level);
+
+// FUNCTION: GAMEMD 0x00733380
+void __fastcall FUN_00733380(bool redraw)
+{
+	wchar_t text[256];
+	if (Session.MultiplayerObserver) return;
+	int status;
+	if (Unsorted::NavCycleMode != 3) {
+		Refresh_Type_Select_List();
+		FUN_006DA740(TacticalMap);
+		status = 0;
+	} else {
+		status = FUN_007336A0(LastSelectedHealthStatus);
+		if (redraw) FUN_006DA740(TacticalMap);
+	}
+	TechnoList * list = DAT_00B0FE6C;
+	int count = list->Count();
+	for (int i = 0; i < count; i++) {
+		TechnoClass * techno = (*list)[i];
+		if (techno->GetHealthStatus() == status) techno->Select();
+	}
+	wchar_t const * name = FUN_00733640(status);
+	SmartPtr<TechnoList> all(Collect_Selected());
+	int selected = all->Count();
+	for (int j = 0; j < selected; j++) {
+		TechnoClass * techno = (*all)[j];
+		if (techno->GetHealthStatus() != status) {
+			name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x62f);
+			break;
+		}
+	}
+	delete all;
+	FUN_00731D90(text, name);
+	FUN_00730A90(text, 240);
+	LastSelectedHealthStatus = status;
+	int remaining = DAT_00B0FE6C->Count();
+	Unsorted::NavCycleMode = 0;
+	if (remaining) Unsorted::NavCycleMode = 3;
+	DAT_00B0FE58 = false;
+}
 
 // FUNCTION: GAMEMD 0x007335F0
 bool __fastcall FUN_007335F0(TechnoClass * techno, int unused)
@@ -1200,7 +1221,7 @@ wchar_t const * __fastcall FUN_00733640(int status)
 	if (status == 2) {
 		return StringTable::LoadString("MSG:Healthy", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x648);
 	}
-	return DAT_00887734;
+	return L"";
 }
 
 // FUNCTION: GAMEMD 0x007336A0
@@ -1215,6 +1236,46 @@ int __fastcall FUN_007336A0(int value)
 	return value == 1 ? 2 : 0;
 }
 
+// FUNCTION: GAMEMD 0x007336C0
+void __fastcall FUN_007336C0(bool redraw)
+{
+	wchar_t text[256];
+	if (Session.MultiplayerObserver) return;
+	int status;
+	if (Unsorted::NavCycleMode != 4) {
+		Refresh_Type_Select_List();
+		FUN_006DA740(TacticalMap);
+		status = 0;
+	} else {
+		status = FUN_00733990(LastSelectedVeterancyLevel);
+		if (redraw) FUN_006DA740(TacticalMap);
+	}
+	TechnoList * list = DAT_00B0FE6C;
+	int count = list->Count();
+	for (int i = 0; i < count; i++) {
+		TechnoClass * techno = (*list)[i];
+		if (techno->Veterancy.Remaining_Levels() == status) techno->Select();
+	}
+	wchar_t const * name = FUN_00733930(status);
+	SmartPtr<TechnoList> all(Collect_Selected());
+	int selected = all->Count();
+	for (int j = 0; j < selected; j++) {
+		TechnoClass * techno = (*all)[j];
+		if (techno->Veterancy.Remaining_Levels() != status) {
+			name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x67a);
+			break;
+		}
+	}
+	delete all;
+	FUN_00731D90(text, name);
+	FUN_00730A90(text, 240);
+	LastSelectedVeterancyLevel = status;
+	int remaining = DAT_00B0FE6C->Count();
+	Unsorted::NavCycleMode = 0;
+	if (remaining) Unsorted::NavCycleMode = 4;
+	DAT_00B0FE58 = false;
+}
+
 // FUNCTION: GAMEMD 0x00733930
 wchar_t const * __fastcall FUN_00733930(int level)
 {
@@ -1227,7 +1288,7 @@ wchar_t const * __fastcall FUN_00733930(int level)
 	if (level == 2) {
 		return StringTable::LoadString("MSG:LittleExperience", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x692);
 	}
-	return DAT_00887734;
+	return L"";
 }
 
 // FUNCTION: GAMEMD 0x00733990
@@ -1240,6 +1301,52 @@ int __fastcall FUN_00733990(int value)
 		return 1;
 	}
 	return value == 1 ? 2 : 0;
+}
+
+int DAT_00B0FE70;
+char DAT_00B0FD70[100];
+char * __fastcall Pick_Type_By_Cost(TechnoList * items, char const * preferred, int limit, int * best);
+int __fastcall FUN_00733C60(TechnoClass * techno, char const * name);
+
+// FUNCTION: GAMEMD 0x007339B0
+void __fastcall FUN_007339B0(bool redraw)
+{
+	wchar_t text[256];
+	if (Session.MultiplayerObserver) return;
+	int cost;
+	char * type;
+	if (Unsorted::NavCycleMode != 5) {
+		Refresh_Type_Select_List();
+		FUN_006DA740(TacticalMap);
+		type = Pick_Type_By_Cost(DAT_00B0FE6C, NULL, INT_MAX, &cost);
+	} else {
+		type = Pick_Type_By_Cost(DAT_00B0FE6C, DAT_00B0FD70, DAT_00B0FE70, &cost);
+		if (redraw) FUN_006DA740(TacticalMap);
+	}
+	TechnoList * list = DAT_00B0FE6C;
+	int count = list->Count();
+	for (int i = 0; i < count; i++) {
+		TechnoClass * techno = (*list)[i];
+		if (FUN_00733C60(techno, type)) techno->Select();
+	}
+	wchar_t const * name = NULL;
+	SmartPtr<TechnoList> all(Collect_Selected());
+	if (!All_Of(all, (bool (__fastcall *)(TechnoClass *, int))FUN_00733C60, (int)type)) {
+		name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x6c3);
+	}
+	if (!name && CurrentObject.Count() > 0) {
+		name = CurrentObject[0]->Class_Of()->UIName;
+	}
+	FUN_00731D90(text, name);
+	FUN_00730A90(text, 240);
+	DAT_00B0FE70 = cost;
+	strcpy(DAT_00B0FD70, type);
+	if (type) delete [] type;
+	int remaining = all->Count();
+	Unsorted::NavCycleMode = 0;
+	if (remaining) Unsorted::NavCycleMode = 5;
+	DAT_00B0FE58 = false;
+	delete all;
 }
 
 // FUNCTION: GAMEMD 0x00733C60
@@ -1258,33 +1365,21 @@ NameList * __fastcall Collect_Type_Names(TechnoList * objects)
 	NameList * list = new NameList(0, NULL);
 	int count = objects->Count();
 	for (int i = 0; i < count; i++) {
-		Add_Name(list, (*objects)[i]->Class_Of()->IniName);
+		char const * name = (*objects)[i]->Class_Of()->Name();
+		if (Find_Name(list, name) == -1) {
+			list->Add(name);
+		}
 	}
 	return list;
 }
 
-extern int DAT_00845558;
-
 typedef DynamicVectorClass<int> IntList;
-
-static inline NameList * Names_Of(TechnoList * items)
-{
-	NameList * names = new NameList(0, 0);
-	int count = items->Count();
-	for (int i = 0; i < count; i++) {
-		char const * name = (*items)[i]->Class_Of()->Name();
-		if (Find_Name(names, name) == -1) {
-			names->Add(name);
-		}
-	}
-	return names;
-}
 
 // FUNCTION: GAMEMD 0x00733E10
 char * __fastcall Pick_Type_By_Cost(TechnoList * items, char const * preferred, int limit, int * best)
 {
 	IntList * totals;
-	NameList * names = Names_Of(items);
+	NameList * names = Collect_Type_Names(items);
 	int i;
 	int j;
 	int count;
@@ -1345,19 +1440,19 @@ Cell Recall_Previous_Radar_Event_Cell(void);
 void FUN_00734120(void)
 {
 	Cell cell;
-	if (timeGetTime() - DAT_00845558 < 1600) {
+	if (timeGetTime() - LastRadarEventRecallTime < 1600) {
 		cell = Recall_Previous_Radar_Event_Cell();
 	} else {
 		cell = Recall_Radar_Event_Cell();
 	}
-	DAT_00845558 = timeGetTime();
-	if (cell != DAT_00B0FDF0) {
+	LastRadarEventRecallTime = timeGetTime();
+	if (cell != CELL_NONE) {
 		Coord coord(cell);
 		int lift = Map[coord].Height * CELL_LEPTON_W / 2;
 		coord -= Coord(lift, lift, 0);
 		TacticalMap->Set_Tactical_Position(coord);
 		if (Map.PendingObject) {
-			Map.Set_Cursor_Pos(DAT_00B0FDF0);
+			Map.Set_Cursor_Pos(CELL_NONE);
 		}
 	}
 }
@@ -1365,14 +1460,14 @@ void FUN_00734120(void)
 // FUNCTION: GAMEMD 0x00734210
 void FUN_00734210(void)
 {
-	DAT_00845550 = timeGetTime() - 0x641;
-	DAT_00845554 = -1;
-	DAT_00845558 = timeGetTime() - 0x641;
-	DAT_0084555C = -100;
+	LastGroupSelectionTime = timeGetTime() - 0x641;
+	LastSelectedGroup = -1;
+	LastRadarEventRecallTime = timeGetTime() - 0x641;
+	LastCheerFrame = -100;
 }
 
-extern BuildingClass * DAT_00B0FE5C;
-extern BuildingClass * DAT_00B0FE60;
+BuildingClass * DAT_00B0FE5C;
+BuildingClass * DAT_00B0FE60;
 
 // FUNCTION: GAMEMD 0x00734250
 void __fastcall FUN_00734250(BuildingClass * building)
@@ -1421,145 +1516,11 @@ unsigned char __fastcall Is_Techno(ObjectClass * object)
 
 // TEMPLATE: GAMEMD 0x007342D0
 // ??0?$DynamicVectorClass@PAVTechnoClass@@@@QAE@IPBQAVTechnoClass@@@Z
-template class DynamicVectorClass<TechnoClass *>;
 
 // TEMPLATE: GAMEMD 0x00734330
 // ??0?$DynamicVectorClass@PBD@@QAE@IPBQBD@Z
 // TEMPLATE: GAMEMD 0x00734390
 // ?Add@?$DynamicVectorClass@PBD@@QAE_NABQBD@Z
-template class DynamicVectorClass<char const *>;
 
 // TEMPLATE: GAMEMD 0x007343E0
 // ??0?$VectorClass@PBD@@QAE@HPBQBD@Z
-template class VectorClass<char const *>;
-
-extern int DAT_00845560;
-extern int DAT_00845564;
-int __fastcall FUN_007336A0(int value);
-wchar_t const * __fastcall FUN_00733640(int status);
-int __fastcall FUN_00733990(int value);
-wchar_t const * __fastcall FUN_00733930(int level);
-
-// FUNCTION: GAMEMD 0x00733380
-void __fastcall FUN_00733380(bool redraw)
-{
-	wchar_t text[256];
-	if (Unsorted::MuteSWLaunches) return;
-	int status;
-	if (Unsorted::NavCycleMode != 3) {
-		Refresh_Type_Select_List();
-		FUN_006DA740(TacticalMap);
-		status = 0;
-	} else {
-		status = FUN_007336A0(DAT_00845560);
-		if (redraw) FUN_006DA740(TacticalMap);
-	}
-	TechnoList * list = DAT_00B0FE6C;
-	int count = list->Count();
-	for (int i = 0; i < count; i++) {
-		TechnoClass * techno = (*list)[i];
-		if (techno->GetHealthStatus() == status) techno->Select();
-	}
-	wchar_t const * name = FUN_00733640(status);
-	SmartPtr<TechnoList> all(Collect_Selected());
-	int selected = all->Count();
-	for (int j = 0; j < selected; j++) {
-		TechnoClass * techno = (*all)[j];
-		if (techno->GetHealthStatus() != status) {
-			name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x62f);
-			break;
-		}
-	}
-	delete all;
-	FUN_00731D90(text, name);
-	FUN_00730A90(text, 240);
-	DAT_00845560 = status;
-	int remaining = DAT_00B0FE6C->Count();
-	Unsorted::NavCycleMode = 0;
-	if (remaining) Unsorted::NavCycleMode = 3;
-	DAT_00B0FE58 = false;
-}
-
-// FUNCTION: GAMEMD 0x007336C0
-void __fastcall FUN_007336C0(bool redraw)
-{
-	wchar_t text[256];
-	if (Unsorted::MuteSWLaunches) return;
-	int status;
-	if (Unsorted::NavCycleMode != 4) {
-		Refresh_Type_Select_List();
-		FUN_006DA740(TacticalMap);
-		status = 0;
-	} else {
-		status = FUN_00733990(DAT_00845564);
-		if (redraw) FUN_006DA740(TacticalMap);
-	}
-	TechnoList * list = DAT_00B0FE6C;
-	int count = list->Count();
-	for (int i = 0; i < count; i++) {
-		TechnoClass * techno = (*list)[i];
-		if (techno->Veterancy.Remaining_Levels() == status) techno->Select();
-	}
-	wchar_t const * name = FUN_00733930(status);
-	SmartPtr<TechnoList> all(Collect_Selected());
-	int selected = all->Count();
-	for (int j = 0; j < selected; j++) {
-		TechnoClass * techno = (*all)[j];
-		if (techno->Veterancy.Remaining_Levels() != status) {
-			name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x67a);
-			break;
-		}
-	}
-	delete all;
-	FUN_00731D90(text, name);
-	FUN_00730A90(text, 240);
-	DAT_00845564 = status;
-	int remaining = DAT_00B0FE6C->Count();
-	Unsorted::NavCycleMode = 0;
-	if (remaining) Unsorted::NavCycleMode = 4;
-	DAT_00B0FE58 = false;
-}
-
-extern int DAT_00B0FE70;
-extern char DAT_00B0FD70[];
-
-// FUNCTION: GAMEMD 0x007339B0
-void __fastcall FUN_007339B0(bool redraw)
-{
-	wchar_t text[256];
-	if (Unsorted::MuteSWLaunches) return;
-	int cost;
-	char * type;
-	if (Unsorted::NavCycleMode != 5) {
-		Refresh_Type_Select_List();
-		FUN_006DA740(TacticalMap);
-		type = Pick_Type_By_Cost(DAT_00B0FE6C, NULL, INT_MAX, &cost);
-	} else {
-		type = Pick_Type_By_Cost(DAT_00B0FE6C, DAT_00B0FD70, DAT_00B0FE70, &cost);
-		if (redraw) FUN_006DA740(TacticalMap);
-	}
-	TechnoList * list = DAT_00B0FE6C;
-	int count = list->Count();
-	for (int i = 0; i < count; i++) {
-		TechnoClass * techno = (*list)[i];
-		if (FUN_00733C60(techno, type)) techno->Select();
-	}
-	wchar_t const * name = NULL;
-	SmartPtr<TechnoList> all(Collect_Selected());
-	if (!All_Of(all, (bool (__fastcall *)(TechnoClass *, int))FUN_00733C60, (int)type)) {
-		name = StringTable::LoadString("MSG:Mixed", NULL, "D:\\ra2mdpost\\UICmnds.cpp", 0x6c3);
-	}
-	if (!name && CurrentObject.Count() > 0) {
-		name = CurrentObject[0]->Class_Of()->UIName;
-	}
-	FUN_00731D90(text, name);
-	FUN_00730A90(text, 240);
-	DAT_00B0FE70 = cost;
-	strcpy(DAT_00B0FD70, type);
-	if (type) delete [] type;
-	int remaining = all->Count();
-	Unsorted::NavCycleMode = 0;
-	if (remaining) Unsorted::NavCycleMode = 5;
-	DAT_00B0FE58 = false;
-	delete all;
-}

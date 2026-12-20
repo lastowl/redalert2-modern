@@ -5,6 +5,7 @@
 
 #include "always.h"
 #include "geometry.h"
+#include "globals.h"
 #include "rocket.h"
 #include "fastmath.h"
 #include "_map.h"
@@ -16,7 +17,6 @@
 #include "combat.h"
 #include "foot.h"
 #include "inline.h"
-#include "globals.h"
 #include "rules.h"
 
 // SYNTHETIC: GAMEMD 0x00661CB0 SYMBOL
@@ -46,7 +46,7 @@
 // SYNTHETIC: GAMEMD 0x00661E80 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00661EA0 SYMBOL
-// _$E66
+// _$E60
 
 // FUNCTION: GAMEMD 0x00661EC0
 RocketLocomotionClass::RocketLocomotionClass(void) :
@@ -142,11 +142,6 @@ static inline int _Planar_Distance(ObjectClass const * object, Coord const & to)
 {
 	int distance = Point2D(object->Center_Coord()).Distance_To(Point2D(to));
 	return(distance);
-}
-
-inline DirType ObjectClass::Direction(Coord const & coord) const
-{
-	return(::Direction(Center_Coord(), coord));
 }
 
 // FUNCTION: GAMEMD 0x006622C0
@@ -285,11 +280,9 @@ boolean STDMETHODCALLTYPE RocketLocomotionClass::Process(void)
 					}
 				}
 				Coord dest = MovingDestination;
-				Coord coord = LinkedTo->PositionCoord;
-				int height = coord.Z - dest.Z;
+				int height = (LinkedTo->PositionCoord - dest).Z;
 				dest.Z = LinkedTo->PositionCoord.Z;
-				int distance = LinkedTo->Distance(dest);
-				if (distance <= height) {
+				if (LinkedTo->Distance(dest) <= height) {
 					MissionState = 5;
 				}
 			}
@@ -375,7 +368,7 @@ void RocketLocomotionClass::Detonate(void)
 	int damage = IsElite ? data->EliteDamage : data->Damage;
 	new AnimClass(Combat_Anim(damage, warhead, Map[cell].Land_Type(), coord), coord, 0, 1, ShapeFlags_Type(0x2600), Get_Explosion_Z(coord), false);
 	Combat_Lighting(coord, damage, warhead);
-	MapClass::DamageArea(coord, damage, LinkedTo, warhead, true, NULL);
+	Explosion_Damage(coord, damage, LinkedTo, warhead, true, NULL);
 	LinkedTo->Delete_Me();
 }
 
@@ -413,7 +406,7 @@ void STDMETHODCALLTYPE RocketLocomotionClass::Stop_Moving(void)
 HRESULT STDMETHODCALLTYPE RocketLocomotionClass::GetClassID(CLSID * retval)
 {
 	if (retval == NULL) return(E_POINTER);
-	*retval = CLSIDs::Rocket;
+	*retval = CLSID_RocketLocomotion;
 	return(S_OK);
 }
 

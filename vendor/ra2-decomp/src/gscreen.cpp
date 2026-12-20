@@ -5,33 +5,39 @@
 
 #define DIRECTDRAW_VERSION 0x0300
 #include "always.h"
+#include "ftimer.h"
 #include <d3d.h>
+#include "rect.h"
 #include "geometry.h"
 
+EXTERN_C const IID IID_IGameMap = {0x96F02EC7, 0x6FE8, 0x11D1, {0xB6, 0xFD, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+extern bool Debug_Map;
+
 // SYNTHETIC: GAMEMD 0x004F4030 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x004F4060 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x004F4080 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F4060 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x004F40A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F4080 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x004F40C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F40A0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x004F40E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F40C0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x004F4100 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F40E0 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x004F4140 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F4100 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x004F4170 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F4140 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x004F41A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F4170 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x004F41D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F41A0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x004F41E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004F41D0 SYMBOL
 // _$E35
+// SYNTHETIC: GAMEMD 0x004F41E0 SYMBOL
+// _$E38
 
 #include "gscreen.h"
 #include "_bench.h"
@@ -54,13 +60,13 @@
 #include "bench.hh"
 
 // SYNTHETIC: GAMEMD 0x004F4010 SYMBOL
-// _$E41
+// _$E2
 
 GadgetClass * GScreenClass::Buttons = NULL;
 
 #include "texture3d.h"
 
-extern bool DAT_008A0DF0;
+namespace Game { extern bool bDirect3DIsUseable; }
 extern LPDIRECT3DDEVICE2 DAT_008A0DF8;
 extern Texture3D * DAT_008A0E08;
 extern Texture3D * DAT_008A0E0C;
@@ -68,7 +74,7 @@ extern Texture3DCache * DAT_008A0E10;
 extern bool DAT_00A9FA94;
 
 // SYNTHETIC: GAMEMD 0x004F4200 SYMBOL
-// _$E38
+// _$E41
 
 // FUNCTION: GAMEMD 0x004F4220
 GScreenClass::GScreenClass(void) :
@@ -196,9 +202,8 @@ bool GScreenClass::Remove_A_Button(GadgetClass & gadget)
 	return true;
 }
 
-namespace Unsorted { extern bool ArmageddonMode; }
 extern bool FUN_0053BAE0(void);
-extern void FUN_0055F1E0(bool);
+extern void Multiplayer_Debug_Print(bool);
 
 // FUNCTION: GAMEMD 0x004F4480
 void GScreenClass::Render(void)
@@ -219,7 +224,7 @@ void GScreenClass::Render(void)
 		TacticalMap->Render(CompositeSurface, redraw, DRAW_PASS_FOREGROUND);
 	}
 
-	if (SidebarClass::IsToEraseSidebarMouse && !Unsorted::ArmageddonMode) {
+	if (SidebarClass::IsToEraseSidebarMouse && !Debug_Map) {
 		MouseCursor->Erase_Mouse(SidebarSurface, true);
 		SidebarClass::IsToEraseSidebarMouse = false;
 	}
@@ -233,7 +238,7 @@ void GScreenClass::Render(void)
 	}
 
 	if (Session.EnableMultiplayerDebug) {
-		FUN_0055F1E0(false);
+		Multiplayer_Debug_Print(false);
 	}
 
 	MouseCursor->Draw_Mouse(CompositeSurface);
@@ -244,7 +249,7 @@ void GScreenClass::Render(void)
 // FUNCTION: GAMEMD 0x004F45B0
 void GScreenClass::Blit_Display(void)
 {
-	if (DAT_008A0DF0 && DAT_008A0E08 != NULL && DAT_008A0DF8->BeginScene() == 0) {
+	if (Game::bDirect3DIsUseable && DAT_008A0E08 != NULL && DAT_008A0DF8->BeginScene() == 0) {
 		if (DAT_008A0E08->FUN_004A33A0(NULL) == 0) {
 			if (DAT_008A0E0C == NULL || DAT_008A0E0C->FUN_004A33A0(NULL) == 0) {
 				if (DAT_008A0E10 != NULL) {
@@ -262,7 +267,7 @@ void GScreenClass::Blit_Display(void)
 						DAT_008A0E10->Add(a);
 						DAT_008A0E10->Add(b);
 					}
-					DAT_008A0E10->Flush(DSurface::Composite->Get_DD_Surface());
+					DAT_008A0E10->Flush(CompositeSurface->Get_DD_Surface());
 				}
 			}
 		}
@@ -275,7 +280,6 @@ void GScreenClass::Blit_Display(void)
 	}
 }
 
-extern bool DAT_00884D2E;
 extern bool TacticalActive;
 extern Rect * DAT_00B0FC58;
 
@@ -321,7 +325,7 @@ void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *
 		}
 	}
 
-	if (!Options.IsSidebarOnRight && !Unsorted::ArmageddonMode) {
+	if (!Options.IsSidebarOnRight && !Debug_Map) {
 		dest_rect.X += MAX(MIN(SidebarSurface->Get_Width(), VisibleRect.Width - dest_rect.Width), 0);
 	}
 
@@ -361,7 +365,7 @@ void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *
 
 	if (TacticalActive) {
 		bool showing = ToolTips != NULL && ToolTips->IsToolTipShowing();
-		if (!DAT_00884D2E && Map.ScreenY == 0 && !showing) {
+		if (!Map.unknown_byte_5546 && Map.ScreenY == 0 && !showing) {
 			dest_rect.Height -= DAT_00B0FC58->Height;
 			src_rect.Height -= DAT_00B0FC58->Height;
 		}
@@ -394,12 +398,11 @@ void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *
 	}
 }
 
-namespace Unsorted { extern int CurrentFrame; }
 
 // FUNCTION: GAMEMD 0x004F4BB0
 void GScreenClass::AI(KeyNumType &, Point2D const &)
 {
-	if (!(Unsorted::CurrentFrame & 1)) {
+	if (!(::Frame & 1)) {
 		if (ScreenX < 0) {
 			ScreenX = -1 - ScreenX;
 		} else if (ScreenX > 0) {
@@ -415,63 +418,3 @@ void GScreenClass::AI(KeyNumType &, Point2D const &)
 
 // FUNCTION: GAMEMD 0x004F4C00
 // GScreenClass::~GScreenClass
-
-#include <string.h>
-#include "hashstr.h"
-
-// FUNCTION: GAMEMD 0x004F4C20
-HashString::HashString(void)
-{
-	Str[0] = '\0';
-}
-
-// FUNCTION: GAMEMD 0x004F4C30
-HashString::HashString(char const * str)
-{
-	strcpy(Str, str);
-	strupr(Str);
-}
-
-// FUNCTION: GAMEMD 0x004F4C70
-HashString::HashString(HashString const & that)
-{
-	strcpy(Str, that.Str);
-}
-
-// FUNCTION: GAMEMD 0x004F4CA0
-// ??7HashString@@QBE_NXZ
-bool HashString::operator!(void) const
-{
-	return Str[0] == '\0';
-}
-
-// FUNCTION: GAMEMD 0x004F4CB0
-HashString & HashString::operator = (HashString const & that)
-{
-	strcpy(Str, that.Str);
-	return *this;
-}
-
-// FUNCTION: GAMEMD 0x004F4CE0
-bool HashString::operator == (HashString const & that)
-{
-	return strcmp(Str, that.Str) == 0;
-}
-
-// FUNCTION: GAMEMD 0x004F4D30
-bool HashString::operator != (HashString const & that)
-{
-	return strcmp(Str, that.Str) != 0;
-}
-
-// FUNCTION: GAMEMD 0x004F4D80
-bool operator==(HashString const & a, HashString const & b)
-{
-	return a == b;
-}
-
-// FUNCTION: GAMEMD 0x004F4D90
-bool operator!=(HashString const & a, HashString const & b)
-{
-	return !(a == b);
-}

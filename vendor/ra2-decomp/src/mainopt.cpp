@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "windlg.h"
 
 #include "mainopt.h"
 
@@ -47,33 +48,33 @@
 // SYNTHETIC: GAMEMD 0x0055F760 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x0055F780 SYMBOL
-// _$E104
+// _$E9
 // SYNTHETIC: GAMEMD 0x0055F7B0 SYMBOL
-// _$E107
+// _$E12
 // SYNTHETIC: GAMEMD 0x0055F7D0 SYMBOL
-// _$E110
+// _$E15
 // SYNTHETIC: GAMEMD 0x0055F7F0 SYMBOL
-// _$E113
+// _$E18
 // SYNTHETIC: GAMEMD 0x0055F810 SYMBOL
-// _$E116
+// _$E21
 // SYNTHETIC: GAMEMD 0x0055F830 SYMBOL
-// _$E119
+// _$E24
 // SYNTHETIC: GAMEMD 0x0055F850 SYMBOL
-// _$E122
+// _$E27
 // SYNTHETIC: GAMEMD 0x0055F890 SYMBOL
-// _$E125
+// _$E30
 // SYNTHETIC: GAMEMD 0x0055F8C0 SYMBOL
-// _$E128
+// _$E33
 // SYNTHETIC: GAMEMD 0x0055F8F0 SYMBOL
-// _$E131
+// _$E36
 // SYNTHETIC: GAMEMD 0x0055F920 SYMBOL
-// _$E134
+// _$E39
 // SYNTHETIC: GAMEMD 0x0055F930 SYMBOL
-// _$E137
+// _$E42
 // SYNTHETIC: GAMEMD 0x0055F950 SYMBOL
-// _$E140
+// _$E45
 // SYNTHETIC: GAMEMD 0x0055F970 SYMBOL
-// _$E143
+// _$E142
 GameOptionsClass TempOptions;
 
 // FUNCTION: GAMEMD 0x0055F980
@@ -133,9 +134,6 @@ bool Mode_Prompt_Dialog(void)
 	return(res == 1);
 }
 
-extern const float DAT_007E1748;
-extern const double DAT_007E3860;
-
 // FUNCTION: GAMEMD 0x0055FAA0
 void Apply_Game_Settings(HWND window)
 {
@@ -176,8 +174,8 @@ void Apply_Game_Settings(HWND window)
 
 	item = GetDlgItem(window, 0x52F);
 	if (item) {
-		Options.Set_Score_Volume(SendMessage(item, 0x400, 0, 0) * DAT_007E3860, false);
-		if (Options.ScoreVolume == DAT_007E1748) {
+		Options.Set_Score_Volume(SendMessage(item, 0x400, 0, 0) * 0.1, false);
+		if (Options.ScoreVolume == 0.0f) {
 			Theme.Queue_Song(Theme.What_Is_Playing());
 			Theme.Stop(false);
 		}
@@ -185,12 +183,12 @@ void Apply_Game_Settings(HWND window)
 
 	item = GetDlgItem(window, 0x532);
 	if (item) {
-		Options.Set_Sound_Volume(SendMessage(item, 0x400, 0, 0) * DAT_007E3860, false);
+		Options.Set_Sound_Volume(SendMessage(item, 0x400, 0, 0) * 0.1, false);
 	}
 
 	item = GetDlgItem(window, 0x536);
 	if (item) {
-		Options.Set_Voice_Volume(SendMessage(item, 0x400, 0, 0) * DAT_007E3860, false);
+		Options.Set_Voice_Volume(SendMessage(item, 0x400, 0, 0) * 0.1, false);
 	}
 }
 
@@ -261,9 +259,18 @@ void Main_Options_Dialog(void)
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 }
-extern char const * DAT_0082A248[];
-extern char const * DAT_0082A254[];
-extern char const * DAT_0082A260[];
+char const * DAT_0082A248[3] = {
+	"TXT_LOW", "TXT_MEDIUM", "TXT_HIGH"
+};
+
+char const * DAT_0082A254[3] = {
+	"TXT_EASY", "TXT_NORMAL", "TXT_HARD"
+};
+
+char const * DAT_0082A260[7] = {
+	"TXT_SLOWEST", "TXT_SLOWER", "TXT_SLOW", "TXT_MEDIUM", "TXT_FAST", "TXT_FASTER", "TXT_FASTEST"
+};
+
 extern int FUN_00407000(void);
 
 // FUNCTION: GAMEMD 0x0055FDB0
@@ -332,11 +339,11 @@ BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 						name = DAT_0082A260[index];
 						handle = GetDlgItem(window, 0x672);
 					} else if ((HWND)lparam == GetDlgItem(window, 0x52F)) {
-						if (_initialized) Options.Set_Score_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * DAT_007E3860, true);
+						if (_initialized) Options.Set_Score_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * 0.1, true);
 					} else if ((HWND)lparam == GetDlgItem(window, 0x532)) {
-						if (_initialized) Options.Set_Sound_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * DAT_007E3860, true);
+						if (_initialized) Options.Set_Sound_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * 0.1, true);
 					} else if ((HWND)lparam == GetDlgItem(window, 0x536)) {
-						if (_initialized) Options.Set_Voice_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * DAT_007E3860, true);
+						if (_initialized) Options.Set_Voice_Volume(SendMessage((HWND)lparam, 0x400, 0, 0) * 0.1, true);
 					}
 					if (handle) {
 						wchar_t const * text = StringTable::LoadString(name, NULL, "D:\\ra2mdpost\\MainOpt.cpp", 0x229);
@@ -436,7 +443,7 @@ BOOL CALLBACK FUN_0055FDB0(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 #include "firewall.h"
 
 extern WinsockInterfaceClass * PacketTransport;
-extern CCINIClass INI_RA2MD;
+extern CCINIClass RA2MDINI;
 
 bool __fastcall Focus_Next_Tab_Item(HWND window, bool previous);
 
@@ -601,9 +608,9 @@ BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM 
 						FirewallHelper.Clear();
 
 						RawFileClass file("RA2MD.INI");
-						INI_RA2MD.Put_Bool("MultiPlayer", "SendDelay", Session.SendDelay);
-						INI_RA2MD.Put_Int("MultiPlayer", "PortNumberOverride", Session.PortNumberOverride, 0);
-						INI_RA2MD.Save(file, false);
+						RA2MDINI.Put_Bool("MultiPlayer", "SendDelay", Session.SendDelay);
+						RA2MDINI.Put_Int("MultiPlayer", "PortNumberOverride", Session.PortNumberOverride, 0);
+						RA2MDINI.Save(file, false);
 						break;
 					}
 
@@ -629,10 +636,9 @@ BOOL CALLBACK IPX_Options_Proc(HWND window, UINT message, WPARAM wparam, LPARAM 
 
 #include "filesystem.h"
 
-extern int SidebarWidth;
+extern const int SidebarWidth;
 Rect Get_Title_Screen_Area(void);
 void Relayout_Interface_Art(int width, int height);
-HWND FUN_00775B10(void);
 HWND WS_Next_Lower_Dialog(HWND window);
 
 namespace OwnerDraw {
@@ -778,7 +784,7 @@ bool Change_Display_Mode(int width, int height)
 	Map.Reposition_Sidebar();
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 
-	HWND dialog = FUN_00775B10();
+	HWND dialog = WS_Top_Window();
 	while (dialog != NULL) {
 		On_WM_NCDESTROY(dialog);
 		OwnerDraw::UpdateControlPosition(dialog, (LPARAM)&oldsize);
@@ -877,7 +883,8 @@ BOOL CALLBACK Confirm_Mode_Dialog_Proc(HWND window, UINT message, WPARAM wparam,
 }
 
 
-static __forceinline BOOL Display_Options_Dialog_Body(HWND window, UINT message, WPARAM wparam)
+// FUNCTION: GAMEMD 0x00561400
+BOOL CALLBACK Display_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	enum {
 		MIN_WIDTH = 640,
@@ -893,18 +900,20 @@ static __forceinline BOOL Display_Options_Dialog_Body(HWND window, UINT message,
 	static int _previous_mode = -1;
 	static bool _initialized = true;
 
+	int rc = UI::StandardWndProc(window, message, wparam, lparam);
+	if (rc != 0) {
+		return(rc);
+	}
+
 	int * result = (int *)GetWindowLong(window, DWL_USER);
 	switch (message) {
 		case WM_COMMAND:
 			switch (LOWORD(wparam)) {
-				default:
-					return(0);
-
 				case 0x5D9: {
 					HWND list = GetDlgItem(window, 0x5D9);
 					_current_mode = ListBox_GetCurSel(list);
 				}
-				return(0);
+				break;
 
 				case 1:
 				case 0x6CB: {
@@ -922,6 +931,9 @@ static __forceinline BOOL Display_Options_Dialog_Body(HWND window, UINT message,
 					if (button) {
 						Options.StretchMovies = Button_GetCheck(button) == BST_CHECKED;
 					}
+					delete [] _modes;
+					_modes = NULL;
+					*result = 1;
 				}
 				break;
 
@@ -929,11 +941,8 @@ static __forceinline BOOL Display_Options_Dialog_Body(HWND window, UINT message,
 					delete [] _modes;
 					_modes = NULL;
 					*result = 2;
-					return(0);
+					break;
 			}
-			delete [] _modes;
-			_modes = NULL;
-			*result = 1;
 			break;
 
 		case 0x497: {
@@ -982,14 +991,4 @@ static __forceinline BOOL Display_Options_Dialog_Body(HWND window, UINT message,
 
 	}
 	return(0);
-}
-
-// FUNCTION: GAMEMD 0x00561400
-BOOL CALLBACK Display_Options_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
-{
-	int rc = UI::StandardWndProc(window, message, wparam, lparam);
-	if (rc == 0) {
-		return Display_Options_Dialog_Body(window, message, wparam);
-	}
-	return rc;
 }

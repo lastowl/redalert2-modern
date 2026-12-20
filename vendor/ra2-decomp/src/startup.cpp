@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "rect.h"
 #include "geometry.h"
 #include "_alpha.h"
 #include "_command.h"
@@ -13,10 +14,10 @@
 #include "_keyboar.h"
 #include "_mixfile.h"
 #include "_rect.h"
+#include "smudge.h"
 #include "_rules.h"
 #include "_surface.h"
 #include "_tactica.h"
-#include "_winfix.h"
 #include "_zbuffer.h"
 #include "aircraft.h"
 #include "airctype.h"
@@ -47,7 +48,6 @@
 #include "dllver.h"
 #include "drive.h"
 #include "droppod.h"
-#include "dsaudio.h"
 #include "dsurface.h"
 #include "empulse.h"
 #include "except.h"
@@ -97,7 +97,6 @@
 #include "side.h"
 #include "sidebar.h"
 #include "slavemgr.h"
-#include "smudge.h"
 #include "smudtype.h"
 #include "spawnmgr.h"
 #include "sun.h"
@@ -143,48 +142,42 @@
 #include <cfloat>
 
 // SYNTHETIC: GAMEMD 0x006BB050 SYMBOL
-// _$E41
-
+// _$E2
 #include "msanim.h"
 
 // SYNTHETIC: GAMEMD 0x006BB070 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x006BB0A0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x006BB0C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB0A0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x006BB0E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB0C0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x006BB100 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB0E0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x006BB120 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB100 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x006BB140 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB120 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x006BB180 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB140 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x006BB1B0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB180 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x006BB1E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB1B0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x006BB210 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB1E0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x006BB220 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB210 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x006BB240 SYMBOL
+// SYNTHETIC: GAMEMD 0x006BB220 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x006BB240 SYMBOL
+// _$E41
 // SYNTHETIC: GAMEMD 0x006BB260 SYMBOL
-// _$E329
+// _$E324
 // SYNTHETIC: GAMEMD 0x006BB2A0 SYMBOL
-// _$E327
-
+// _$E322
 namespace DirectDrawWrap { extern bool DoSmth; void DisposeOfStuff(void); }
 void FUN_004C19B0(void);
 extern int ReadyToQuit;
-extern SHPReference * DAT_00B0BCF0;
-extern bool DAT_00B0BCF4;
-
-DWORD dwRegisterMap = -1;
 
 DynamicVectorClass<DWORD> RegisteredClasses;
 
@@ -351,17 +344,20 @@ LONG Top_Level_Exception_Filter(EXCEPTION_POINTERS *e_info)
 	return(Exception_Handler(e_info->ExceptionRecord->ExceptionCode, e_info));
 }
 
-struct VirtualObject { virtual ~VirtualObject(); };
-class BitText { public: virtual ~BitText(); static BitText * Instance; };
-namespace FileSystem { extern SHPStruct * GRFXTXT_SHP; extern ConvertClass * GRFXTXT_Convert; extern unsigned char * GRFXTXT_PAL; }
-extern CCINIClass INI_AI, INI_UIMD, DAT_00887058, INI_RA2MD;
-struct OutOfLineDtor { ~OutOfLineDtor(); };
-extern OutOfLineDtor * DAT_00A83DB8;
-extern HANDLE DAT_00B0BCE8;
-extern DWORD DAT_00B0BCEC;
-namespace Unsorted { extern HANDLE AppMutex; }
+#include "bitfont.h"
+#include "filesystem.h"
+extern CCINIClass UIMDINI, RA2MDINI;
+#include "buff.h"
+extern Buffer * DAT_00A83DB8;
+HANDLE DAT_00B0BCE8;
+DWORD DAT_00B0BCEC;
+namespace Unsorted { HANDLE AppMutex; }
 #include "stringtable.h"
 namespace CopyProtection { void ShutDown(void); }
+extern MixFileClass * MultiMDMix;
+extern MixFileClass * MultiMix;
+extern MixFileClass * DAT_00884DF8;
+extern MixFileClass * DAT_00884DFC;
 extern MixFileClass * DAT_00884E00;
 extern MixFileClass * DAT_00884E04;
 void Mono_Window_Shutdown(void);
@@ -382,22 +378,11 @@ void Audio_Shutdown(void);
 #include "wolopt.h"
 #include <wchar.h>
 
-extern int SidebarWidth;
-void __cdecl FUN_004068E0(char const *, ...);
-namespace Powerups { extern bool Naval[19]; }
-int Get_Performance_Profile(void);
-extern "C" void __cdecl set_control_word(void);
+void __cdecl DebugString(char const *, ...);
 extern TiberianSunClassFactory TibSunFactory;
-extern int DAT_00A8F784;
-namespace CopyProtection { bool IsLauncherRunning(void); bool NotifyLauncher(void); }
-namespace Game { extern bool bDirect3DIsUseable; extern bool bVideoBackBuffer; }
+extern int AudioRecordingMode;
+namespace Game { extern bool bDirect3DIsUseable; }
 int __fastcall Wide_Message_Box(HWND, wchar_t const *, wchar_t const *, UINT);
-void __cdecl Start_Mouse_Thread(void);
-void __fastcall Mono_Window_Init(HINSTANCE, HWND, bool);
-void Planning_Reset(void);
-void FUN_0052CB80(void);
-int FUN_004C1600(void);
-int FUN_004C16A0(void);
 int __fastcall Audio_File_Init(int, int);
 int __fastcall Audio_File_Record(char const *);
 int __fastcall Audio_File_Open_Stream(char const *);
@@ -412,14 +397,18 @@ const struct RegStruct {
 	{ &CLSID_BlowfishObject, "blowfish.dll" }
 };
 
+namespace Game { bool bVideoBackBuffer = true; }
+int AudioAllowed = 1;
+DWORD dwRegisterMap = -1;
+
 static void Init_Keys(void)
 {
-	FUN_004068E0("Init_Keys - declarations\n");
+	DebugString("Init_Keys - declarations\n");
 	RAMFileClass file((void *)Keys, strlen(Keys));
 	INIClass ini;
-	FUN_004068E0("Init_Keys - Load\n");
+	DebugString("Init_Keys - Load\n");
 	ini.Load(file);
-	FUN_004068E0("Init_Keys - Init fast key\n");
+	DebugString("Init_Keys - Init fast key\n");
 	FastKey = ini.Get_PKey(true);
 }
 
@@ -429,6 +418,9 @@ extern "C" const CLSID CLSID_SpawnManagerClass, CLSID_SlaveManagerClass, CLSID_C
 void SchemeLibrary_Destroy(void);
 void Free_Mouse_Shapes(void);
 void Net2Shutdown_Network(void);
+void Free_Vocs(void);
+extern DynamicVectorClass<MixFileClass *> ExpandMix;
+extern DynamicVectorClass<MixFileClass *> ExpandYROMix;
 
 static bool RegisterClasses(void)
 {
@@ -536,7 +528,7 @@ static bool RegisterClasses(void)
 	REGISTER_CLASS(DriveLocomotionClass, CLSID_DriveLocomotion);
 	REGISTER_CLASS(JumpjetLocomotionClass, CLSID_JumpjetLocomotion);
 	REGISTER_CLASS(HoverLocomotionClass, CLSID_HoverLocomotion);
-	REGISTER_CLASS(RocketLocomotionClass, LocomotionClass::CLSIDs::Rocket);
+	REGISTER_CLASS(RocketLocomotionClass, CLSID_RocketLocomotion);
 	REGISTER_CLASS(TunnelLocomotionClass, CLSID_TunnelLocomotion);
 	REGISTER_CLASS(WalkLocomotionClass, CLSID_WalkLocomotion);
 	REGISTER_CLASS(DropPodLocomotionClass, CLSID_BallisticLocomotion);
@@ -568,12 +560,12 @@ static bool RegisterClasses(void)
 
 static void Read_Setup_Options(RawFileClass *config_file)
 {
-	INI_RA2MD.Load(*config_file, false, false);
-	Game::bVideoBackBuffer = INI_RA2MD.Get_Bool("Video", "VideoBackBuffer", true);
-	Debug_IngameModeChange = INI_RA2MD.Get_Bool("Video", "AllowModeToggle", false);
-	Options.ScreenWidth = INI_RA2MD.Get_Int("Video", "ScreenWidth", Options.ScreenWidth);
-	Options.ScreenHeight = INI_RA2MD.Get_Int("Video", "ScreenHeight", Options.ScreenHeight);
-	int socket = INI_RA2MD.Get_Int("Network", "Socket", 0);
+	RA2MDINI.Load(*config_file, false, false);
+	Game::bVideoBackBuffer = RA2MDINI.Get_Bool("Video", "VideoBackBuffer", true);
+	Debug_IngameModeChange = RA2MDINI.Get_Bool("Video", "AllowModeToggle", false);
+	Options.ScreenWidth = RA2MDINI.Get_Int("Video", "ScreenWidth", Options.ScreenWidth);
+	Options.ScreenHeight = RA2MDINI.Get_Int("Video", "ScreenHeight", Options.ScreenHeight);
+	int socket = RA2MDINI.Get_Int("Network", "Socket", 0);
 	if (socket > 0) {
 		socket += 0x4000;
 		if (socket >= 0x4000 && socket < 0x8000) {
@@ -583,7 +575,7 @@ static void Read_Setup_Options(RawFileClass *config_file)
 	char netbuf[INIClass::MAX_LINE_LENGTH];
 	memset(netbuf, 0, sizeof(netbuf));
 	char *netptr = netbuf;
-	bool found = INI_RA2MD.Get_String("Network", "DestNet", 0, netbuf, sizeof(netbuf)) != 0;
+	bool found = RA2MDINI.Get_String("Network", "DestNet", 0, netbuf, sizeof(netbuf)) != 0;
 	if (found && netptr != NULL && strlen(netbuf)) {
 		NetNumType net;
 		NetNodeType node;
@@ -608,6 +600,18 @@ static void Read_Setup_Options(RawFileClass *config_file)
 	}
 }
 
+extern const int SidebarWidth;
+namespace Powerups { extern bool Naval[19]; }
+int Get_Performance_Profile(void);
+extern "C" void __cdecl set_control_word(void);
+namespace CopyProtection { bool IsLauncherRunning(void); bool NotifyLauncher(void); }
+void __cdecl Start_Mouse_Thread(void);
+void __fastcall Mono_Window_Init(HINSTANCE, HWND, bool);
+void Planning_Reset(void);
+void FUN_0052CB80(void);
+int FUN_004C1600(void);
+int FUN_004C16A0(void);
+
 // FUNCTION: GAMEMD 0x006BB9A0
 int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int command_show)
 {
@@ -617,64 +621,64 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 	wchar_t buffer[512];
 	ProgramInstance = instance;
 	MainThread = (HANDLE)GetCurrentThreadId();
-	FUN_004068E0("%d-%d\n", 1660, sizeof(CrateData));
-	FUN_004068E0("%d-%d\n", 1661, sizeof(CrateShares));
-	FUN_004068E0("%d-%d\n", 1662, sizeof(CrateAnims));
-	FUN_004068E0("%d-%d\n", 1663, sizeof(Powerups::Naval));
-	FUN_004068E0("%d-%d\n", 1664, sizeof(Tactical));
-	FUN_004068E0("%d-%d\n", 1665, sizeof(AircraftClass));
-	FUN_004068E0("%d-%d\n", 1666, sizeof(AircraftTypeClass));
-	FUN_004068E0("%d-%d\n", 1667, sizeof(AITriggerTypeClass));
-	FUN_004068E0("%d-%d\n", 1668, sizeof(AnimClass));
-	FUN_004068E0("%d-%d\n", 1669, sizeof(AnimTypeClass));
-	FUN_004068E0("%d-%d\n", 1670, sizeof(BaseClass));
-	FUN_004068E0("%d-%d\n", 1671, sizeof(BuildingClass));
-	FUN_004068E0("%d-%d\n", 1672, sizeof(BuildingTypeClass));
-	FUN_004068E0("%d-%d\n", 1673, sizeof(BulletClass));
-	FUN_004068E0("%d-%d\n", 1674, sizeof(BulletTypeClass));
-	FUN_004068E0("%d-%d\n", 1675, sizeof(CellClass));
-	FUN_004068E0("%d-%d\n", 1676, sizeof(FactoryClass));
-	FUN_004068E0("%d-%d\n", 1677, sizeof(HouseClass));
-	FUN_004068E0("%d-%d\n", 1678, sizeof(HouseTypeClass));
-	FUN_004068E0("%d-%d\n", 1679, sizeof(InfantryClass));
-	FUN_004068E0("%d-%d\n", 1680, sizeof(InfantryTypeClass));
-	FUN_004068E0("%d-%d\n", 1681, sizeof(LayerClass));
-	FUN_004068E0("%d-%d\n", 1682, sizeof(MouseClass));
-	FUN_004068E0("%d-%d\n", 1683, sizeof(Tactical));
-	FUN_004068E0("%d-%d\n", 1684, sizeof(OverlayClass));
-	FUN_004068E0("%d-%d\n", 1685, sizeof(OverlayTypeClass));
-	FUN_004068E0("%d-%d\n", 1686, sizeof(SmudgeClass));
-	FUN_004068E0("%d-%d\n", 1687, sizeof(SmudgeTypeClass));
-	FUN_004068E0("%d-%d\n", 1688, sizeof(TaskForceClass));
-	FUN_004068E0("%d-%d\n", 1689, sizeof(TeamClass));
-	FUN_004068E0("%d-%d\n", 1690, sizeof(TeamTypeClass));
-	FUN_004068E0("%d-%d\n", 1691, sizeof(TerrainClass));
-	FUN_004068E0("%d-%d\n", 1692, sizeof(TerrainTypeClass));
-	FUN_004068E0("%d-%d\n", 1693, sizeof(TriggerClass));
-	FUN_004068E0("%d-%d\n", 1694, sizeof(TriggerTypeClass));
-	FUN_004068E0("%d-%d\n", 1695, sizeof(TagTypeClass));
-	FUN_004068E0("%d-%d\n", 1696, sizeof(TagClass));
-	FUN_004068E0("%d-%d\n", 1697, sizeof(UnitClass));
-	FUN_004068E0("%d-%d\n", 1698, sizeof(UnitTypeClass));
-	FUN_004068E0("%d-%d\n", 1699, sizeof(ScenarioClass));
-	FUN_004068E0("%d-%d\n", 1700, sizeof(SuperWeaponTypeClass));
-	FUN_004068E0("%d-%d\n", 1701, sizeof(SuperClass));
-	FUN_004068E0("%d-%d\n", 1702, sizeof(Ground));
-	FUN_004068E0("%d-%d\n", 1703, sizeof(RulesClass));
-	FUN_004068E0("%d-%d\n", 1704, sizeof(MissionControl));
-	FUN_004068E0("%d-%d\n", 1705, 1);
-	FUN_004068E0("%d-%d\n", 1706, sizeof(TechnoClass));
-	FUN_004068E0("%d-%d\n", 1707, sizeof(RadioClass));
-	FUN_004068E0("%d-%d\n", 1708, sizeof(MissionClass));
-	FUN_004068E0("%d-%d\n", 1709, 8);
-	FUN_004068E0("%d-%d\n", 1710, sizeof(StageClass));
-	FUN_004068E0("%d-%d\n", 1711, 4);
-	FUN_004068E0("%d-%d\n", 1712, 8);
-	FUN_004068E0("%d-%d\n", 1713, sizeof(StorageClass));
-	FUN_004068E0("%d-%d\n", 1714, sizeof(DelayTimerClass));
-	FUN_004068E0("%d-%d\n", 1715, sizeof(FacingClass));
+	DebugString("%d-%d\n", 1660, sizeof(CrateData));
+	DebugString("%d-%d\n", 1661, sizeof(CrateShares));
+	DebugString("%d-%d\n", 1662, sizeof(CrateAnims));
+	DebugString("%d-%d\n", 1663, sizeof(Powerups::Naval));
+	DebugString("%d-%d\n", 1664, sizeof(Tactical));
+	DebugString("%d-%d\n", 1665, sizeof(AircraftClass));
+	DebugString("%d-%d\n", 1666, sizeof(AircraftTypeClass));
+	DebugString("%d-%d\n", 1667, sizeof(AITriggerTypeClass));
+	DebugString("%d-%d\n", 1668, sizeof(AnimClass));
+	DebugString("%d-%d\n", 1669, sizeof(AnimTypeClass));
+	DebugString("%d-%d\n", 1670, sizeof(BaseClass));
+	DebugString("%d-%d\n", 1671, sizeof(BuildingClass));
+	DebugString("%d-%d\n", 1672, sizeof(BuildingTypeClass));
+	DebugString("%d-%d\n", 1673, sizeof(BulletClass));
+	DebugString("%d-%d\n", 1674, sizeof(BulletTypeClass));
+	DebugString("%d-%d\n", 1675, sizeof(CellClass));
+	DebugString("%d-%d\n", 1676, sizeof(FactoryClass));
+	DebugString("%d-%d\n", 1677, sizeof(HouseClass));
+	DebugString("%d-%d\n", 1678, sizeof(HouseTypeClass));
+	DebugString("%d-%d\n", 1679, sizeof(InfantryClass));
+	DebugString("%d-%d\n", 1680, sizeof(InfantryTypeClass));
+	DebugString("%d-%d\n", 1681, sizeof(LayerClass));
+	DebugString("%d-%d\n", 1682, sizeof(MouseClass));
+	DebugString("%d-%d\n", 1683, sizeof(Tactical));
+	DebugString("%d-%d\n", 1684, sizeof(OverlayClass));
+	DebugString("%d-%d\n", 1685, sizeof(OverlayTypeClass));
+	DebugString("%d-%d\n", 1686, sizeof(SmudgeClass));
+	DebugString("%d-%d\n", 1687, sizeof(SmudgeTypeClass));
+	DebugString("%d-%d\n", 1688, sizeof(TaskForceClass));
+	DebugString("%d-%d\n", 1689, sizeof(TeamClass));
+	DebugString("%d-%d\n", 1690, sizeof(TeamTypeClass));
+	DebugString("%d-%d\n", 1691, sizeof(TerrainClass));
+	DebugString("%d-%d\n", 1692, sizeof(TerrainTypeClass));
+	DebugString("%d-%d\n", 1693, sizeof(TriggerClass));
+	DebugString("%d-%d\n", 1694, sizeof(TriggerTypeClass));
+	DebugString("%d-%d\n", 1695, sizeof(TagTypeClass));
+	DebugString("%d-%d\n", 1696, sizeof(TagClass));
+	DebugString("%d-%d\n", 1697, sizeof(UnitClass));
+	DebugString("%d-%d\n", 1698, sizeof(UnitTypeClass));
+	DebugString("%d-%d\n", 1699, sizeof(ScenarioClass));
+	DebugString("%d-%d\n", 1700, sizeof(SuperWeaponTypeClass));
+	DebugString("%d-%d\n", 1701, sizeof(SuperClass));
+	DebugString("%d-%d\n", 1702, sizeof(Ground));
+	DebugString("%d-%d\n", 1703, sizeof(RulesClass));
+	DebugString("%d-%d\n", 1704, sizeof(MissionControl));
+	DebugString("%d-%d\n", 1705, 1);
+	DebugString("%d-%d\n", 1706, sizeof(TechnoClass));
+	DebugString("%d-%d\n", 1707, sizeof(RadioClass));
+	DebugString("%d-%d\n", 1708, sizeof(MissionClass));
+	DebugString("%d-%d\n", 1709, 8);
+	DebugString("%d-%d\n", 1710, sizeof(StageClass));
+	DebugString("%d-%d\n", 1711, 4);
+	DebugString("%d-%d\n", 1712, 8);
+	DebugString("%d-%d\n", 1713, sizeof(StorageClass));
+	DebugString("%d-%d\n", 1714, sizeof(DelayTimerClass));
+	DebugString("%d-%d\n", 1715, sizeof(FacingClass));
 	if (!CopyProtection::IsLauncherRunning()) {
-		FUN_004068E0("Launcher not running....Bail!\n");
+		DebugString("Launcher not running....Bail!\n");
 		return(EXIT_SUCCESS);
 	}
 	Unsorted::AppMutex = ::CreateMutex(NULL, FALSE, "29e3bb2a-2f36-11d3-a72c-0090272fa661");
@@ -688,16 +692,16 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 			CloseHandle(Unsorted::AppMutex);
 			Unsorted::AppMutex = NULL;
 		}
-		FUN_004068E0("TibSun is already running...Bail!\n");
+		DebugString("TibSun is already running...Bail!\n");
 		return(EXIT_SUCCESS);
 	} else {
-		FUN_004068E0("Create AppMutex okay.\n");
+		DebugString("Create AppMutex okay.\n");
 		do {
 			DAT_00B0BCE8 = ::OpenMutex(MUTEX_ALL_ACCESS, FALSE, "01AF9993-3492-11d3-8F6F-0060089C05B1");
 			if (DAT_00B0BCE8 != NULL) {
-				FUN_004068E0("Waiting for Autoplay to quit!\n");
+				DebugString("Waiting for Autoplay to quit!\n");
 				if (::WaitForSingleObject(DAT_00B0BCE8, 30000) == WAIT_FAILED) {
-					FUN_004068E0("Failed waiting for AutoPlayMutex\n");
+					DebugString("Failed waiting for AutoPlayMutex\n");
 					::CloseHandle(DAT_00B0BCE8);
 					DAT_00B0BCE8 = NULL;
 				}
@@ -709,11 +713,11 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 					DAT_00B0BCE8 = NULL;
 					Sleep(2500);
 				} else {
-					FUN_004068E0("Create AutoPlayMutex.\n");
+					DebugString("Create AutoPlayMutex.\n");
 				}
 			}
 		} while (DAT_00B0BCE8 == NULL);
-		FUN_004068E0("Got AutoPlayMutex okay.\n");
+		DebugString("Got AutoPlayMutex okay.\n");
 	}
 	_controlfp(_RC_CHOP, MCW_RC);
 	set_control_word();
@@ -749,7 +753,7 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 		if (RegisterClasses()) {
 			exit(EXIT_FAILURE);
 		}
-		FUN_004068E0("Init Encryption Keys.\n");
+		DebugString("Init Encryption Keys.\n");
 		Init_Keys();
 		DiskID cur_cd = CD::Get_Required_Disk();
 		CD::Set_Required_Disk(DISK_LOCAL);
@@ -833,10 +837,10 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 				}
 			}
 		}
-		if (DAT_00A8F784 && Audio_File_Init(1000, 102400)) {
-			if (DAT_00A8F784 == 1) {
+		if (AudioRecordingMode && Audio_File_Init(1000, 102400)) {
+			if (AudioRecordingMode == 1) {
 				Audio_File_Record("session.ipb");
-			} else if (DAT_00A8F784 == 2) {
+			} else if (AudioRecordingMode == 2) {
 				Audio_File_Open_Stream("session.ipb");
 			}
 		}
@@ -854,7 +858,7 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 			}
 		}
 		if (!CopyProtection::NotifyLauncher()) {
-			FUN_004068E0("Failed to notify launcher\n");
+			DebugString("Failed to notify launcher\n");
 			exit(EXIT_FAILURE);
 		}
 		for (;;) {
@@ -898,16 +902,16 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 		mouse->Hide_Mouse();
 		CDFileClass::Set_CD_Drive(CDList.Get_First_CD_Drive());
 		Get_Performance_Profile();
-		Special.IsFromInstall = INI_RA2MD.Get_Bool("Intro", "Play", true);
+		Special.IsFromInstall = RA2MDINI.Get_Bool("Intro", "Play", true);
 		WOLOptionsClass wolopt;
 		if (!wolopt.Is_Bit0_Clear() && !wolopt.Is_Bit2_Clear() && !wolopt.Is_Bit1_Clear()) {
 			Special.Bit3 = true;
 		}
 		if (Special.IsFromInstall == true) {
-			INI_RA2MD.Put_Bool("Intro", "Play", false);
+			RA2MDINI.Put_Bool("Intro", "Play", false);
 			cfile->Close();
 			cfile->Open();
-			INI_RA2MD.Save(*cfile, false);
+			RA2MDINI.Save(*cfile, false);
 		}
 		cfile->Close();
 		delete cfile;
@@ -915,7 +919,7 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 			Main_Game(argc, argv);
 		} else {
 			__try {
-				FUN_004068E0("Main_Game\n");
+				DebugString("Main_Game\n");
 				Main_Game(argc, argv);
 			} __except(Exception_Handler(GetExceptionCode(), GetExceptionInformation())) {}
 			SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&Top_Level_Exception_Filter);
@@ -952,63 +956,54 @@ int CALLBACK WinMain(HINSTANCE instance, HINSTANCE, char *command_line, int comm
 	return(retval);
 }
 
-extern DynamicVectorClass<VirtualObject *> DAT_00884D90;
-extern DynamicVectorClass<VirtualObject *> DAT_00884DC0;
-extern VirtualObject * DAT_0087F6CC;
-extern VirtualObject * DAT_0087F6D0;
-extern VirtualObject * DAT_00884DD8;
-extern VirtualObject * DAT_00884DDC;
-extern VirtualObject * DAT_00884DF8;
-extern VirtualObject * DAT_00884DFC;
-extern VirtualObject * DAT_00884E08;
-extern VirtualObject * DAT_00884E0C;
-extern VirtualObject * DAT_00884E10;
-extern VirtualObject * DAT_00884E14;
-extern VirtualObject * DAT_00884E18;
-extern VirtualObject * DAT_00884E1C;
-extern VirtualObject * DAT_00884E20;
-extern VirtualObject * DAT_00884E24;
-extern VirtualObject * DAT_00884E28;
-extern VirtualObject * DAT_00884E2C;
+#include "convert.h"
+extern ConvertClass * SidebarDrawer;
+extern ConvertClass * ObserverSidebarDrawer;
+extern MixFileClass * DAT_00884E08;
+extern MixFileClass * DAT_00884E0C;
+extern MixFileClass * DAT_00884E10;
+extern MixFileClass * DAT_00884E14;
+extern MixFileClass * DAT_00884E18;
+extern MixFileClass * DAT_00884E1C;
+extern MixFileClass * DAT_00884E20;
+extern MixFileClass * DAT_00884E24;
+extern MixFileClass * DAT_00884E28;
+extern MixFileClass * DAT_00884E2C;
+struct VirtualObject { virtual ~VirtualObject(); };
 extern VirtualObject * DAT_00884E30;
-extern VirtualObject * DAT_00884E34;
-extern VirtualObject * DAT_00884E38;
-extern VirtualObject * DAT_00884E3C;
-extern VirtualObject * DAT_00884E40;
-extern VirtualObject * DAT_00884E44;
-extern VirtualObject * DAT_00884E48;
-extern VirtualObject * DAT_00884E4C;
-extern VirtualObject * DAT_00884E50;
-extern VirtualObject * DAT_00884E54;
-extern VirtualObject * DAT_00884E58;
-extern VirtualObject * DAT_00884E5C;
-extern VirtualObject * DAT_00884E60;
-extern VirtualObject * DAT_00884E64;
-extern VirtualObject * DAT_00884E68;
+extern MixFileClass * DAT_00884E34;
+extern MixFileClass * DAT_00884E38;
+extern MixFileClass * DAT_00884E3C;
+extern MixFileClass * DAT_00884E40;
+extern MixFileClass * DAT_00884E44;
+extern MixFileClass * DAT_00884E48;
+extern MixFileClass * DAT_00884E4C;
+extern MixFileClass * DAT_00884E50;
+extern MixFileClass * DAT_00884E54;
+extern MixFileClass * DAT_00884E58;
+extern MixFileClass * DAT_00884E5C;
+extern MixFileClass * DAT_00884E60;
+extern MixFileClass * DAT_00884E64;
+extern MixFileClass * DAT_00884E68;
 extern VirtualObject * DAT_00884E6C;
-extern VirtualObject * DAT_00884E70;
-extern VirtualObject * DAT_00884E74;
-extern VirtualObject * DAT_00884E78;
-extern VirtualObject * DAT_00887320;
-extern VirtualObject * DAT_0089DDC0;
-extern VirtualObject * DAT_00B1D140;
-extern unsigned char * DAT_0089DDBC;
-extern HINSTANCE DAT_0089F974;
+extern MixFileClass * DAT_00884E70;
+extern MixFileClass * DAT_00884E74;
+extern MixFileClass * DAT_00884E78;
+#include "bsurface.h"
+extern BSurface * CloakingSurface;
+extern ConvertClass * EightBitDrawer;
+extern HINSTANCE LanguageResources;
 void Speech_Free_All(void);
-void FUN_00534450(void);
-void FUN_0069E180(void);
-void FUN_0069E210(void);
-void FUN_005FF800(void);
-void FUN_0053D550(void);
-void FUN_0065FD50(void);
-void FUN_006D0270(MouseClass *);
-void FUN_00626FF0(void);
-void FUN_00552AA0(void);
-void FUN_005BE940(void);
-void FUN_005DB6F0(void);
-void FUN_007513F0(void);
-void FUN_0047ADC0(void);
-void FUN_005DA720(void);
+void Delete_All_Objects(void);
+void SHPFreeAll(void);
+void SHPUnloadAll(void);
+
+
+void SchemeLibrary_Destroy(void);
+
+void Free_Mouse_Shapes(void);
+void Net2Shutdown_Network(void);
+void Shutdown_Network(void);
 void Audio_File_Shutdown(void);
 void FUN_007B86B0(void);
 
@@ -1039,9 +1034,9 @@ void __cdecl Prog_End(void)
 	}
 	ColorSchemes.Clear();
 
-	FUN_00534450();
-	FUN_0069E180();
-	FUN_0069E210();
+	Delete_All_Objects();
+	SHPFreeAll();
+	SHPUnloadAll();
 	MixFileClass::DestroyCache();
 
 	while (Movies.Count()) {
@@ -1059,15 +1054,15 @@ void __cdecl Prog_End(void)
 		delete RuleINI;
 		RuleINI = NULL;
 	}
-	INI_AI.Clear();
+	AIINI.Clear();
 	ArtINI.Clear();
-	INI_UIMD.Clear();
-	DAT_00887058.Clear();
-	INI_RA2MD.Clear();
-	INI_RA2MD.Clear();
+	UIMDINI.Clear();
+	EditorINI.Clear();
+	RA2MDINI.Clear();
+	RA2MDINI.Clear();
 
-	FUN_005FF800();
-	FUN_0053D550();
+	SpotLightClass::Clear_All();
+	IonBlastClass::Clear_All();
 	if (MouseCursor != NULL) {
 		delete MouseCursor;
 		MouseCursor = NULL;
@@ -1110,33 +1105,33 @@ void __cdecl Prog_End(void)
 		delete MouseDrawer;
 		MouseDrawer = NULL;
 	}
-	if (DAT_0087F6CC != NULL) {
-		delete DAT_0087F6CC;
-		DAT_0087F6CC = NULL;
+	if (SidebarDrawer != NULL) {
+		delete SidebarDrawer;
+		SidebarDrawer = NULL;
 	}
-	if (DAT_0087F6D0 != NULL) {
-		delete DAT_0087F6D0;
-		DAT_0087F6D0 = NULL;
+	if (ObserverSidebarDrawer != NULL) {
+		delete ObserverSidebarDrawer;
+		ObserverSidebarDrawer = NULL;
 	}
 	if (CameoDrawer != NULL) {
 		delete CameoDrawer;
 		CameoDrawer = NULL;
 	}
-	if (DAT_00B1D140 != NULL) {
-		delete DAT_00B1D140;
-		DAT_00B1D140 = NULL;
+	if (EightBitDrawer != NULL) {
+		delete EightBitDrawer;
+		EightBitDrawer = NULL;
 	}
 	if (EightBitSurface != NULL) {
 		delete EightBitSurface;
 		EightBitSurface = NULL;
 	}
-	if (DAT_0089DDC0 != NULL) {
-		delete DAT_0089DDC0;
-		DAT_0089DDC0 = NULL;
+	if (CloakingSurface != NULL) {
+		delete CloakingSurface;
+		CloakingSurface = NULL;
 	}
-	if (DAT_0089DDBC != NULL) {
-		delete DAT_0089DDBC;
-		DAT_0089DDBC = NULL;
+	if (BuildingTypeClass::BuildingZShape != NULL) {
+		delete (unsigned char *)BuildingTypeClass::BuildingZShape;
+		BuildingTypeClass::BuildingZShape = NULL;
 	}
 
 	Map.Shutdown();
@@ -1202,9 +1197,9 @@ void __cdecl Prog_End(void)
 		delete SlopeZShapes[3];
 		SlopeZShapes[3] = NULL;
 	}
-	if (DAT_00887320 != NULL) {
-		delete DAT_00887320;
-		DAT_00887320 = NULL;
+	if (PreviewSurface != NULL) {
+		delete PreviewSurface;
+		PreviewSurface = NULL;
 	}
 	if (DAT_00884E2C != NULL) {
 		delete DAT_00884E2C;
@@ -1234,9 +1229,9 @@ void __cdecl Prog_End(void)
 		delete DAT_00884E40;
 		DAT_00884E40 = NULL;
 	}
-	while (DAT_00884D90.Count() > 0) {
-		delete DAT_00884D90[0];
-		DAT_00884D90.Delete_Index(0);
+	while (ExpandMix.Count() > 0) {
+		delete ExpandMix[0];
+		ExpandMix.Delete_Index(0);
 	}
 	if (DAT_00884E4C != NULL) {
 		delete DAT_00884E4C;
@@ -1270,9 +1265,9 @@ void __cdecl Prog_End(void)
 		delete DAT_00884E6C;
 		DAT_00884E6C = NULL;
 	}
-	while (DAT_00884DC0.Count() > 0) {
-		delete DAT_00884DC0[0];
-		DAT_00884DC0.Delete_Index(0);
+	while (ExpandYROMix.Count() > 0) {
+		delete ExpandYROMix[0];
+		ExpandYROMix.Delete_Index(0);
 	}
 	if (DAT_00884E64 != NULL) {
 		delete DAT_00884E64;
@@ -1282,13 +1277,13 @@ void __cdecl Prog_End(void)
 		delete DAT_00884E60;
 		DAT_00884E60 = NULL;
 	}
-	if (DAT_00884DDC != NULL) {
-		delete DAT_00884DDC;
-		DAT_00884DDC = NULL;
+	if (MultiMix != NULL) {
+		delete MultiMix;
+		MultiMix = NULL;
 	}
-	if (DAT_00884DD8 != NULL) {
-		delete DAT_00884DD8;
-		DAT_00884DD8 = NULL;
+	if (MultiMDMix != NULL) {
+		delete MultiMDMix;
+		MultiMDMix = NULL;
 	}
 	if (DAT_00884E74 != NULL) {
 		delete DAT_00884E74;
@@ -1324,28 +1319,28 @@ void __cdecl Prog_End(void)
 		TacticalMap = NULL;
 	}
 
-	FUN_0065FD50();
-	FUN_006D0270(&Map);
-	FUN_00626FF0();
+	RadarEventClass::Clear();
+	Map.TabClass::DisposeOfArt();
+	SchemeLibrary_Destroy();
 	Mono_Window_Shutdown();
 	FUN_005F77F0();
 	FUN_0060D440();
 	Planning_Shutdown();
 	FUN_0072AC40();
 	FUN_00730970();
-	FUN_00552AA0();
-	FUN_005BE940();
-	FUN_005DB6F0();
-	FUN_007513F0();
+	LoadProgressMgr::Destroy();
+	Free_Mouse_Shapes();
+	Net2Shutdown_Network();
+	Free_Vocs();
 	Speech_Free_All();
-	FUN_0047ADC0();
+	CDFileClass::Clear_Search_Drives();
 
 	if (Keyboard != NULL) {
 		delete Keyboard;
 		Keyboard = NULL;
 	}
 
-	FUN_005DA720();
+	Shutdown_Network();
 
 	if (DAT_00A83DB8 != NULL) {
 		delete DAT_00A83DB8;
@@ -1367,8 +1362,8 @@ void __cdecl Prog_End(void)
 
 	RevokeActiveObject(DAT_00B0BCEC, NULL);
 
-	if (DAT_0089F974 != NULL) {
-		FreeLibrary(DAT_0089F974);
+	if (LanguageResources != NULL) {
+		FreeLibrary(LanguageResources);
 	}
 	if (DAT_00B0BCE8 != NULL) {
 		CloseHandle(DAT_00B0BCE8);
@@ -1392,6 +1387,9 @@ void Exit_Process(int code)
 {
 	exit(code);
 }
+
+ShapeSet const * DAT_00B0BCF0;
+bool DAT_00B0BCF4;
 
 // FUNCTION: GAMEMD 0x006BEC60
 void Emergency_Exit(void)
@@ -1424,7 +1422,7 @@ void Emergency_Exit(void)
 
 	if (DAT_00B0BCF4) {
 		if (DAT_00B0BCF0) {
-			delete [] DAT_00B0BCF0;
+			delete [] reinterpret_cast<SHPReference const *>(DAT_00B0BCF0);
 		}
 		DAT_00B0BCF4 = false;
 	}
@@ -1442,7 +1440,6 @@ void Emergency_Exit(void)
 // ?ID@?$DynamicVectorClass@K@@UAEHPBK@Z
 // TEMPLATE: GAMEMD 0x006BEDA0
 // ?GetItem@?$VectorClass@K@@UBEKH@Z
-template class DynamicVectorClass<DWORD>;
 
 // TEMPLATE: GAMEMD 0x006BEE40
 // ??0?$TClassFactory@VCStreamClass@@@@QAE@XZ
@@ -1456,7 +1453,6 @@ template class DynamicVectorClass<DWORD>;
 // ?CreateInstance@?$TClassFactory@VCStreamClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BEF90
 // ?LockServer@?$TClassFactory@VCStreamClass@@@@UAGJH@Z
-template class TClassFactory<CStreamClass>;
 
 // TEMPLATE: GAMEMD 0x006BEFC0
 // ??0?$TClassFactory@VWaveClass@@@@QAE@XZ
@@ -1470,7 +1466,6 @@ template class TClassFactory<CStreamClass>;
 // ?CreateInstance@?$TClassFactory@VWaveClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF110
 // ?LockServer@?$TClassFactory@VWaveClass@@@@UAGJH@Z
-template class TClassFactory<WaveClass>;
 
 // TEMPLATE: GAMEMD 0x006BF140
 // ??0?$TClassFactory@VTerrainTypeClass@@@@QAE@XZ
@@ -1484,7 +1479,6 @@ template class TClassFactory<WaveClass>;
 // ?CreateInstance@?$TClassFactory@VTerrainTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF290
 // ?LockServer@?$TClassFactory@VTerrainTypeClass@@@@UAGJH@Z
-template class TClassFactory<TerrainTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006BF2C0
 // ??0?$TClassFactory@VTerrainClass@@@@QAE@XZ
@@ -1498,7 +1492,6 @@ template class TClassFactory<TerrainTypeClass>;
 // ?CreateInstance@?$TClassFactory@VTerrainClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF410
 // ?LockServer@?$TClassFactory@VTerrainClass@@@@UAGJH@Z
-template class TClassFactory<TerrainClass>;
 
 // TEMPLATE: GAMEMD 0x006BF440
 // ??0?$TClassFactory@VSuperWeaponTypeClass@@@@QAE@XZ
@@ -1512,7 +1505,6 @@ template class TClassFactory<TerrainClass>;
 // ?CreateInstance@?$TClassFactory@VSuperWeaponTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF590
 // ?LockServer@?$TClassFactory@VSuperWeaponTypeClass@@@@UAGJH@Z
-template class TClassFactory<SuperWeaponTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006BF5C0
 // ??0?$TClassFactory@VSuperClass@@@@QAE@XZ
@@ -1526,7 +1518,6 @@ template class TClassFactory<SuperWeaponTypeClass>;
 // ?CreateInstance@?$TClassFactory@VSuperClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF710
 // ?LockServer@?$TClassFactory@VSuperClass@@@@UAGJH@Z
-template class TClassFactory<SuperClass>;
 
 // TEMPLATE: GAMEMD 0x006BF740
 // ??0?$TClassFactory@VTactical@@@@QAE@XZ
@@ -1540,7 +1531,6 @@ template class TClassFactory<SuperClass>;
 // ?CreateInstance@?$TClassFactory@VTactical@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BF890
 // ?LockServer@?$TClassFactory@VTactical@@@@UAGJH@Z
-template class TClassFactory<Tactical>;
 
 // TEMPLATE: GAMEMD 0x006BF8C0
 // ??0?$TClassFactory@VCellClass@@@@QAE@XZ
@@ -1554,7 +1544,6 @@ template class TClassFactory<Tactical>;
 // ?CreateInstance@?$TClassFactory@VCellClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BFA10
 // ?LockServer@?$TClassFactory@VCellClass@@@@UAGJH@Z
-template class TClassFactory<CellClass>;
 
 // TEMPLATE: GAMEMD 0x006BFA40
 // ??0?$TClassFactory@VEMPulseClass@@@@QAE@XZ
@@ -1568,7 +1557,6 @@ template class TClassFactory<CellClass>;
 // ?CreateInstance@?$TClassFactory@VEMPulseClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BFB90
 // ?LockServer@?$TClassFactory@VEMPulseClass@@@@UAGJH@Z
-template class TClassFactory<EMPulseClass>;
 
 // TEMPLATE: GAMEMD 0x006BFBC0
 // ??0?$TClassFactory@VLightSourceClass@@@@QAE@XZ
@@ -1582,7 +1570,6 @@ template class TClassFactory<EMPulseClass>;
 // ?CreateInstance@?$TClassFactory@VLightSourceClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BFD10
 // ?LockServer@?$TClassFactory@VLightSourceClass@@@@UAGJH@Z
-template class TClassFactory<LightSourceClass>;
 
 // TEMPLATE: GAMEMD 0x006BFD40
 // ??0?$TClassFactory@VSideClass@@@@QAE@XZ
@@ -1596,7 +1583,6 @@ template class TClassFactory<LightSourceClass>;
 // ?CreateInstance@?$TClassFactory@VSideClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006BFE90
 // ?LockServer@?$TClassFactory@VSideClass@@@@UAGJH@Z
-template class TClassFactory<SideClass>;
 
 // TEMPLATE: GAMEMD 0x006BFEC0
 // ??0?$TClassFactory@VTiberiumClass@@@@QAE@XZ
@@ -1610,7 +1596,6 @@ template class TClassFactory<SideClass>;
 // ?CreateInstance@?$TClassFactory@VTiberiumClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0010
 // ?LockServer@?$TClassFactory@VTiberiumClass@@@@UAGJH@Z
-template class TClassFactory<TiberiumClass>;
 
 // TEMPLATE: GAMEMD 0x006C0040
 // ??0?$TClassFactory@VTubeClass@@@@QAE@XZ
@@ -1624,7 +1609,6 @@ template class TClassFactory<TiberiumClass>;
 // ?CreateInstance@?$TClassFactory@VTubeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0190
 // ?LockServer@?$TClassFactory@VTubeClass@@@@UAGJH@Z
-template class TClassFactory<TubeClass>;
 
 // TEMPLATE: GAMEMD 0x006C01C0
 // ??0?$TClassFactory@VCampaignClass@@@@QAE@XZ
@@ -1638,7 +1622,6 @@ template class TClassFactory<TubeClass>;
 // ?CreateInstance@?$TClassFactory@VCampaignClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0310
 // ?LockServer@?$TClassFactory@VCampaignClass@@@@UAGJH@Z
-template class TClassFactory<CampaignClass>;
 
 // TEMPLATE: GAMEMD 0x006C0340
 // ??0?$TClassFactory@VBuildingLightClass@@@@QAE@XZ
@@ -1652,11 +1635,9 @@ template class TClassFactory<CampaignClass>;
 // ?CreateInstance@?$TClassFactory@VBuildingLightClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0490
 // ?LockServer@?$TClassFactory@VBuildingLightClass@@@@UAGJH@Z
-template class TClassFactory<BuildingLightClass>;
 
 // TEMPLATE: GAMEMD 0x006BEDB0
 // ?CreateInstance@?$_com_ptr_t@V?$_com_IIID@UIUnknown@@$1?_GUID_00000000_0000_0000_c000_000000000046@@3U__s_GUID@@A@@@@QAEJABU_GUID@@PAUIUnknown@@K@Z
-template class _com_ptr_t<_com_IIID<IUnknown, &__uuidof(IUnknown)> >;
 
 // TEMPLATE: GAMEMD 0x006C04C0
 // ??0?$TClassFactory@VWaypointPathClass@@@@QAE@XZ
@@ -1670,7 +1651,6 @@ template class _com_ptr_t<_com_IIID<IUnknown, &__uuidof(IUnknown)> >;
 // ?CreateInstance@?$TClassFactory@VWaypointPathClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0610
 // ?LockServer@?$TClassFactory@VWaypointPathClass@@@@UAGJH@Z
-template class TClassFactory<WaypointPathClass>;
 
 // TEMPLATE: GAMEMD 0x006C0640
 // ??0?$TClassFactory@VTemporalClass@@@@QAE@XZ
@@ -1684,7 +1664,6 @@ template class TClassFactory<WaypointPathClass>;
 // ?CreateInstance@?$TClassFactory@VTemporalClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0790
 // ?LockServer@?$TClassFactory@VTemporalClass@@@@UAGJH@Z
-template class TClassFactory<TemporalClass>;
 
 // TEMPLATE: GAMEMD 0x006C07C0
 // ??0?$TClassFactory@VAirstrikeClass@@@@QAE@XZ
@@ -1698,7 +1677,6 @@ template class TClassFactory<TemporalClass>;
 // ?CreateInstance@?$TClassFactory@VAirstrikeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0910
 // ?LockServer@?$TClassFactory@VAirstrikeClass@@@@UAGJH@Z
-template class TClassFactory<AirstrikeClass>;
 
 // TEMPLATE: GAMEMD 0x006C0940
 // ??0?$TClassFactory@VSpawnManagerClass@@@@QAE@XZ
@@ -1712,7 +1690,6 @@ template class TClassFactory<AirstrikeClass>;
 // ?CreateInstance@?$TClassFactory@VSpawnManagerClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0A90
 // ?LockServer@?$TClassFactory@VSpawnManagerClass@@@@UAGJH@Z
-template class TClassFactory<SpawnManagerClass>;
 
 // TEMPLATE: GAMEMD 0x006C0AC0
 // ??0?$TClassFactory@VSlaveManagerClass@@@@QAE@XZ
@@ -1726,7 +1703,6 @@ template class TClassFactory<SpawnManagerClass>;
 // ?CreateInstance@?$TClassFactory@VSlaveManagerClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0C10
 // ?LockServer@?$TClassFactory@VSlaveManagerClass@@@@UAGJH@Z
-template class TClassFactory<SlaveManagerClass>;
 
 // TEMPLATE: GAMEMD 0x006C0C40
 // ??0?$TClassFactory@VCaptureManagerClass@@@@QAE@XZ
@@ -1740,7 +1716,6 @@ template class TClassFactory<SlaveManagerClass>;
 // ?CreateInstance@?$TClassFactory@VCaptureManagerClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0D90
 // ?LockServer@?$TClassFactory@VCaptureManagerClass@@@@UAGJH@Z
-template class TClassFactory<CaptureManagerClass>;
 
 // TEMPLATE: GAMEMD 0x006C0DC0
 // ??0?$TClassFactory@VDiskLaserClass@@@@QAE@XZ
@@ -1754,7 +1729,6 @@ template class TClassFactory<CaptureManagerClass>;
 // ?CreateInstance@?$TClassFactory@VDiskLaserClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C0F10
 // ?LockServer@?$TClassFactory@VDiskLaserClass@@@@UAGJH@Z
-template class TClassFactory<DiskLaserClass>;
 
 // TEMPLATE: GAMEMD 0x006C0F40
 // ??0?$TClassFactory@VParasiteClass@@@@QAE@XZ
@@ -1768,7 +1742,6 @@ template class TClassFactory<DiskLaserClass>;
 // ?CreateInstance@?$TClassFactory@VParasiteClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1090
 // ?LockServer@?$TClassFactory@VParasiteClass@@@@UAGJH@Z
-template class TClassFactory<ParasiteClass>;
 
 // TEMPLATE: GAMEMD 0x006C10C0
 // ??0?$TClassFactory@VBombClass@@@@QAE@XZ
@@ -1782,7 +1755,6 @@ template class TClassFactory<ParasiteClass>;
 // ?CreateInstance@?$TClassFactory@VBombClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1210
 // ?LockServer@?$TClassFactory@VBombClass@@@@UAGJH@Z
-template class TClassFactory<BombClass>;
 
 // TEMPLATE: GAMEMD 0x006C1240
 // ??0?$TClassFactory@VRadSiteClass@@@@QAE@XZ
@@ -1796,7 +1768,6 @@ template class TClassFactory<BombClass>;
 // ?CreateInstance@?$TClassFactory@VRadSiteClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1390
 // ?LockServer@?$TClassFactory@VRadSiteClass@@@@UAGJH@Z
-template class TClassFactory<RadSiteClass>;
 
 // TEMPLATE: GAMEMD 0x006C13C0
 // ??0?$TClassFactory@VTEventClass@@@@QAE@XZ
@@ -1810,7 +1781,6 @@ template class TClassFactory<RadSiteClass>;
 // ?CreateInstance@?$TClassFactory@VTEventClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1510
 // ?LockServer@?$TClassFactory@VTEventClass@@@@UAGJH@Z
-template class TClassFactory<TEventClass>;
 
 // TEMPLATE: GAMEMD 0x006C1540
 // ??0?$TClassFactory@VVoxelAnimTypeClass@@@@QAE@XZ
@@ -1824,7 +1794,6 @@ template class TClassFactory<TEventClass>;
 // ?CreateInstance@?$TClassFactory@VVoxelAnimTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1690
 // ?LockServer@?$TClassFactory@VVoxelAnimTypeClass@@@@UAGJH@Z
-template class TClassFactory<VoxelAnimTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C16C0
 // ??0?$TClassFactory@VVoxelAnimClass@@@@QAE@XZ
@@ -1838,7 +1807,6 @@ template class TClassFactory<VoxelAnimTypeClass>;
 // ?CreateInstance@?$TClassFactory@VVoxelAnimClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1810
 // ?LockServer@?$TClassFactory@VVoxelAnimClass@@@@UAGJH@Z
-template class TClassFactory<VoxelAnimClass>;
 
 // TEMPLATE: GAMEMD 0x006C1840
 // ??0?$TClassFactory@VTActionClass@@@@QAE@XZ
@@ -1852,7 +1820,6 @@ template class TClassFactory<VoxelAnimClass>;
 // ?CreateInstance@?$TClassFactory@VTActionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1990
 // ?LockServer@?$TClassFactory@VTActionClass@@@@UAGJH@Z
-template class TClassFactory<TActionClass>;
 
 // TEMPLATE: GAMEMD 0x006C19C0
 // ??0?$TClassFactory@VTriggerClass@@@@QAE@XZ
@@ -1866,7 +1833,6 @@ template class TClassFactory<TActionClass>;
 // ?CreateInstance@?$TClassFactory@VTriggerClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1B10
 // ?LockServer@?$TClassFactory@VTriggerClass@@@@UAGJH@Z
-template class TClassFactory<TriggerClass>;
 
 // TEMPLATE: GAMEMD 0x006C1B40
 // ??0?$TClassFactory@VTriggerTypeClass@@@@QAE@XZ
@@ -1880,7 +1846,6 @@ template class TClassFactory<TriggerClass>;
 // ?CreateInstance@?$TClassFactory@VTriggerTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1C90
 // ?LockServer@?$TClassFactory@VTriggerTypeClass@@@@UAGJH@Z
-template class TClassFactory<TriggerTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C1CC0
 // ??0?$TClassFactory@VScriptClass@@@@QAE@XZ
@@ -1894,7 +1859,6 @@ template class TClassFactory<TriggerTypeClass>;
 // ?CreateInstance@?$TClassFactory@VScriptClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1E10
 // ?LockServer@?$TClassFactory@VScriptClass@@@@UAGJH@Z
-template class TClassFactory<ScriptClass>;
 
 // TEMPLATE: GAMEMD 0x006C1E40
 // ??0?$TClassFactory@VScriptTypeClass@@@@QAE@XZ
@@ -1908,7 +1872,6 @@ template class TClassFactory<ScriptClass>;
 // ?CreateInstance@?$TClassFactory@VScriptTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C1F90
 // ?LockServer@?$TClassFactory@VScriptTypeClass@@@@UAGJH@Z
-template class TClassFactory<ScriptTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C1FC0
 // ??0?$TClassFactory@VTagClass@@@@QAE@XZ
@@ -1922,7 +1885,6 @@ template class TClassFactory<ScriptTypeClass>;
 // ?CreateInstance@?$TClassFactory@VTagClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2110
 // ?LockServer@?$TClassFactory@VTagClass@@@@UAGJH@Z
-template class TClassFactory<TagClass>;
 
 // TEMPLATE: GAMEMD 0x006C2140
 // ??0?$TClassFactory@VTagTypeClass@@@@QAE@XZ
@@ -1936,7 +1898,6 @@ template class TClassFactory<TagClass>;
 // ?CreateInstance@?$TClassFactory@VTagTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2290
 // ?LockServer@?$TClassFactory@VTagTypeClass@@@@UAGJH@Z
-template class TClassFactory<TagTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C22C0
 // ??0?$TClassFactory@VTeamClass@@@@QAE@XZ
@@ -1950,7 +1911,6 @@ template class TClassFactory<TagTypeClass>;
 // ?CreateInstance@?$TClassFactory@VTeamClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2410
 // ?LockServer@?$TClassFactory@VTeamClass@@@@UAGJH@Z
-template class TClassFactory<TeamClass>;
 
 // TEMPLATE: GAMEMD 0x006C2440
 // ??0?$TClassFactory@VTeamTypeClass@@@@QAE@XZ
@@ -1964,7 +1924,6 @@ template class TClassFactory<TeamClass>;
 // ?CreateInstance@?$TClassFactory@VTeamTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2590
 // ?LockServer@?$TClassFactory@VTeamTypeClass@@@@UAGJH@Z
-template class TClassFactory<TeamTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C25C0
 // ??0?$TClassFactory@VTaskForceClass@@@@QAE@XZ
@@ -1978,7 +1937,6 @@ template class TClassFactory<TeamTypeClass>;
 // ?CreateInstance@?$TClassFactory@VTaskForceClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2710
 // ?LockServer@?$TClassFactory@VTaskForceClass@@@@UAGJH@Z
-template class TClassFactory<TaskForceClass>;
 
 // TEMPLATE: GAMEMD 0x006C2740
 // ??0?$TClassFactory@VUnitTypeClass@@@@QAE@XZ
@@ -1992,7 +1950,6 @@ template class TClassFactory<TaskForceClass>;
 // ?CreateInstance@?$TClassFactory@VUnitTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2890
 // ?LockServer@?$TClassFactory@VUnitTypeClass@@@@UAGJH@Z
-template class TClassFactory<UnitTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C28C0
 // ??0?$TClassFactory@VBuildingTypeClass@@@@QAE@XZ
@@ -2006,7 +1963,6 @@ template class TClassFactory<UnitTypeClass>;
 // ?CreateInstance@?$TClassFactory@VBuildingTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2A10
 // ?LockServer@?$TClassFactory@VBuildingTypeClass@@@@UAGJH@Z
-template class TClassFactory<BuildingTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C2A40
 // ??0?$TClassFactory@VAircraftTypeClass@@@@QAE@XZ
@@ -2020,7 +1976,6 @@ template class TClassFactory<BuildingTypeClass>;
 // ?CreateInstance@?$TClassFactory@VAircraftTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2B90
 // ?LockServer@?$TClassFactory@VAircraftTypeClass@@@@UAGJH@Z
-template class TClassFactory<AircraftTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C2BC0
 // ??0?$TClassFactory@VInfantryTypeClass@@@@QAE@XZ
@@ -2034,7 +1989,6 @@ template class TClassFactory<AircraftTypeClass>;
 // ?CreateInstance@?$TClassFactory@VInfantryTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2D10
 // ?LockServer@?$TClassFactory@VInfantryTypeClass@@@@UAGJH@Z
-template class TClassFactory<InfantryTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C2D40
 // ??0?$TClassFactory@VBulletTypeClass@@@@QAE@XZ
@@ -2048,7 +2002,6 @@ template class TClassFactory<InfantryTypeClass>;
 // ?CreateInstance@?$TClassFactory@VBulletTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C2E90
 // ?LockServer@?$TClassFactory@VBulletTypeClass@@@@UAGJH@Z
-template class TClassFactory<BulletTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C2EC0
 // ??0?$TClassFactory@VIsometricTileTypeClass@@@@QAE@XZ
@@ -2062,7 +2015,6 @@ template class TClassFactory<BulletTypeClass>;
 // ?CreateInstance@?$TClassFactory@VIsometricTileTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3010
 // ?LockServer@?$TClassFactory@VIsometricTileTypeClass@@@@UAGJH@Z
-template class TClassFactory<IsometricTileTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C3040
 // ??0?$TClassFactory@VOverlayTypeClass@@@@QAE@XZ
@@ -2076,7 +2028,6 @@ template class TClassFactory<IsometricTileTypeClass>;
 // ?CreateInstance@?$TClassFactory@VOverlayTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3190
 // ?LockServer@?$TClassFactory@VOverlayTypeClass@@@@UAGJH@Z
-template class TClassFactory<OverlayTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C31C0
 // ??0?$TClassFactory@VSmudgeTypeClass@@@@QAE@XZ
@@ -2090,7 +2041,6 @@ template class TClassFactory<OverlayTypeClass>;
 // ?CreateInstance@?$TClassFactory@VSmudgeTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3310
 // ?LockServer@?$TClassFactory@VSmudgeTypeClass@@@@UAGJH@Z
-template class TClassFactory<SmudgeTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C3340
 // ??0?$TClassFactory@VUnitClass@@@@QAE@XZ
@@ -2104,7 +2054,6 @@ template class TClassFactory<SmudgeTypeClass>;
 // ?CreateInstance@?$TClassFactory@VUnitClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3490
 // ?LockServer@?$TClassFactory@VUnitClass@@@@UAGJH@Z
-template class TClassFactory<UnitClass>;
 
 // TEMPLATE: GAMEMD 0x006C34C0
 // ??0?$TClassFactory@VBuildingClass@@@@QAE@XZ
@@ -2118,7 +2067,6 @@ template class TClassFactory<UnitClass>;
 // ?CreateInstance@?$TClassFactory@VBuildingClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3610
 // ?LockServer@?$TClassFactory@VBuildingClass@@@@UAGJH@Z
-template class TClassFactory<BuildingClass>;
 
 // TEMPLATE: GAMEMD 0x006C3640
 // ??0?$TClassFactory@VAircraftClass@@@@QAE@XZ
@@ -2132,7 +2080,6 @@ template class TClassFactory<BuildingClass>;
 // ?CreateInstance@?$TClassFactory@VAircraftClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3790
 // ?LockServer@?$TClassFactory@VAircraftClass@@@@UAGJH@Z
-template class TClassFactory<AircraftClass>;
 
 // TEMPLATE: GAMEMD 0x006C37C0
 // ??0?$TClassFactory@VInfantryClass@@@@QAE@XZ
@@ -2146,7 +2093,6 @@ template class TClassFactory<AircraftClass>;
 // ?CreateInstance@?$TClassFactory@VInfantryClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3910
 // ?LockServer@?$TClassFactory@VInfantryClass@@@@UAGJH@Z
-template class TClassFactory<InfantryClass>;
 
 // TEMPLATE: GAMEMD 0x006C3940
 // ??0?$TClassFactory@VAnimClass@@@@QAE@XZ
@@ -2160,7 +2106,6 @@ template class TClassFactory<InfantryClass>;
 // ?CreateInstance@?$TClassFactory@VAnimClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3A90
 // ?LockServer@?$TClassFactory@VAnimClass@@@@UAGJH@Z
-template class TClassFactory<AnimClass>;
 
 // TEMPLATE: GAMEMD 0x006C3AC0
 // ??0?$TClassFactory@VAnimTypeClass@@@@QAE@XZ
@@ -2174,7 +2119,6 @@ template class TClassFactory<AnimClass>;
 // ?CreateInstance@?$TClassFactory@VAnimTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3C10
 // ?LockServer@?$TClassFactory@VAnimTypeClass@@@@UAGJH@Z
-template class TClassFactory<AnimTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C3C40
 // ??0?$TClassFactory@VHouseTypeClass@@@@QAE@XZ
@@ -2188,7 +2132,6 @@ template class TClassFactory<AnimTypeClass>;
 // ?CreateInstance@?$TClassFactory@VHouseTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3D90
 // ?LockServer@?$TClassFactory@VHouseTypeClass@@@@UAGJH@Z
-template class TClassFactory<HouseTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C3DC0
 // ??0?$TClassFactory@VHouseClass@@@@QAE@XZ
@@ -2202,7 +2145,6 @@ template class TClassFactory<HouseTypeClass>;
 // ?CreateInstance@?$TClassFactory@VHouseClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C3F10
 // ?LockServer@?$TClassFactory@VHouseClass@@@@UAGJH@Z
-template class TClassFactory<HouseClass>;
 
 // TEMPLATE: GAMEMD 0x006C3F40
 // ??0?$TClassFactory@VDriveLocomotionClass@@@@QAE@XZ
@@ -2216,7 +2158,6 @@ template class TClassFactory<HouseClass>;
 // ?CreateInstance@?$TClassFactory@VDriveLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4090
 // ?LockServer@?$TClassFactory@VDriveLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<DriveLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C40C0
 // ??0?$TClassFactory@VJumpjetLocomotionClass@@@@QAE@XZ
@@ -2230,7 +2171,6 @@ template class TClassFactory<DriveLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VJumpjetLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4210
 // ?LockServer@?$TClassFactory@VJumpjetLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<JumpjetLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4240
 // ??0?$TClassFactory@VHoverLocomotionClass@@@@QAE@XZ
@@ -2244,7 +2184,6 @@ template class TClassFactory<JumpjetLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VHoverLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4390
 // ?LockServer@?$TClassFactory@VHoverLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<HoverLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C43C0
 // ??0?$TClassFactory@VRocketLocomotionClass@@@@QAE@XZ
@@ -2258,7 +2197,6 @@ template class TClassFactory<HoverLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VRocketLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4510
 // ?LockServer@?$TClassFactory@VRocketLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<RocketLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4540
 // ??0?$TClassFactory@VTunnelLocomotionClass@@@@QAE@XZ
@@ -2272,7 +2210,6 @@ template class TClassFactory<RocketLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VTunnelLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4690
 // ?LockServer@?$TClassFactory@VTunnelLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<TunnelLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C46C0
 // ??0?$TClassFactory@VWalkLocomotionClass@@@@QAE@XZ
@@ -2286,7 +2223,6 @@ template class TClassFactory<TunnelLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VWalkLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4810
 // ?LockServer@?$TClassFactory@VWalkLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<WalkLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4840
 // ??0?$TClassFactory@VDropPodLocomotionClass@@@@QAE@XZ
@@ -2300,7 +2236,6 @@ template class TClassFactory<WalkLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VDropPodLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4990
 // ?LockServer@?$TClassFactory@VDropPodLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<DropPodLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C49C0
 // ??0?$TClassFactory@VFlyLocomotionClass@@@@QAE@XZ
@@ -2314,7 +2249,6 @@ template class TClassFactory<DropPodLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VFlyLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4B10
 // ?LockServer@?$TClassFactory@VFlyLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<FlyLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4B40
 // ??0?$TClassFactory@VTeleportLocomotionClass@@@@QAE@XZ
@@ -2328,7 +2262,6 @@ template class TClassFactory<FlyLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VTeleportLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4C90
 // ?LockServer@?$TClassFactory@VTeleportLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<TeleportLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4CC0
 // ??0?$TClassFactory@VMechLocomotionClass@@@@QAE@XZ
@@ -2342,7 +2275,6 @@ template class TClassFactory<TeleportLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VMechLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4E10
 // ?LockServer@?$TClassFactory@VMechLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<MechLocomotionClass>;
 
 #include "ship.h"
 
@@ -2358,7 +2290,6 @@ template class TClassFactory<MechLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VShipLocomotionClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C4F90
 // ?LockServer@?$TClassFactory@VShipLocomotionClass@@@@UAGJH@Z
-template class TClassFactory<ShipLocomotionClass>;
 
 // TEMPLATE: GAMEMD 0x006C4FC0
 // ??0?$TClassFactory@VBulletClass@@@@QAE@XZ
@@ -2372,7 +2303,6 @@ template class TClassFactory<ShipLocomotionClass>;
 // ?CreateInstance@?$TClassFactory@VBulletClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5110
 // ?LockServer@?$TClassFactory@VBulletClass@@@@UAGJH@Z
-template class TClassFactory<BulletClass>;
 
 // TEMPLATE: GAMEMD 0x006C5140
 // ??0?$TClassFactory@VFactoryClass@@@@QAE@XZ
@@ -2386,7 +2316,6 @@ template class TClassFactory<BulletClass>;
 // ?CreateInstance@?$TClassFactory@VFactoryClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5290
 // ?LockServer@?$TClassFactory@VFactoryClass@@@@UAGJH@Z
-template class TClassFactory<FactoryClass>;
 
 // TEMPLATE: GAMEMD 0x006C52C0
 // ??0?$TClassFactory@VWarheadTypeClass@@@@QAE@XZ
@@ -2400,7 +2329,6 @@ template class TClassFactory<FactoryClass>;
 // ?CreateInstance@?$TClassFactory@VWarheadTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5410
 // ?LockServer@?$TClassFactory@VWarheadTypeClass@@@@UAGJH@Z
-template class TClassFactory<WarheadTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C5440
 // ??0?$TClassFactory@VWeaponTypeClass@@@@QAE@XZ
@@ -2414,7 +2342,6 @@ template class TClassFactory<WarheadTypeClass>;
 // ?CreateInstance@?$TClassFactory@VWeaponTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5590
 // ?LockServer@?$TClassFactory@VWeaponTypeClass@@@@UAGJH@Z
-template class TClassFactory<WeaponTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C55C0
 // ??0?$TClassFactory@VParticleClass@@@@QAE@XZ
@@ -2428,7 +2355,6 @@ template class TClassFactory<WeaponTypeClass>;
 // ?CreateInstance@?$TClassFactory@VParticleClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5710
 // ?LockServer@?$TClassFactory@VParticleClass@@@@UAGJH@Z
-template class TClassFactory<ParticleClass>;
 
 // TEMPLATE: GAMEMD 0x006C5740
 // ??0?$TClassFactory@VParticleTypeClass@@@@QAE@XZ
@@ -2442,7 +2368,6 @@ template class TClassFactory<ParticleClass>;
 // ?CreateInstance@?$TClassFactory@VParticleTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5890
 // ?LockServer@?$TClassFactory@VParticleTypeClass@@@@UAGJH@Z
-template class TClassFactory<ParticleTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C58C0
 // ??0?$TClassFactory@VParticleSystemClass@@@@QAE@XZ
@@ -2456,7 +2381,6 @@ template class TClassFactory<ParticleTypeClass>;
 // ?CreateInstance@?$TClassFactory@VParticleSystemClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5A10
 // ?LockServer@?$TClassFactory@VParticleSystemClass@@@@UAGJH@Z
-template class TClassFactory<ParticleSystemClass>;
 
 // TEMPLATE: GAMEMD 0x006C5A40
 // ??0?$TClassFactory@VParticleSystemTypeClass@@@@QAE@XZ
@@ -2470,7 +2394,6 @@ template class TClassFactory<ParticleSystemClass>;
 // ?CreateInstance@?$TClassFactory@VParticleSystemTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5B90
 // ?LockServer@?$TClassFactory@VParticleSystemTypeClass@@@@UAGJH@Z
-template class TClassFactory<ParticleSystemTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C5BC0
 // ??0?$TClassFactory@VAITriggerTypeClass@@@@QAE@XZ
@@ -2484,7 +2407,6 @@ template class TClassFactory<ParticleSystemTypeClass>;
 // ?CreateInstance@?$TClassFactory@VAITriggerTypeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5D10
 // ?LockServer@?$TClassFactory@VAITriggerTypeClass@@@@UAGJH@Z
-template class TClassFactory<AITriggerTypeClass>;
 
 // TEMPLATE: GAMEMD 0x006C5D40
 // ??0?$TClassFactory@VNeuronClass@@@@QAE@XZ
@@ -2498,7 +2420,6 @@ template class TClassFactory<AITriggerTypeClass>;
 // ?CreateInstance@?$TClassFactory@VNeuronClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C5E90
 // ?LockServer@?$TClassFactory@VNeuronClass@@@@UAGJH@Z
-template class TClassFactory<NeuronClass>;
 
 // TEMPLATE: GAMEMD 0x006C5EC0
 // ??0?$TClassFactory@VFoggedObjectClass@@@@QAE@XZ
@@ -2512,7 +2433,6 @@ template class TClassFactory<NeuronClass>;
 // ?CreateInstance@?$TClassFactory@VFoggedObjectClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C6010
 // ?LockServer@?$TClassFactory@VFoggedObjectClass@@@@UAGJH@Z
-template class TClassFactory<FoggedObjectClass>;
 
 // TEMPLATE: GAMEMD 0x006C6040
 // ??0?$TClassFactory@VAlphaShapeClass@@@@QAE@XZ
@@ -2526,7 +2446,6 @@ template class TClassFactory<FoggedObjectClass>;
 // ?CreateInstance@?$TClassFactory@VAlphaShapeClass@@@@UAGJPAUIUnknown@@ABU_GUID@@PAPAX@Z
 // TEMPLATE: GAMEMD 0x006C6190
 // ?LockServer@?$TClassFactory@VAlphaShapeClass@@@@UAGJH@Z
-template class TClassFactory<AlphaShapeClass>;
 
 // TEMPLATE: GAMEMD 0x006C61C0
 // ?_Release@?$_com_ptr_t@V?$_com_IIID@UIUnknown@@$1?_GUID_00000000_0000_0000_c000_000000000046@@3U__s_GUID@@A@@@@AAEXXZ

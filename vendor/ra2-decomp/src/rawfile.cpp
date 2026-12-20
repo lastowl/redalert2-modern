@@ -12,7 +12,11 @@
 #include <direct.h>
 #include <share.h>
 
-namespace Game { extern bool IsReadingAudioFile; }
+namespace Game { bool IsReadingAudioFile; }
+
+// Storage that no code references, between the audio flag
+// and Reinf's first geometry constant.
+static unsigned char DAT_00B04BF0[48] = { 0 };
 
 // FUNCTION: GAMEMD 0x0065CA00
 RawFileClass::~RawFileClass(void)

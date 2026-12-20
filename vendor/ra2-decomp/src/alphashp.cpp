@@ -29,31 +29,31 @@ static bool BrightnessCalculated = false;
 #include <math.h>
 
 // SYNTHETIC: GAMEMD 0x004206F0 SYMBOL
-// _$E16
+// _$E8
 // SYNTHETIC: GAMEMD 0x00420720 SYMBOL
-// _$E19
+// _$E11
 // SYNTHETIC: GAMEMD 0x00420740 SYMBOL
-// _$E22
+// _$E14
 // SYNTHETIC: GAMEMD 0x00420760 SYMBOL
-// _$E25
+// _$E17
 // SYNTHETIC: GAMEMD 0x00420780 SYMBOL
-// _$E28
+// _$E20
 // SYNTHETIC: GAMEMD 0x004207A0 SYMBOL
-// _$E31
+// _$E23
 // SYNTHETIC: GAMEMD 0x004207C0 SYMBOL
-// _$E34
+// _$E26
 // SYNTHETIC: GAMEMD 0x00420800 SYMBOL
-// _$E37
+// _$E29
 // SYNTHETIC: GAMEMD 0x00420830 SYMBOL
-// _$E40
+// _$E32
 // SYNTHETIC: GAMEMD 0x00420860 SYMBOL
-// _$E43
+// _$E35
 // SYNTHETIC: GAMEMD 0x00420890 SYMBOL
-// _$E46
+// _$E38
 // SYNTHETIC: GAMEMD 0x004208A0 SYMBOL
-// _$E49
+// _$E41
 // SYNTHETIC: GAMEMD 0x004208C0 SYMBOL
-// _$E52
+// _$E44
 
 // SYNTHETIC: GAMEMD 0x004208E0 SYMBOL
 // _$E57
@@ -312,6 +312,8 @@ void AlphaShapeClass::Draw_In_Area(
 	}
 }
 
+extern const unsigned int DAT_007E322C[] = { 254, 254 };
+
 // FUNCTION: GAMEMD 0x00421350
 void AlphaShapeClass::Draw_All(Rect const & cliprect)
 {
@@ -396,7 +398,6 @@ void AlphaShapeClass::Calculate_Brightness_Table(void)
 
 // TEMPLATE: GAMEMD 0x00421800
 // ?Clear@?$DynamicVectorClass@PAVAlphaShapeClass@@@@UAEXXZ
-template class DynamicVectorClass<AlphaShapeClass *>;
 
 // TEMPLATE: GAMEMD 0x00421830
 // ?ID@?$DynamicVectorClass@PAVAlphaShapeClass@@@@UAEHPBQAVAlphaShapeClass@@@Z
@@ -433,4 +434,3 @@ template class DynamicVectorClass<AlphaShapeClass *>;
 
 // TEMPLATE: GAMEMD 0x00421B60
 // ?Intersect@@YI?BV?$TRect@H@@ABV1@0PAH1@Z
-template Rect const Intersect<int>(Rect const &, Rect const &, int *, int *);

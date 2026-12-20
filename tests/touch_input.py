@@ -16,7 +16,7 @@ by game state in the harness-input log (link/harness_input.cpp):
                the next tap is a plain move (frame 650: moving, no pending order). Each order gets
                200 frames (they arrive in about 100; the skirmish's start positions vary between
                runs).
-  attack-move-oneshot  One-shot orders on (the default; PR 11 review): the same first attack-move
+  attack-move-oneshot  One-shot orders on (off by default since 2026-12-19; PR 11 review): the same first attack-move
                (frame 250), then A-Move is off after that one order ('host: one-shot modes off'),
                so the second tap is a plain move (frame 450: moving, no pending order).
 

@@ -7,7 +7,8 @@
 
 #include <math.h>
 
-#include "wdtnet.h"
+#include "wdtgameoptions.h"
+#include "rect.h"
 #include "geometry.h"
 #undef LoadString
 #include "stringtable.h"
@@ -157,7 +158,9 @@ rc_ptr<MapSizeGameOption> __fastcall FUN_007676F0(unsigned int bitmask)
 	return(rc_ptr<MapSizeGameOption>(new MapSizeGameOption(bitmask)));
 }
 
-extern char const *DAT_007F7088[4];
+extern char const * const DAT_007F7088[4] = {
+	"WDT:SmallMap", "WDT:MediumMap", "WDT:LargeMap", "WDT:VeryLargeMap"
+};
 
 // TEMPLATE: GAMEMD 0x00767740
 // ?Get_String@MapSizeGameOption@WorldDominationTour@@UAE?AVWideWstring@@ABV?$rc_ptr@VWDTTerritory@@@@ABV3@@Z

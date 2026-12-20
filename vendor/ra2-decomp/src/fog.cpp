@@ -5,8 +5,9 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "geometry.h"
+#include "globals.h"
 #include "fog.h"
+#include "geometry.h"
 #include "_convert.h"
 #include "_map.h"
 #include "_rect.h"
@@ -21,7 +22,6 @@
 #include "coord.h"
 #include "crc.h"
 #include "draw.h"
-#include "globals.h"
 #include "goptions.h"
 #include "house.h"
 #include "inline.h"
@@ -39,43 +39,43 @@
 #include <math.h>
 
 // SYNTHETIC: GAMEMD 0x004D0540 SYMBOL
-// _$E47
-// SYNTHETIC: GAMEMD 0x004D0560 SYMBOL
 // _$E2
+// SYNTHETIC: GAMEMD 0x004D0560 SYMBOL
+// _$E7
 // SYNTHETIC: GAMEMD 0x004D0590 SYMBOL
-// _$E5
+// _$E10
 // SYNTHETIC: GAMEMD 0x004D05B0 SYMBOL
-// _$E8
+// _$E13
 // SYNTHETIC: GAMEMD 0x004D05D0 SYMBOL
-// _$E11
+// _$E16
 // SYNTHETIC: GAMEMD 0x004D05F0 SYMBOL
-// _$E14
+// _$E19
 // SYNTHETIC: GAMEMD 0x004D0610 SYMBOL
-// _$E17
+// _$E22
 // SYNTHETIC: GAMEMD 0x004D0630 SYMBOL
-// _$E20
+// _$E25
 // SYNTHETIC: GAMEMD 0x004D0670 SYMBOL
-// _$E23
+// _$E28
 // SYNTHETIC: GAMEMD 0x004D06A0 SYMBOL
-// _$E26
+// _$E31
 // SYNTHETIC: GAMEMD 0x004D06D0 SYMBOL
-// _$E29
+// _$E34
 // SYNTHETIC: GAMEMD 0x004D0700 SYMBOL
-// _$E32
+// _$E37
 // SYNTHETIC: GAMEMD 0x004D0710 SYMBOL
-// _$E35
+// _$E40
 // SYNTHETIC: GAMEMD 0x004D0730 SYMBOL
-// _$E38
+// _$E43
 // SYNTHETIC: GAMEMD 0x004D0750 SYMBOL
-// _$E135
+// _$E128
 // SYNTHETIC: GAMEMD 0x004D0790 SYMBOL
-// _$E132
+// _$E125
 DynamicVectorClass<FoggedObjectClass *> FoggedObjectClass::FoggyObjects;
 
 // SYNTHETIC: GAMEMD 0x004D07F0 SYMBOL
-// _$E141
+// _$E134
 // SYNTHETIC: GAMEMD 0x004D0820 SYMBOL
-// _$E138
+// _$E131
 IndexClass<int, FoggedObjectClass *> FoggedObjectClass::FoggedObjectIndex;
 
 // FUNCTION: GAMEMD 0x004D0860
@@ -204,7 +204,7 @@ FoggedObjectClass::FoggedObjectClass(BuildingClass * object, bool fade) :
 			AnimTypeClass *atype = object->Anims[i]->Type;
 			BoundingRect = Union(BoundingRect, object->Anims[i]->Get_Visual_Rect());
 			record.TypeClass = atype;
-			record.FrameNumber = atype->Start + object->Anims[i]->Animation.Fetch_Stage();
+			record.FrameNumber = atype->Start + object->Anims[i]->Fetch_Stage();
 			record.HeightAdjust = 0;
 			record.ZAdjust = object->Anims[i]->ZAdjust;
 			Records.Add(record);
@@ -608,7 +608,6 @@ Cell FoggedObjectClass::Get_Cell(void)
 // ?Clear@?$DynamicVectorClass@UDrawRecord@FoggedObjectClass@@@@UAEXXZ
 // TEMPLATE: GAMEMD 0x004D2960
 // ?ID@?$DynamicVectorClass@UDrawRecord@FoggedObjectClass@@@@UAEHPBUDrawRecord@FoggedObjectClass@@@Z
-template class DynamicVectorClass<FoggedObjectClass::DrawRecord>;
 
 // TEMPLATE: GAMEMD 0x004D2980
 // ?GetItem@?$VectorClass@UDrawRecord@FoggedObjectClass@@@@UBE?AUDrawRecord@FoggedObjectClass@@H@Z
@@ -622,13 +621,11 @@ template class DynamicVectorClass<FoggedObjectClass::DrawRecord>;
 // ?ID@?$VectorClass@UDrawRecord@FoggedObjectClass@@@@UAEHABUDrawRecord@FoggedObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x004D2BA0
 // ?ID@?$VectorClass@UDrawRecord@FoggedObjectClass@@@@UAEHPBUDrawRecord@FoggedObjectClass@@@Z
-template class VectorClass<FoggedObjectClass::DrawRecord>;
 
 // TEMPLATE: GAMEMD 0x004D2BC0
 // ?Resize@?$DynamicVectorClass@UDrawRecord@FoggedObjectClass@@@@UAE_NHPBUDrawRecord@FoggedObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x004D2CD0
 // ?ID@?$DynamicVectorClass@UDrawRecord@FoggedObjectClass@@@@UAEHABUDrawRecord@FoggedObjectClass@@@Z
-template class DynamicVectorClass<FoggedObjectClass::DrawRecord>;
 
 // SYNTHETIC: GAMEMD 0x004D2D10
 // ??_G?$VectorClass@UDrawRecord@FoggedObjectClass@@@@UAEPAXI@Z
@@ -638,11 +635,9 @@ template class DynamicVectorClass<FoggedObjectClass::DrawRecord>;
 // ??0?$VectorClass@UDrawRecord@FoggedObjectClass@@@@QAE@HPBUDrawRecord@FoggedObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x004D2E40
 // ?Increase_Table_Size@?$IndexClass@HPAVFoggedObjectClass@@@@AAE_NH@Z
-template class IndexClass<int, FoggedObjectClass *>;
 
 // TEMPLATE: GAMEMD 0x004D2ED0
 // ?search_compfunc@?$IndexClass@HPAVFoggedObjectClass@@@@CAHPBX0@Z
 
 // TEMPLATE: GAMEMD 0x004D2F00
 // ?Binary_Search@@YIPAUNodeElement@?$IndexClass@HPAVFoggedObjectClass@@@@PAU12@HABU12@@Z
-template IndexClass<int, FoggedObjectClass *>::NodeElement * Binary_Search(IndexClass<int, FoggedObjectClass *>::NodeElement *, int, IndexClass<int, FoggedObjectClass *>::NodeElement const &);

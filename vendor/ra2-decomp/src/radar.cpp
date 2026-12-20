@@ -24,8 +24,8 @@
 #include "dsaudio.h"
 #include "dsurface.h"
 #include "goptions.h"
-#include "house.h"
 #include "houstype.h"
+#include "house.h"
 #include "incdec.h"
 #include "infantry.h"
 #include "infatype.h"
@@ -36,8 +36,8 @@
 #include "movies.h"
 #include "revent.h"
 #include "rules.h"
-#include "scheme.h"
 #include "shapebtn.h"
+#include "scheme.h"
 #include "tactical.h"
 #include "voc.h"
 #include "vox.h"
@@ -46,90 +46,50 @@
 #include "beacon.h"
 #include "fastmath.h"
 #include "coord.h"
+#include "geometry.h"
 
 // SYNTHETIC: GAMEMD 0x00652660 SYMBOL
 // _$E2
-
 extern ObjectClass * __fastcall Best_Selected_Object(Cell const * cell, ObjectClass const * target);
 extern bool __fastcall Planning_Active();
 extern int __fastcall Planning_Selection_Kind();
 
-extern const double ONE_RAD;
-extern const double DAT_007F02A8;
 extern BeaconManagerClass BeaconManager;
-extern const double DAT_00B048D8;
-extern const double DAT_00B049F8;
-extern const double DAT_00B049E0;
-extern const double DAT_00B049D8;
-extern const double DAT_00B048E8;
-extern const double DAT_00B048A0;
-extern const int DAT_00B04A34;
-extern const double DAT_00B048F0;
-extern const double DAT_00B04970;
-extern const int DAT_00B049F4;
-extern int DAT_00B04A30;
 extern HouseClass * PlayerPtr;
-namespace Unsorted { extern int MuteSWLaunches; }
 inline bool RadarTrackingStruct::Use_Head(void) const { return(Object->House == PlayerPtr); }
-int __fastcall FUN_00753250(char const * name);
 void __fastcall Set_Frame_Rate_Limit(int value);
 
 // SYNTHETIC: GAMEMD 0x00652680 SYMBOL
-// _$E109
-const double DAT_00B048D8 = fastmath::sqrt(pow((double)CELL_LEPTON_H, 2) * 2);
-
+// _$E9
 // SYNTHETIC: GAMEMD 0x006526B0 SYMBOL
-// _$E112
-const double DAT_00B049F8 = DAT_00B048D8 / DAT_007F02A8;
-
+// _$E12
 // SYNTHETIC: GAMEMD 0x006526D0 SYMBOL
-// _$E115
-const double DAT_00B049E0 = 1.0 / DAT_00B049F8;
-
+// _$E15
 // SYNTHETIC: GAMEMD 0x006526F0 SYMBOL
-// _$E118
-const double DAT_00B049D8 = ONE_RAD * 45;
-
+// _$E18
 // SYNTHETIC: GAMEMD 0x00652710 SYMBOL
-// _$E121
-const double DAT_00B048E8 = ONE_RAD * 60;
-
+// _$E21
 // SYNTHETIC: GAMEMD 0x00652730 SYMBOL
-// _$E124
-const double DAT_00B048A0 = ONE_RAD * 90;
-
+// _$E24
 // SYNTHETIC: GAMEMD 0x00652750 SYMBOL
-// _$E127
-const int DAT_00B04A34 = (int)(fastmath::tan(DAT_00B048A0 - DAT_00B048E8) * DAT_00B048D8 * 0.5);
-
+// _$E27
 // SYNTHETIC: GAMEMD 0x00652790 SYMBOL
-// _$E130
-const double DAT_00B048F0 = fastmath::atan(DAT_00B04A34 * (1 / (double)CELL_LEPTON_H));
-
+// _$E30
 // SYNTHETIC: GAMEMD 0x006527C0 SYMBOL
-// _$E133
-const double DAT_00B04970 = fastmath::atan((DAT_00B04A34 * 2) / DAT_00B048D8);
-
+// _$E33
 // SYNTHETIC: GAMEMD 0x006527F0 SYMBOL
-// _$E136
-const int DAT_00B049F4 = (int)((DAT_00B04A34 * BRIDGE_CELL_HEIGHT) + 0.5);
-
+// _$E36
 // SYNTHETIC: GAMEMD 0x00652820 SYMBOL
-// _$E139
-Cell const DAT_00B048C0(0, 0);
-
+// _$E39
 // SYNTHETIC: GAMEMD 0x00652830 SYMBOL
-// _$E142
-Coord const DAT_00B04900(0, 0, 0);
-
+// _$E42
 // SYNTHETIC: GAMEMD 0x00652850 SYMBOL
-// _$E145
-Coord const DAT_00B049E8(128, 128, 0);
+// _$E45
 
 // SYNTHETIC: GAMEMD 0x00652870 SYMBOL
-// _$E151
+// _$E150
 // SYNTHETIC: GAMEMD 0x006528A0 SYMBOL
-// _$E148
+// _$E147
 RadarClass::RTacticalClass RadarClass::RadarButton;
 
 struct RadarStatics {
@@ -138,24 +98,26 @@ struct RadarStatics {
 };
 
 // SYNTHETIC: GAMEMD 0x006528C0 SYMBOL
-// _$E156
+// _$E155
 Rect BriefingButtonRect;
 
 // SYNTHETIC: GAMEMD 0x006528D0 SYMBOL
-// _$E161
+// _$E160
 // SYNTHETIC: GAMEMD 0x006528F0 SYMBOL
-// _$E159
+// _$E158
 ShapeButtonClass RadarStatics::DAT_00B04978;
 
 // SYNTHETIC: GAMEMD 0x00652910 SYMBOL
-// _$E164
-Rect DAT_00B04A20;
+// _$E163
+Rect OptionsButtonRect;
 
 // SYNTHETIC: GAMEMD 0x00652920 SYMBOL
-// _$E169
+// _$E168
 // SYNTHETIC: GAMEMD 0x00652940 SYMBOL
-// _$E167
+// _$E166
 ShapeButtonClass RadarStatics::DAT_00B04910;
+
+VoxType __fastcall Vox_From_Name(char const * name);
 
 // FUNCTION: GAMEMD 0x00652960
 RadarClass::RadarClass(void) :
@@ -219,20 +181,17 @@ void RadarClass::Queue_Next_Movie(void)
 #undef LoadString
 #include "stringtable.h"
 
-extern int SidebarWidth;
-extern int RadarAnimShape;
-extern char const * BriefingButtonShapeName;
-extern char const * OptionsButtonShapeName;
-extern void * BriefingButtonShape;
-extern void * OptionsButtonShape;
-extern bool IsBriefingButtonShapeLoaded;
-extern bool IsOptionsButtonShapeLoaded;
-extern Rect OptionsButtonRect;
-extern int DAT_00B04A1C;
-extern int DAT_00B04A38;
+extern const int SidebarWidth;
+class SHPStruct;
+extern SHPStruct * RadarAnimShape;
+char const * BriefingButtonShapeName = "DIPLOBTN.SHP";
+char const * OptionsButtonShapeName = "OPTBTN.SHP";
+void * BriefingButtonShape;
+void * OptionsButtonShape;
+bool IsBriefingButtonShapeLoaded;
+bool IsOptionsButtonShapeLoaded;
 
-extern int DAT_00886FA8;
-extern int DAT_00B45B68;
+#include "movies.h"
 bool __fastcall FUN_0053BAE0(void);
 void __fastcall Remove_Speech_Hold(void);
 
@@ -269,11 +228,12 @@ void RadarClass::One_Time(void)
 
 	BASECLASS::One_Time();
 
-	DAT_00B04A20.X = RadOffX;
-	DAT_00B04A20.Y = RadIHeight;
-	DAT_00B04A20.Width = RadPWidth;
-	DAT_00B04A30 = 223;
-	TransmissionVox = FUN_00753250("EVA_IncomingTransmission");
+	RadarButton.Y = RadOffX;
+	RadarButton.Width = RadIHeight;
+	RadarButton.Height = RadPWidth;
+	RadarButton.Set_Flags(GadgetClass::LEFTPRESS | GadgetClass::LEFTHELD | GadgetClass::LEFTRELEASE
+		| GadgetClass::LEFTUP | GadgetClass::RIGHTPRESS | GadgetClass::RIGHTRELEASE | GadgetClass::RIGHTUP);
+	TransmissionVox = Vox_From_Name("EVA_IncomingTransmission");
 }
 
 // FUNCTION: GAMEMD 0x00652D90
@@ -345,7 +305,7 @@ void RadarClass::Init_For_House(void)
 		OptionsButtonRect.X = RadX + 86;
 	}
 	OptionsButtonRect.Y = BriefingButtonRect.Y;
-	DAT_00B04A1C = RadHeight;
+	RadarButton.X = RadHeight;
 
 	BriefingButtonShape = FileSystem::LoadWholeFileEx(BriefingButtonShapeName, IsBriefingButtonShapeLoaded);
 	OptionsButtonShape = FileSystem::LoadWholeFileEx(OptionsButtonShapeName, IsOptionsButtonShapeLoaded);
@@ -353,7 +313,7 @@ void RadarClass::Init_For_House(void)
 	BriefingButtonRect.Height = ((ShpHeader *)BriefingButtonShape)->Height;
 	OptionsButtonRect.Width = ((ShpHeader *)OptionsButtonShape)->Width;
 	OptionsButtonRect.Height = ((ShpHeader *)OptionsButtonShape)->Height;
-	DAT_00B04A38 = RadarAnimShape;
+	RadarAnim = RadarAnimShape;
 
 	RadPHeight = DSurface::Build_Hicolor_Pixel(DAT_00B0FA1C.Get_Red(), DAT_00B0FA1C.Get_Green(), DAT_00B0FA1C.Get_Blue());
 }
@@ -386,11 +346,8 @@ void RadarClass::Init_IO(void)
 	}
 }
 
-extern void * RadarFrameShape;
-extern bool DAT_00B04964;
-extern bool DAT_00B049CC;
-extern ShapeButtonClass DAT_00B0B3A0;
-extern ShapeButtonClass DAT_00B07DF8;
+class SHPStruct;
+extern SHPStruct * RadarFrameShape;
 
 // FUNCTION: GAMEMD 0x00653100
 void RadarClass::Draw_It(bool forced)
@@ -438,9 +395,9 @@ void RadarClass::Draw_It(bool forced)
 
 		if (RadarState != RSTATE_ACTIVE) {
 			if (IsToRedraw == true || timer_fired) {
-				if (RadarAnimFrame >= 0 && RadarAnimFrame < ((ShpHeader *)DAT_00B04A38)->Count) {
+				if (RadarAnimFrame >= 0 && RadarAnimFrame < ((ShpHeader *)RadarAnim)->Count) {
 					ConvertClass * drawer = FUN_0072F510();
-					Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)DAT_00B04A38, RadarAnimFrame, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
+					Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)RadarAnim, RadarAnimFrame, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
 					LastDrawRect = Rect(RadX, RadWidth, SidebarWidth, 110);
 				}
 			}
@@ -461,7 +418,7 @@ void RadarClass::Draw_It(bool forced)
 					IsToRedraw = false;
 					if (full) {
 						ConvertClass * drawer = FUN_0072F510();
-						Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)DAT_00B04A38, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
+						Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)RadarAnim, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
 						Draw_Names();
 						LastDrawRect = Rect(RadX, RadWidth, SidebarWidth, 110);
 					} else {
@@ -482,7 +439,7 @@ void RadarClass::Draw_It(bool forced)
 				if (IsToRedraw) {
 					IsToRedraw = false;
 					ConvertClass * drawer = FUN_0072F510();
-					Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)DAT_00B04A38, 0, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
+					Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)RadarAnim, 0, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
 					LastDrawRect = Rect(RadX, RadWidth, SidebarWidth, 110);
 				}
 				break;
@@ -491,16 +448,16 @@ void RadarClass::Draw_It(bool forced)
 
 	if (FullRedraw) {
 		FullRedraw = false;
-		DAT_00B0B3A0.Draw_Me(true);
-		DAT_00B07DF8.Draw_Me(true);
+		SidebarClass::Repair.Draw_Me(true);
+		SidebarClass::Power.Draw_Me(true);
 	}
 
-	if (DAT_00B049CC) {
+	if (RadarStatics::DAT_00B04978.IsDrawn) {
 		LastDrawRect = Union(LastDrawRect, BriefingButtonRect);
 		SidebarClass::IsToBlitSidebar = true;
 	}
 
-	if (DAT_00B04964) {
+	if (RadarStatics::DAT_00B04910.IsDrawn) {
 		LastDrawRect = Union(LastDrawRect, OptionsButtonRect);
 		SidebarClass::IsToBlitSidebar = true;
 	}
@@ -551,7 +508,7 @@ void RadarClass::AI(KeyNumType & input, Point2D const & xy)
 {
 	BASECLASS::AI(input, xy);
 
-	int offset = Options.IsSidebarOnRight ? DAT_00886FA8 : 0;
+	int offset = Options.IsSidebarOnRight ? TacticalRect.Width : 0;
 
 	Rect r1 = BriefingButtonRect;
 	r1.X += offset;
@@ -575,7 +532,7 @@ void RadarClass::AI(KeyNumType & input, Point2D const & xy)
 		SpecialDialog = SDLG_OPTIONS;
 	}
 
-	if (DAT_00B45B68 > 0 && RadarMode != 3 && RadarMode != 4) {
+	if (IngameVQ.Count() > 0 && RadarMode != 3 && RadarMode != 4) {
 		SuspendedRadarMode = RadarMode;
 		Radar_Activate(4, 0);
 		unknown_14B8 = 0;
@@ -780,7 +737,7 @@ void RadarClass::Draw_Names(void)
 	}
 
 	ConvertClass * drawer = FUN_0072F510();
-	Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)DAT_00B04A38, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
+	Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)RadarAnim, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
 
 	y = RadOffX + 2;
 	Fancy_Text_Print_Wide(StringTable::LoadString("TXT_NAME_COLON", NULL, "D:\\ra2mdpost\\Radar.CPP", 1268), SidebarSurface, &SidebarSurface->Get_Rect(), &(Point2D const &)Point2D(RadHeight, y), Fetch_Scheme_By_Name("Grey", 1), 0, TextPrintType(0x19));
@@ -835,7 +792,7 @@ void RadarClass::Reposition_Sidebar(void)
 {
 	BASECLASS::Reposition_Sidebar();
 
-	int offset = Options.IsSidebarOnRight ? DAT_00886FA8 : 0;
+	int offset = Options.IsSidebarOnRight ? TacticalRect.Width : 0;
 
 	RadarStatics::DAT_00B04978.DrawOffset.X = -offset;
 	RadarStatics::DAT_00B04978.Set_Position(BriefingButtonRect.X + offset, BriefingButtonRect.Y);
@@ -1768,7 +1725,7 @@ bool RadarClass::Is_Radar_Active(void)
 // FUNCTION: GAMEMD 0x00656CB0
 void RadarClass::Radar_Activate(int control, bool flag)
 {
-	if (Session.Type != GAME_NORMAL && PlayerPtr->IsDefeated && Unsorted::MuteSWLaunches) {
+	if (Session.Type != GAME_NORMAL && PlayerPtr->IsDefeated && Session.MultiplayerObserver) {
 		control = 1;
 	}
 	if (RadarMode == control) {
@@ -1851,12 +1808,11 @@ void RadarClass::Redraw_Radar(bool complete)
 }
 
 void Flush_Speech(void);
-void FUN_00752480(int index, int position, int flags);
-void Add_Speech_Hold(void);
+int Add_Speech_Hold(void);
 bool Is_Speech_Finished(int index);
-void FUN_00408390(void);
-int FUN_00408410(void);
-void FUN_005BF580(void);
+void AudioStreamerFadeOutAllStreams(void);
+int AudioStreamerAllFaded(void);
+void Movie_Audio_Suspend(void);
 
 // FUNCTION: GAMEMD 0x00656EC0
 void RadarClass::Render_Radar(void)
@@ -1979,23 +1935,23 @@ void RadarClass::Update_Transmission(void)
 	switch (unknown_14B8) {
 		case 0:
 			Flush_Speech();
-			FUN_00752480(TransmissionVox, 0, 3);
+			VoxClass::PlayIndex(TransmissionVox, 0, 3);
 			Add_Speech_Hold();
 			unknown_14B8 = 1;
 			break;
 		case 1:
 			if (Is_Speech_Finished(TransmissionVox)) {
-				if (DAT_00B45B68) {
-					FUN_00408390();
+				if (IngameVQ.Count()) {
+					AudioStreamerFadeOutAllStreams();
 				}
 				unknown_14B8 = 2;
 			}
 			break;
 		case 2:
-			if (DAT_00B45B68 == 0 || FUN_00408410()) {
-				if (DAT_00B45B68) {
+			if (IngameVQ.Count() == 0 || AudioStreamerAllFaded()) {
+				if (IngameVQ.Count()) {
 					Remove_Speech_Hold();
-					FUN_005BF580();
+					Movie_Audio_Suspend();
 				}
 				Radar_Activate(3, false);
 				unknown_14C0.EndLooping();
@@ -2006,8 +1962,7 @@ void RadarClass::Update_Transmission(void)
 	}
 }
 
-void FUN_007529E0(void);
-void FUN_005BF530(void);
+void Movie_Audio_Resume(void);
 void __fastcall Hold_Scenario(int seconds);
 void Release_Scenario(void);
 
@@ -2020,12 +1975,12 @@ void RadarClass::Play_Movie(void)
 	bool finished;
 
 	if (!unknown_bool_14BD && has) {
-		FUN_007529E0();
+		Is_Speaking();
 	}
 
 	if (FullRedraw == true && !unknown_bool_14BD) {
 		ConvertClass * drawer = FUN_0072F510();
-		Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)DAT_00B04A38, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
+		Draw_Shape(*SidebarSurface, *drawer, (ShapeSet const *)RadarAnim, 32, Point2D(RadX, RadWidth), SidebarSurface->Get_Rect());
 		LastDrawRect = Rect(RadX, RadWidth, SidebarWidth, 110);
 		DebugString("Radar: Movie full redrawn\n");
 	}
@@ -2065,7 +2020,7 @@ void RadarClass::Play_Movie(void)
 		DebugString("Radar: Movie done.\n");
 		RadarState = RSTATE_MOVIE_DONE;
 		Radar_Activate(SuspendedRadarMode, false);
-		FUN_005BF530();
+		Movie_Audio_Resume();
 		hold = has;
 		unknown_14C0.EndLooping();
 		unknown_14C0.SetEvent((AudioEvent *)VocClass::PlayGlobal(Rule->MovieOff, 1.0f, 0x2000), NULL);
@@ -2102,7 +2057,7 @@ void RadarClass::Complete_Radar_Refresh(void)
 	}
 }
 
-extern HouseClass * DAT_00AC1198;
+extern HouseClass * ObserverHouse;
 int FUN_004E3320(int side);
 LRESULT FUN_00603DD0(HWND window, bool allied);
 namespace UI
@@ -2111,16 +2066,15 @@ int StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 }
 void FUN_00731840(int);
 LRESULT FUN_00603DB0(HWND window, bool enabled);
-extern wchar_t DAT_00887734[];
-static const int DiplomacyNameIDs[8] = {1041, 1042, 1043, 1044, 1045, 1046, 1047, 1048};
-static const int DiplomacyKillsIDs[8] = {1049, 1050, 1051, 1052, 1053, 1054, 1055, 1056};
-static const int DiplomacyAllianceIDs[8] = {-1, 1743, 1744, 1745, 1746, 1747, 1748, 1749};
-static const int DiplomacyChatIDs[8] = {-1, 1750, 1751, 1752, 1753, 1762, 1763, 1764};
+static int DiplomacyNameIDs[8] = {1041, 1042, 1043, 1044, 1045, 1046, 1047, 1048};
+static int DiplomacyKillsIDs[8] = {1049, 1050, 1051, 1052, 1053, 1054, 1055, 1056};
+static int DiplomacyAllianceIDs[8] = {-1, 1743, 1744, 1745, 1746, 1747, 1748, 1749};
+static int DiplomacyChatIDs[8] = {-1, 1750, 1751, 1752, 1753, 1762, 1763, 1764};
 
 static inline void Clear_Diplomacy_Label(HWND dialog, int id)
 {
 	HWND item = GetDlgItem(dialog, id);
-	SendMessage(item, 0x4b2, 0, (LPARAM)DAT_00887734);
+	SendMessage(item, 0x4b2, 0, (LPARAM)L"");
 }
 static void Hide_Diplomacy_Control(HWND parent, int id)
 {
@@ -2147,7 +2101,7 @@ static bool Is_Diplomacy_Control(int const (&controls)[8], int id)
 	return false;
 }
 // FUNCTION: GAMEMD 0x00657DA0
-LRESULT CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
+BOOL CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	int handled = UI::StandardWndProc(dialog, message, wparam, lparam);
 	if (handled) {
@@ -2173,7 +2127,7 @@ LRESULT CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam,
 			}
 			HouseClass * house;
 			if (houseIndex < count && (house = Houses[houseIndex]) != NULL && house->Class->IsMultiplay) {
-				if (!Rule->AlliesAllowed || DAT_00AC1198 == PlayerPtr || Session.WOLWelcomeChoice == 2) {
+				if (!Rule->AlliesAllowed || ObserverHouse == PlayerPtr || Session.WOLWelcomeChoice == 2) {
 					ShowWindow(allianceControl, SW_HIDE);
 				} else {
 					FUN_00603DB0(allianceControl, true);
@@ -2181,14 +2135,14 @@ LRESULT CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam,
 					SendMessage(allianceControl, BM_SETCHECK, ally, 0);
 					FUN_00603DD0(allianceControl, house->Is_Ally(PlayerPtr));
 					hasAllianceControls = true;
-					if (Unsorted::MuteSWLaunches || !house->FUN_0050B730()) {
+					if (Session.MultiplayerObserver || !house->Is_Human_Player()) {
 						EnableWindow(allianceControl, FALSE);
 					}
 				}
-				if (!house->FUN_0050B730()) {
+				if (!house->Is_Human_Player()) {
 					ShowWindow(chatControl, SW_HIDE);
 				} else {
-					if (!Unsorted::MuteSWLaunches) {
+					if (!Session.MultiplayerObserver) {
 						SendMessage(chatControl, BM_SETCHECK, Session.PlayerChatEnabled[houseIndex], 0);
 					} else {
 						SendMessage(chatControl, BM_SETCHECK, 1, 0);
@@ -2291,7 +2245,7 @@ LRESULT CALLBACK Diplomacy_Dialog_Proc(HWND dialog, UINT message, WPARAM wparam,
 
 Surface * FUN_004E3560(int index);
 void FUN_00603D30(HWND window, Surface * surface);
-extern wchar_t const DAT_0081B3D0[];
+
 
 // FUNCTION: GAMEMD 0x00658330
 void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
@@ -2305,7 +2259,7 @@ void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 		wcscpy(buffer, house->UIName);
 
 		ColorScheme * scheme;
-		if (house == DAT_00AC1198) {
+		if (house == ObserverHouse) {
 			scheme = Fetch_Scheme_By_Name("LightGrey", 1);
 		} else if (house->IsDefeated) {
 			scheme = Fetch_Scheme_By_Name("Grey", 1);
@@ -2321,14 +2275,14 @@ void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 
 		HWND flag = GetDlgItem(dialog, FUN_004E3320(index));
 		Surface * surface = FUN_004E3560(house->Class->HeapID);
-		if (house == DAT_00AC1198) {
+		if (house == ObserverHouse) {
 			surface = FUN_004E3560(-3);
 		}
 		FUN_00603D30(flag, surface);
 
 		if (DiplomacyAllianceIDs[index] != -1) {
 			HWND alliance = GetDlgItem(dialog, DiplomacyAllianceIDs[index]);
-			if (Unsorted::MuteSWLaunches) {
+			if (Session.MultiplayerObserver) {
 				EnableWindow(alliance, FALSE);
 			}
 			if (house->IsDefeated) {
@@ -2345,7 +2299,7 @@ void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 			int chat_id = DiplomacyChatIDs[index];
 			HWND chat = GetDlgItem(dialog, chat_id);
 			ShowWindow(chat, SW_HIDE);
-		} else if (Unsorted::MuteSWLaunches) {
+		} else if (Session.MultiplayerObserver) {
 			int chat_id = DiplomacyChatIDs[index];
 			HWND chat = GetDlgItem(dialog, chat_id);
 			SendMessage(chat, BM_SETCHECK, 1, 0);
@@ -2356,7 +2310,7 @@ void RadarClass::FUN_00658330(HWND dialog, int index, HouseClass * house)
 		for (int i = 0; i < 20; i++) {
 			total += house->UnitsKilled[i] + house->BuildingsKilled[i];
 		}
-		swprintf(buffer, DAT_0081B3D0, total);
+		swprintf(buffer, L"%d", total);
 
 		HWND kills = GetDlgItem(dialog, kills_id);
 		SendMessage(kills, 0x498, 0, color);
@@ -2391,9 +2345,9 @@ void RadarClass::Update_Diplomacy_Rows(HWND dialog)
 	FUN_00658330(dialog, local, first);
 }
 
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
-	HWND __fastcall BeginDialog(int resource, WNDPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
+	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -2410,7 +2364,7 @@ void RadarClass::FUN_006586D0(void)
 	Keyboard->Clear();
 	if (dialog) {
 		SetWindowLong(dialog, DWL_USER, (LONG)&result);
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 		result = 0;
 		while (true) {
 			if (UI::Updated()) {
@@ -2462,7 +2416,6 @@ char const * RadarClass::Help_Text(int id)
 // ?ID@?$DynamicVectorClass@U?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@@UAEHABU?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@Z
 // SYNTHETIC: GAMEMD 0x00658C60
 // ??_E?$DynamicVectorClass@U?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@@UAEPAXI@Z
-template class DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass *> >;
 
 // SYNTHETIC: GAMEMD 0x00658D10
 // ??_G?$VectorClass@U?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@@UAEPAXI@Z
@@ -2470,3 +2423,5 @@ template class DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass *>
 // ??0?$VectorClass@VPoint2D@@@@QAE@HPBVPoint2D@@@Z
 // TEMPLATE: GAMEMD 0x00658DE0
 // ??0?$DynamicVectorClass@U?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@@QAE@IPBU?$HashObject@URadarTrackingStruct@@PAVTechnoClass@@@@@Z
+
+void const * RadarClass::RadarAnim  = NULL;

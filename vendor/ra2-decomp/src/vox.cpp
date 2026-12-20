@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "audlist.h"
 #include "geometry.h"
 #include "voc.h"
 #include "_mixfile.h"
@@ -12,9 +13,7 @@
 #include "ccini.h"
 #include "dsaudio.h"
 #include "globals.h"
-#include "goptions.h"
 #include "mixfile.h"
-#include "tactical.h"
 #include "ini.h"
 #include "vector.h"
 #include "vox.h"
@@ -52,16 +51,16 @@
 // _$E38
 
 // SYNTHETIC: GAMEMD 0x00752210 SYMBOL
-// _$E69
+// _$E52
 // SYNTHETIC: GAMEMD 0x00752250 SYMBOL
-// _$E67
+// _$E50
 DynamicVectorClass<VoxClass *> VoxArray;
 
 extern int FUN_00407000(void);
 extern AudioDevice * AudioGetDevice(void);
-extern unsigned __int64 __fastcall FUN_004093B0(void);
+extern unsigned __int64 __fastcall AudioGetTime(void);
 
-struct VoxNode : SoundLink
+struct VoxNode : ListNode
 {
 	VoxClass * Vox;
 	int Unused;
@@ -70,21 +69,21 @@ struct VoxNode : SoundLink
 	int Id;
 };
 
-extern volatile int DAT_00B1D3D8;
-extern volatile int DAT_00B1D428;
-extern SoundLink DAT_00B1D3C8;
-extern SoundLink DAT_00B1D3F0;
-extern SoundLink DAT_00B1D450[4];
-extern VoxNode * DAT_00B1D4B8;
-extern int DAT_00B1D4BC;
-extern int DAT_00B1D4C0;
-extern VoxClass * DAT_00B1D4C4;
-extern int DAT_00B1D4C8;
-extern AudioStreamer * DAT_00B1D4CC;
-extern unsigned __int64 DAT_00B1D4D0;
-extern int DAT_00B1D3B8;
-extern int DAT_00B1D3E0;
-extern char DAT_00A8ED64;
+volatile int DAT_00B1D3D8;
+volatile int DAT_00B1D428;
+ListHead DAT_00B1D3C8;
+ListHead DAT_00B1D3F0;
+ListHead DAT_00B1D450[4];
+VoxNode * DAT_00B1D4B8;
+int DAT_00B1D4BC;
+int DAT_00B1D4C0;
+VoxClass * DAT_00B1D4C4;
+int DAT_00B1D4C8;
+AudioStreamer * DAT_00B1D4CC;
+unsigned __int64 DAT_00B1D4D0;
+int DAT_00B1D3B8;
+int DAT_00B1D3E0;
+extern bool Debug_Quiet;
 extern AudioAttribs * AudioVoiceAttribs;
 extern AudioAttribs * AudioGroupAttribs2;
 void Flush_Speech(void);
@@ -98,10 +97,10 @@ int Speech_Init(void)
 	DAT_00B1D3D8 = 0;
 	DAT_00B1D428 = 0;
 	for (int i = 0; i < 4; i++) {
-		DAT_00B1D450[i].FUN_004072C0();
+		ListInit(&DAT_00B1D450[i]);
 	}
-	DAT_00B1D3F0.FUN_004072C0();
-	DAT_00B1D3C8.FUN_004072C0();
+	ListInit(&DAT_00B1D3F0);
+	ListInit(&DAT_00B1D3C8);
 	DAT_00B1D4B8 = NULL;
 	DAT_00B1D4BC = 1;
 	if (!DAT_00B1D4CC) {
@@ -155,24 +154,24 @@ void Flush_Speech(void)
 		DAT_00B1D4B8 = NULL;
 	}
 	VoxNode * node;
-	while ((node = (VoxNode *)DAT_00B1D3F0.FUN_004073C0()) != NULL) {
-		node->FUN_00407450();
+	while ((node = (VoxNode *)ListFirstItem(&DAT_00B1D3F0)) != NULL) {
+		ListNodeRemove(node);
 		Release_Vox_Node(node, true);
 	}
-	while ((node = (VoxNode *)DAT_00B1D3C8.FUN_004073C0()) != NULL) {
-		node->FUN_00407450();
+	while ((node = (VoxNode *)ListFirstItem(&DAT_00B1D3C8)) != NULL) {
+		ListNodeRemove(node);
 		Release_Vox_Node(node, true);
 	}
 	for (int i = 0; i < 4; i++) {
-		while ((node = (VoxNode *)DAT_00B1D450[i].FUN_004073C0()) != NULL) {
-			node->FUN_00407450();
+		while ((node = (VoxNode *)ListFirstItem(&DAT_00B1D450[i])) != NULL) {
+			ListNodeRemove(node);
 			Release_Vox_Node(node, true);
 		}
 	}
 }
 
 // FUNCTION: GAMEMD 0x00752460
-char const * __fastcall FUN_00752460(int index)
+char const * __fastcall Speech_Name(VoxType index)
 {
 	if (index != -1 && index >= 0 && index < VoxArray.Count()) {
 		return (char const *)VoxArray[index];
@@ -194,8 +193,8 @@ void VoxClass::PlayIndex(int index, int a, int b)
 			}
 			if (DAT_00B1D4C4 && a == 2) {
 				VoxNode * node;
-				while ((node = (VoxNode *)DAT_00B1D3C8.FUN_004073C0()) != NULL) {
-					node->FUN_00407450();
+				while ((node = (VoxNode *)ListFirstItem(&DAT_00B1D3C8)) != NULL) {
+					ListNodeRemove(node);
 					Release_Vox_Node(node, true);
 				}
 				if (DAT_00B1D4C4) {
@@ -221,7 +220,7 @@ void VoxClass::PlayIndex(int index, int a, int b)
 void __fastcall Speech_Enqueue(VoxClass * vox, int type, int priority)
 {
 	VoxNode * node = (VoxNode *)operator new(0x20);
-	node->FUN_004072D0();
+	ListNodeInit(node);
 	node->Vox = vox;
 	node->Priority = priority;
 	node->Type = type;
@@ -229,18 +228,18 @@ void __fastcall Speech_Enqueue(VoxClass * vox, int type, int priority)
 	DAT_00B1D4C0++;
 	vox->State = 1;
 	if (type == 3) {
-		DAT_00B1D3C8.FUN_00407420(node);
+		ListNodeInsert(&DAT_00B1D3C8, node);
 		return;
 	}
 	if (type == 1) {
-		DAT_00B1D450[priority].FUN_00407420(node);
+		ListNodeInsert(&DAT_00B1D450[priority], node);
 		return;
 	}
 	if (priority == 3) {
-		DAT_00B1D3F0.FUN_00407420(node);
+		ListNodeInsert(&DAT_00B1D3F0, node);
 		return;
 	}
-	if (DAT_00B1D3C8.Prev == &DAT_00B1D3C8 && DAT_00B1D3F0.Prev == &DAT_00B1D3F0) {
+	if (DAT_00B1D3C8.prev == &DAT_00B1D3C8 && DAT_00B1D3F0.prev == &DAT_00B1D3F0) {
 		if (!DAT_00B1D4B8 || DAT_00B1D4B8->Priority < priority) {
 			DAT_00B1D4B8 = node;
 			return;
@@ -254,7 +253,7 @@ void __fastcall Speech_Enqueue(VoxClass * vox, int type, int priority)
 VoxNode * __fastcall Speech_Find(VoxClass * vox)
 {
 	VoxNode * node;
-	for (node = (VoxNode *)DAT_00B1D3F0.FUN_004073C0(); node; node = (VoxNode *)node->FUN_004073E0()) {
+	for (node = (VoxNode *)ListFirstItem(&DAT_00B1D3F0); node; node = (VoxNode *)ListNextItem(node)) {
 		if (node->Vox == vox) {
 			return node;
 		}
@@ -263,13 +262,13 @@ VoxNode * __fastcall Speech_Find(VoxClass * vox)
 		return DAT_00B1D4B8;
 	}
 	for (int i = 3; i >= 0; i--) {
-		for (node = (VoxNode *)DAT_00B1D450[i].FUN_004073C0(); node; node = (VoxNode *)node->FUN_004073E0()) {
+		for (node = (VoxNode *)ListFirstItem(&DAT_00B1D450[i]); node; node = (VoxNode *)ListNextItem(node)) {
 			if (node->Vox == vox) {
 				return node;
 			}
 		}
 	}
-	for (node = (VoxNode *)DAT_00B1D3C8.FUN_004073C0(); node; node = (VoxNode *)node->FUN_004073E0()) {
+	for (node = (VoxNode *)ListFirstItem(&DAT_00B1D3C8); node; node = (VoxNode *)ListNextItem(node)) {
 		if (node->Vox == vox) {
 			return node;
 		}
@@ -298,10 +297,10 @@ void VoxClass::Play(char const * name, int a, int b)
 // FUNCTION: GAMEMD 0x00752760
 void Speak_AI(void)
 {
-	if (DAT_00A8ED64 || !FUN_00407000() || !DAT_00B1D4CC || AudioStreamerIsPlaying(DAT_00B1D4CC)) {
+	if (Debug_Quiet || !FUN_00407000() || !DAT_00B1D4CC || AudioStreamerIsPlaying(DAT_00B1D4CC)) {
 		return;
 	}
-	if (FUN_004093B0() <= DAT_00B1D4D0 + AudioStreamerEndTimeStamp(DAT_00B1D4CC) || DAT_00B1D428) {
+	if (AudioGetTime() <= DAT_00B1D4D0 + AudioStreamerEndTimeStamp(DAT_00B1D4CC) || DAT_00B1D428) {
 		return;
 	}
 	if (DAT_00B1D4C4) {
@@ -310,17 +309,17 @@ void Speak_AI(void)
 	}
 	int type = 0;
 	int priority = 0;
-	VoxNode * node = (VoxNode *)DAT_00B1D3C8.FUN_004073C0();
+	VoxNode * node = (VoxNode *)ListFirstItem(&DAT_00B1D3C8);
 	if (node) {
-		node->FUN_00407450();
+		ListNodeRemove(node);
 		if (DAT_00B1D4B8) {
 			delete DAT_00B1D4B8;
 			DAT_00B1D4B8 = NULL;
 		}
 	} else {
-		node = (VoxNode *)DAT_00B1D3F0.FUN_004073C0();
+		node = (VoxNode *)ListFirstItem(&DAT_00B1D3F0);
 		if (node) {
-			node->FUN_00407450();
+			ListNodeRemove(node);
 			if (DAT_00B1D4B8) {
 				delete DAT_00B1D4B8;
 				DAT_00B1D4B8 = NULL;
@@ -330,9 +329,9 @@ void Speak_AI(void)
 			DAT_00B1D4B8 = NULL;
 		} else {
 			for (int i = 3; i >= 0; --i) {
-				node = (VoxNode *)DAT_00B1D450[i].FUN_004073C0();
+				node = (VoxNode *)ListFirstItem(&DAT_00B1D450[i]);
 				if (node) {
-					node->FUN_00407450();
+					ListNodeRemove(node);
 					break;
 				}
 			}
@@ -372,26 +371,24 @@ void __fastcall Speech_Stop(bool clear)
 	}
 }
 
-// FUNCTION: GAMEMD 0x007529E0
-int FUN_007529E0(void)
+static bool Speech_Lists_Empty(void)
 {
-	Speak_AI();
-	if (DAT_00B1D4CC) {
-		if (AudioStreamerIsPlaying(DAT_00B1D4CC)) {
-			goto busy;
-		}
-		if (DAT_00B1D3C8.Prev != &DAT_00B1D3C8 || DAT_00B1D3F0.Prev != &DAT_00B1D3F0 || DAT_00B1D4B8) {
-			goto busy;
-		}
-		for (int i = 0; i < 4; i++) {
-			if (DAT_00B1D450[i].Prev != &DAT_00B1D450[i]) {
-				goto busy;
-			}
+	if (DAT_00B1D3C8.prev != &DAT_00B1D3C8 || DAT_00B1D3F0.prev != &DAT_00B1D3F0 || DAT_00B1D4B8) {
+		return false;
+	}
+	for (int i = 0; i < 4; i++) {
+		if (DAT_00B1D450[i].prev != &DAT_00B1D450[i]) {
+			return false;
 		}
 	}
-	return 0;
-busy:
-	return 1;
+	return true;
+}
+
+// FUNCTION: GAMEMD 0x007529E0
+bool Is_Speaking(void)
+{
+	Speak_AI();
+	return DAT_00B1D4CC && (AudioStreamerIsPlaying(DAT_00B1D4CC) || !Speech_Lists_Empty());
 }
 
 // FUNCTION: GAMEMD 0x00752A40
@@ -400,8 +397,8 @@ void VoxClass::SilenceIndex(int index)
 	if (index >= 0 && index < VoxArray.Count()) {
 		VoxNode * node;
 		while ((node = Speech_Find(VoxArray[index])) != NULL) {
-			if (node->Prev != node) {
-				node->FUN_00407450();
+			if (node->prev != node) {
+				ListNodeRemove(node);
 			}
 			if (node == DAT_00B1D4B8) {
 				DAT_00B1D4B8 = NULL;
@@ -411,9 +408,8 @@ void VoxClass::SilenceIndex(int index)
 	}
 }
 
-extern char DAT_00889F64[];
-extern AudioStreamer * DAT_00B1D4D8;
-extern int DAT_00B1D480;
+AudioStreamer * DAT_00B1D4D8;
+int DAT_00B1D480;
 int DAT_00846614 = 255;
 
 // FUNCTION: GAMEMD 0x00752AB0
@@ -452,7 +448,7 @@ void Aux_Stream_Shutdown(void)
 }
 
 // FUNCTION: GAMEMD 0x00752B70
-int __fastcall FUN_00752B70(int taunt)
+int __fastcall Play_Taunt(char taunt)
 {
 	if (DAT_00B1D4D8 && !DAT_00B1D480) {
 		char number = taunt & 0xf;
@@ -535,7 +531,7 @@ bool VoxClass::LoadFromINI(INIClass & ini)
 	Volume = 1.0f;
 	if (ini.Is_Present(Name)) {
 		Volume = ini.Get_Float(Name, "Volume", Volume);
-		ini.Get_String(Name, "Type", DAT_00889F64, buffer, sizeof(buffer));
+		ini.Get_String(Name, "Type", "", buffer, sizeof(buffer));
 		if (strlen(buffer)) {
 			if (!strcmpi(buffer, "QUEUE")) {
 				Type = 1;
@@ -547,7 +543,7 @@ bool VoxClass::LoadFromINI(INIClass & ini)
 				Type = 3;
 			}
 		}
-		ini.Get_String(Name, "Priority", DAT_00889F64, buffer, sizeof(buffer));
+		ini.Get_String(Name, "Priority", "", buffer, sizeof(buffer));
 		if (strlen(buffer)) {
 			if (!strcmpi(buffer, "LOW")) {
 				Priority = 0;
@@ -559,13 +555,13 @@ bool VoxClass::LoadFromINI(INIClass & ini)
 				Priority = 3;
 			}
 		}
-		ini.Get_String(Name, "Yuri", DAT_00889F64, buffer, sizeof(buffer));
+		ini.Get_String(Name, "Yuri", "", buffer, sizeof(buffer));
 		strncpy(Files[0], buffer, 9);
 		Files[0][8] = '\0';
-		ini.Get_String(Name, "Russian", DAT_00889F64, buffer, sizeof(buffer));
+		ini.Get_String(Name, "Russian", "", buffer, sizeof(buffer));
 		strncpy(Files[1], buffer, 9);
 		Files[1][8] = '\0';
-		ini.Get_String(Name, "Allied", DAT_00889F64, buffer, sizeof(buffer));
+		ini.Get_String(Name, "Allied", "", buffer, sizeof(buffer));
 		strncpy(Files[2], buffer, 9);
 		Files[2][8] = '\0';
 		return true;
@@ -588,7 +584,7 @@ void __fastcall FUN_00753000(INIClass & ini)
 		int count = ini.Entry_Count(SECTION);
 		for (int i = 0; i < count; i++) {
 			char name[200];
-			if (ini.Get_String(SECTION, ini.Get_Entry(SECTION, i), DAT_00889F64, name, sizeof(name))) {
+			if (ini.Get_String(SECTION, ini.Get_Entry(SECTION, i), "", name, sizeof(name))) {
 				VoxClass * vox;
 				int index = FindVoxChecked(name);
 				if (index == -1) {
@@ -620,9 +616,9 @@ void Speech_Free_All(void)
 }
 
 // FUNCTION: GAMEMD 0x00753250
-int __fastcall FUN_00753250(char const * name)
+VoxType __fastcall Vox_From_Name(char const * name)
 {
-	return FindVoxChecked(name);
+	return (VoxType)FindVoxChecked(name);
 }
 
 // FUNCTION: GAMEMD 0x007532A0
@@ -845,8 +841,6 @@ void Theme_Resume(void)
 // ??8?$VectorClass@PAVVoxClass@@@@UBE_NABV0@@Z
 // TEMPLATE: GAMEMD 0x007536F0
 // ?Resize@?$VectorClass@PAVVoxClass@@@@UAE_NHPBQAVVoxClass@@@Z
-template class VectorClass<VoxClass *>;
-template class DynamicVectorClass<VoxClass *>;
 
 // TEMPLATE: GAMEMD 0x007537A0
 // ?Clear@?$VectorClass@PAVVoxClass@@@@UAEXXZ

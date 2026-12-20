@@ -353,6 +353,16 @@ add_test(NAME yr-native-skirmish-long COMMAND "${Python3_EXECUTABLE}" -B "${CMAK
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-long" --seconds 600 --opponents 3 --difficulty hard)
 set_tests_properties(yr-native-skirmish-long PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 
+# ctest yr-native-skirmish-ffa (lane P111): a minute of a Free For All skirmish (game mode 2, a MultiplayerGameMode
+# subclass that keeps the base class's vt_entry_04/vt_entry_08, false in gamemd.exe; yr/fixups.json) against one
+# computer opponent, through the loading screen that once read a null co-op entry there, without a trap, a fault
+# or an early end (yr/tests/yr_skirmish_long.py --no-score).
+add_test(NAME yr-native-skirmish-ffa COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_skirmish_long.py"
+         --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-skirmish-ffa" --seconds 60 --opponents 1 --difficulty easy
+         --game-mode 2 --no-score)
+set_tests_properties(yr-native-skirmish-ffa PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # ctest yr-native-original-layouts (lane Y10): every type in yr/data/original_save_types.txt has an i686
 # layout of gamemd.exe's size whose members all pair with the arm64 layout, and every vtable owner's name
 # could be mangled (tools/original_layouts.py --game yr --check).
@@ -665,6 +675,13 @@ if(NOT WIN32)
     # Lane P95 re-recorded Allied 1 (won at 32,608), Allied 5 (132,330), Allied 3 (28,362), Soviet 7 (174,227) and
     # Allied 4 (72,717); Soviet 1 and Soviet 3 not won in its box (docs/yr-port-notes.md, lane P95) and stay disabled.
     # Lane P97 re-recorded Soviet 1 (won at 66,933) and Soviet 3 (50,790); all nine run.
+    # Lane P114 (2026-12-19): on the 3b739e32 pin bullet.cpp's below-ground test uses LEVEL_LEPTON_H (104, as gamemd.exe
+    # computes into 0x0089DE70 at startup) where the e6d7bf2b pin read that global unset (0), so all nine recordings part
+    # from the simulation (all04 at frame 12,052: a dog's leap explodes a frame later; sov07 lost at tick 23,465 on both
+    # this pin and the old pin with only that value set to 104) and wait for re-recording; each comes back once it wins.
+    if(yr_won_name MATCHES "^(all01|all03|all04|all05|sov01|sov02|sov03|sov06|sov07)$")
+      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
+    endif()
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,

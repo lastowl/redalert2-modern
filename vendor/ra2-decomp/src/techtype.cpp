@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include <math.h>
 
@@ -24,7 +25,6 @@
 #include "combat.h"
 #include "fastmath.h"
 #include "findmake.h"
-#include "globals.h"
 #include "ilocos.h"
 #include "infatype.h"
 #include "mixfile.h"
@@ -67,10 +67,8 @@
 // SYNTHETIC: GAMEMD 0x00710AB0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00710AD0 SYMBOL
-// _$E41
+// _$E50
 
-
-extern char DAT_00889F64[];
 
 #include "filesystem.h"
 
@@ -231,10 +229,10 @@ TechnoTypeClass::TechnoTypeClass(char const * ininame, SpeedType speed) :
 	AIBasePlanningSide(-1),
 	StupidHunt(false),
 	IsAllowedToStartInMultiplayer(true),
-	CameoFilename(DAT_00889F64),
+	CameoFilename(""),
 	CameoData(NULL),
 	CameoAllocated(false),
-	AltCameoFilename(DAT_00889F64),
+	AltCameoFilename(""),
 	AltCameoData(NULL),
 	AltCameoAllocated(false),
 	Rotation(0),
@@ -413,8 +411,8 @@ TechnoTypeClass::TechnoTypeClass(char const * ininame, SpeedType speed) :
 		TurretWeapon[i] = -1;
 	}
 
-	PointerExpiredNotification::NotifyInvalidType.Add(this);
-	Array.Add(this);
+	AbstractTypePtrTracker.Add(this);
+	TechnoTypes.Add(this);
 }
 
 // FUNCTION: GAMEMD 0x00711840
@@ -472,7 +470,7 @@ TechnoTypeClass::~TechnoTypeClass(void)
 		AltCameoData = NULL;
 		AltCameoAllocated = false;
 	}
-	PointerExpiredNotification::NotifyInvalidType.Delete(this);
+	AbstractTypePtrTracker.Delete(this);
 	TechnoTypes.Delete(this);
 }
 
@@ -539,7 +537,7 @@ int TechnoTypeClass::GetRefund(HouseClass * house, bool unknown) const
 			return(Soylent * a);
 		}
 		int c = Raw_Cost() * b * a;
-		if (house->FUN_0050B730()) {
+		if (house->Is_Human_Player()) {
 			c = c * refund;
 		}
 		return(c);
@@ -598,7 +596,7 @@ bool TechnoTypeClass::Is_Two_Shooter(void) const
 }
 
 int __fastcall Palette_Scheme_Count(void);
-void __cdecl FUN_004068E0(char const * format, ...);
+#include "dbgprint.h"
 void Exit_Process(int);
 bool FUN_00717AE0(VoxelLibrary * library);
 
@@ -631,12 +629,12 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 		NavalTargeting = ini.Get_Int(IniName, "NavalTargeting", NavalTargeting);
 		Speed = ini.Get_SpeedType(IniName, "SpeedType", Speed);
 		CanBeHidden = ArtINI.Get_Bool(IniName, "CanBeHidden", CanBeHidden);
-		IsTypeImmune = ini.Get_Bool(Name(), "TypeImmune", IsTypeImmune);
-		WalkRate = ini.Get_Int(Name(), "WalkRate", WalkRate);
+		IsTypeImmune = ini.Get_Bool(IniName, "TypeImmune", IsTypeImmune);
+		WalkRate = ini.Get_Int(IniName, "WalkRate", WalkRate);
 		IdleRate = ini.Get_Int(IniName, "IdleRate", IdleRate);
-		IsMoveToShroud = ini.Get_Bool(Name(), "MoveToShroud", IsMoveToShroud);
-		IsTrain = ini.Get_Bool(Name(), "IsTrain", IsTrain);
-		IsDoubleOwned = ini.Get_Bool(Name(), "DoubleOwned", IsDoubleOwned);
+		IsMoveToShroud = ini.Get_Bool(IniName, "MoveToShroud", IsMoveToShroud);
+		IsTrain = ini.Get_Bool(IniName, "IsTrain", IsTrain);
+		IsDoubleOwned = ini.Get_Bool(IniName, "DoubleOwned", IsDoubleOwned);
 		ThreatRange = ini.Get_Lepton(IniName, "GuardRange", ThreatRange);
 		IsExploding = ini.Get_Bool(IniName, "Explodes", IsExploding);
 		DeathWeapon = TGet_Class(ini, IniName, "DeathWeapon", DeathWeapon);
@@ -712,13 +710,12 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 
 		AuxSound1 = (VocType)Read_Sound(ini, IniName, "AuxSound1", AuxSound1);
 		AuxSound2 = (VocType)Read_Sound(ini, IniName, "AuxSound2", AuxSound2);
-		char const * sound_section = IniName;
-		CreateSound = Read_Sound(ini, sound_section, "CreateSound", CreateSound);
-		DamageSound = Read_Sound(ini, sound_section, "DamageSound", DamageSound);
-		ImpactWaterSound = Read_Sound(ini, sound_section, "ImpactWaterSound", ImpactWaterSound);
-		ImpactLandSound = Read_Sound(ini, sound_section, "ImpactLandSound", ImpactLandSound);
-		CrashingSound = Read_Sound(ini, sound_section, "CrashingSound", CrashingSound);
-		SinkingSound = Read_Sound(ini, sound_section, "SinkingSound", SinkingSound);
+		CreateSound = Read_Sound(ini, IniName, "CreateSound", CreateSound);
+		DamageSound = Read_Sound(ini, IniName, "DamageSound", DamageSound);
+		ImpactWaterSound = Read_Sound(ini, IniName, "ImpactWaterSound", ImpactWaterSound);
+		ImpactLandSound = Read_Sound(ini, IniName, "ImpactLandSound", ImpactLandSound);
+		CrashingSound = Read_Sound(ini, IniName, "CrashingSound", CrashingSound);
+		SinkingSound = Read_Sound(ini, IniName, "SinkingSound", SinkingSound);
 		VoiceFalling = Read_Sound(ini, IniName, "VoiceFalling", VoiceFalling);
 		VoiceCrashing = Read_Sound(ini, IniName, "VoiceCrashing", VoiceCrashing);
 		VoiceSinking = Read_Sound(ini, IniName, "VoiceSinking", VoiceSinking);
@@ -943,15 +940,17 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 		AttackFriendlies = ini.Get_Bool(IniName, "AttackFriendlies", AttackFriendlies);
 		AttackCursorOnFriendlies = ini.Get_Bool(IniName, "AttackCursorOnFriendlies", AttackCursorOnFriendlies);
 		TurretRecoil = ini.Get_Bool(IniName, "TurretRecoil", TurretRecoil);
-		TurretAnimData.FUN_00717A30(ini.Get_Int(IniName, "TurretTravel", TurretAnimData.FUN_00717A40()));
-		TurretAnimData.FUN_00717A50(ini.Get_Int(IniName, "TurretCompressFrames", TurretAnimData.FUN_00717A70()));
-		TurretAnimData.FUN_00717AB0(ini.Get_Int(IniName, "TurretHoldFrames", TurretAnimData.FUN_00717AD0()));
-		TurretAnimData.FUN_00717A80(ini.Get_Int(IniName, "TurretRecoverFrames", TurretAnimData.FUN_00717AA0()));
-		BarrelAnimData = TurretAnimData;
-		BarrelAnimData.FUN_00717A30(ini.Get_Int(IniName, "BarrelTravel", TurretAnimData.FUN_00717A40()));
-		BarrelAnimData.FUN_00717A50(ini.Get_Int(IniName, "BarrelCompressFrames", TurretAnimData.FUN_00717A70()));
-		BarrelAnimData.FUN_00717AB0(ini.Get_Int(IniName, "BarrelHoldFrames", TurretAnimData.FUN_00717AD0()));
-		BarrelAnimData.FUN_00717A80(ini.Get_Int(IniName, "BarrelRecoverFrames", TurretAnimData.FUN_00717AA0()));
+		TurretAnimControl * turret = &TurretAnimData;
+		turret->FUN_00717A30(ini.Get_Int(IniName, "TurretTravel", turret->FUN_00717A40()));
+		turret->FUN_00717A50(ini.Get_Int(IniName, "TurretCompressFrames", turret->FUN_00717A70()));
+		turret->FUN_00717AB0(ini.Get_Int(IniName, "TurretHoldFrames", turret->FUN_00717AD0()));
+		turret->FUN_00717A80(ini.Get_Int(IniName, "TurretRecoverFrames", turret->FUN_00717AA0()));
+		TurretAnimControl * barrel = &BarrelAnimData;
+		*barrel = *turret;
+		barrel->FUN_00717A30(ini.Get_Int(IniName, "BarrelTravel", turret->FUN_00717A40()));
+		barrel->FUN_00717A50(ini.Get_Int(IniName, "BarrelCompressFrames", turret->FUN_00717A70()));
+		barrel->FUN_00717AB0(ini.Get_Int(IniName, "BarrelHoldFrames", turret->FUN_00717AD0()));
+		barrel->FUN_00717A80(ini.Get_Int(IniName, "BarrelRecoverFrames", turret->FUN_00717AA0()));
 		IsTiltsWhenCrushes = ini.Get_Bool(IniName, "TiltsWhenCrushes", IsTiltsWhenCrushes);
 		IsAccelerates = ini.Get_Bool(IniName, "Accelerates", IsAccelerates);
 		ZFudgeCliff = ini.Get_Int(IniName, "ZFudgeCliff", ZFudgeCliff);
@@ -985,7 +984,7 @@ bool TechnoTypeClass::Read_INI(CCINIClass & ini)
 		ArtINI.Get_String(GraphicName, "Palette", "", PaletteFile, sizeof(PaletteFile));
 		Load_Palette();
 		if (Palette_Scheme_Count() > 1) {
-			FUN_004068E0("You have violated the limit of having only one extra building palette.\n");
+			DebugString("You have violated the limit of having only one extra building palette.\n");
 			Exit_Process(-1);
 		}
 		TurretOffset = ArtINI.Get_Int(GraphicName, "TurretOffset", TurretOffset);
@@ -1241,12 +1240,12 @@ HRESULT STDMETHODCALLTYPE TechnoTypeClass::Load(IStream * stream)
 			CameoData = FileSystem::LoadFile("XXICON.SHP", false);
 		}
 
-		ArtINI.Get_String((const char *)GraphicName, "AltCameo", DAT_00889F64, buffer, sizeof(buffer));
+		ArtINI.Get_String((const char *)GraphicName, "AltCameo", "", buffer, sizeof(buffer));
 		_makepath(fname, NULL, NULL, buffer, ".SHP");
 		AltCameoData = NULL;
 		AltCameoData = FileSystem::LoadFile(fname, false);
 
-		ArtINI.Get_String((const char *)GraphicName, "Palette", DAT_00889F64, PaletteFile, sizeof(PaletteFile));
+		ArtINI.Get_String((const char *)GraphicName, "Palette", "", PaletteFile, sizeof(PaletteFile));
 		if (PaletteFile[0] != '\0') {
 			Palette = ColorScheme::GeneratePalette(PaletteFile);
 		}
@@ -1425,7 +1424,7 @@ void TechnoTypeClass::Compute_CRC(class CRCEngine & crc) const
 }
 
 // FUNCTION: GAMEMD 0x007177C0
-YRWeaponDataStruct * TechnoTypeClass::GetWeapon(int index)
+YRWeaponDataStruct const * TechnoTypeClass::GetWeapon(int index) const
 {
 	return(&Weapons[index]);
 }
@@ -1479,6 +1478,27 @@ int TechnoTypeClass::Get_Turret_Weapon(int weapon) const
 	return(TurretWeapon[weapon]);
 }
 
+// FUNCTION: GAMEMD 0x007178C0
+Coord TechnoTypeClass::GetParticleSysOffset(void) const
+{
+	if (DamSmkOffScrnRel) {
+		Point2D pixel = Point2D(DamageSmokeOffset.X, DamageSmokeOffset.Y);
+		Coord coord;
+		coord = Coord(TacticalMap->Pixel_To_Lepton(pixel), 0);
+		int h = DamageSmokeOffset.Z * 10;
+		coord.X -= h;
+		coord.Y -= h;
+		int height = (int)(fastmath::sqrt((double)h * (double)h * 2) * 0.58);
+		if (DamageSmokeOffset.Z < 0) {
+			coord.Z += height;
+		} else {
+			coord.Z -= height;
+		}
+		return (coord);
+	}
+	return (DamageSmokeOffset);
+}
+
 // SYNTHETIC: GAMEMD 0x007179A0
 // ??_GTechnoTypeClass@@UAEPAXI@Z
 
@@ -1486,7 +1506,7 @@ int TechnoTypeClass::Get_Turret_Weapon(int weapon) const
 // ??1AbilityFlagsType@@QAE@XZ
 
 // FUNCTION: GAMEMD 0x007179D0
-AbilityFlagsType AbilityFlagsType::operator=(AbilityFlagsType const & that)
+inline AbilityFlagsType AbilityFlagsType::operator=(AbilityFlagsType const & that)
 {
 	if (this != &that) {
 		memcpy(this, &that, sizeof(*this));
@@ -1495,55 +1515,55 @@ AbilityFlagsType AbilityFlagsType::operator=(AbilityFlagsType const & that)
 }
 
 // FUNCTION: GAMEMD 0x00717A30
-void TurretControl::FUN_00717A30(int travel)
+inline void TurretControl::FUN_00717A30(int travel)
 {
 	Travel = travel;
 }
 
 // FUNCTION: GAMEMD 0x00717A40
-int TurretControl::FUN_00717A40(void) const
+inline int TurretControl::FUN_00717A40(void) const
 {
 	return(Travel);
 }
 
 // FUNCTION: GAMEMD 0x00717A50
-void TurretControl::FUN_00717A50(int frames)
+inline void TurretControl::FUN_00717A50(int frames)
 {
 	CompressFrames = (frames > 0) ? frames : 1;
 }
 
 // FUNCTION: GAMEMD 0x00717A70
-int TurretControl::FUN_00717A70(void) const
+inline int TurretControl::FUN_00717A70(void) const
 {
 	return(CompressFrames);
 }
 
 // FUNCTION: GAMEMD 0x00717A80
-void TurretControl::FUN_00717A80(int frames)
+inline void TurretControl::FUN_00717A80(int frames)
 {
 	RecoverFrames = (frames > 0) ? frames : 1;
 }
 
 // FUNCTION: GAMEMD 0x00717AA0
-int TurretControl::FUN_00717AA0(void) const
+inline int TurretControl::FUN_00717AA0(void) const
 {
 	return(RecoverFrames);
 }
 
 // FUNCTION: GAMEMD 0x00717AB0
-void TurretControl::FUN_00717AB0(int frames)
+inline void TurretControl::FUN_00717AB0(int frames)
 {
 	HoldFrames = (frames > 0) ? frames : 1;
 }
 
 // FUNCTION: GAMEMD 0x00717AD0
-int TurretControl::FUN_00717AD0(void) const
+inline int TurretControl::FUN_00717AD0(void) const
 {
 	return(HoldFrames);
 }
 
 // FUNCTION: GAMEMD 0x00717AE0
-bool FUN_00717AE0(VoxelLibrary * library)
+inline bool FUN_00717AE0(VoxelLibrary * library)
 {
 	return(!library->Load_Failed());
 }
@@ -1568,36 +1588,7 @@ bool FUN_00717AE0(VoxelLibrary * library)
 // ??0?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@QAE@IPBQBVParticleSystemTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x00717CD0
 // ?Add@?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@QAE_NABQBVParticleSystemTypeClass@@@Z
-template class TypeList<ParticleSystemTypeClass const *>;
-template class DynamicVectorClass<VoxelAnimTypeClass const *>;
-template class DynamicVectorClass<int>;
-template class DynamicVectorClass<BuildingTypeClass const *>;
-template class DynamicVectorClass<AnimTypeClass const *>;
-template class VectorClass<ParticleSystemTypeClass const *>;
-template class DynamicVectorClass<ParticleSystemTypeClass const *>;
 // TEMPLATE: GAMEMD 0x00717D20
 // ??0?$TypeList@PBVParticleSystemTypeClass@@@@QAE@ABV0@@Z
 // TEMPLATE: GAMEMD 0x00717DB0
 // ?Delete_Index@?$DynamicVectorClass@PAVTechnoTypeClass@@@@QAE_NH@Z
-template class DynamicVectorClass<TechnoTypeClass *>;
-
-// FUNCTION: GAMEMD 0x007178C0
-Coord TechnoTypeClass::GetParticleSysOffset(void) const
-{
-	if (DamSmkOffScrnRel) {
-		Point2D pixel = Point2D(DamageSmokeOffset.X, DamageSmokeOffset.Y);
-		Coord coord;
-		coord = Coord(TacticalMap->Pixel_To_Lepton(pixel), 0);
-		int h = DamageSmokeOffset.Z * 10;
-		coord.X -= h;
-		coord.Y -= h;
-		int height = (int)(fastmath::sqrt((double)h * (double)h * 2) * 0.58);
-		if (DamageSmokeOffset.Z < 0) {
-			coord.Z += height;
-		} else {
-			coord.Z -= height;
-		}
-		return (coord);
-	}
-	return (DamageSmokeOffset);
-}

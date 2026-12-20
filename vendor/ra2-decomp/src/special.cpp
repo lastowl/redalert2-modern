@@ -4,58 +4,57 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 #include <math.h>
 #include "special.h"
 #include "ccini.h"
 #include "session.h"
 #include "globals.h"
 
-namespace Unsorted { extern bool ArmageddonMode; }
 
 
 // SYNTHETIC: GAMEMD 0x006B88D0 SYMBOL
-// _$E41
-
-// SYNTHETIC: GAMEMD 0x006B88F0 SYMBOL
 // _$E2
 
-// SYNTHETIC: GAMEMD 0x006B8920 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B88F0 SYMBOL
 // _$E5
 
-// SYNTHETIC: GAMEMD 0x006B8940 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8920 SYMBOL
 // _$E8
 
-// SYNTHETIC: GAMEMD 0x006B8960 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8940 SYMBOL
 // _$E11
 
-// SYNTHETIC: GAMEMD 0x006B8980 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8960 SYMBOL
 // _$E14
 
-// SYNTHETIC: GAMEMD 0x006B89A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8980 SYMBOL
 // _$E17
 
-// SYNTHETIC: GAMEMD 0x006B89C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B89A0 SYMBOL
 // _$E20
 
-// SYNTHETIC: GAMEMD 0x006B8A00 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B89C0 SYMBOL
 // _$E23
 
-// SYNTHETIC: GAMEMD 0x006B8A30 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8A00 SYMBOL
 // _$E26
 
-// SYNTHETIC: GAMEMD 0x006B8A60 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8A30 SYMBOL
 // _$E29
 
-// SYNTHETIC: GAMEMD 0x006B8A90 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8A60 SYMBOL
 // _$E32
 
-// SYNTHETIC: GAMEMD 0x006B8AA0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8A90 SYMBOL
 // _$E35
 
-// SYNTHETIC: GAMEMD 0x006B8AC0 SYMBOL
+// SYNTHETIC: GAMEMD 0x006B8AA0 SYMBOL
 // _$E38
+
+// SYNTHETIC: GAMEMD 0x006B8AC0 SYMBOL
+// _$E41
 
 // FUNCTION: GAMEMD 0x006B8AE0
 void SpecialClass::Init(void)
@@ -152,7 +151,7 @@ void SpecialClass::Read_INI(CCINIClass & ini)
 	IsTiberiumMeteorites = ini.Get_Bool(SPECIAL, "Meteorites", IsTiberiumMeteorites);
 	IsVisceroid = ini.Get_Bool(SPECIAL, "Visceroids", IsVisceroid);
 
-	if (Session.Type == GAME_NORMAL || Unsorted::ArmageddonMode) {
+	if (Session.Type == GAME_NORMAL || Debug_Map) {
 		IsTGrowth = ini.Get_Bool(SPECIAL, "TiberiumGrows", IsTGrowth);
 		IsTSpread = ini.Get_Bool(SPECIAL, "TiberiumSpreads", IsTSpread);
 		IsDestroyBridges = ini.Get_Bool(SPECIAL, "DestroyableBridges", IsDestroyBridges);

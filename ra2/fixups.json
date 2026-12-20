@@ -2255,6 +2255,53 @@
    "why": "In game.exe, Randomize_For_Map_Type reads 0xA6FFF0 and 0xA7000C. These are RandomMapGen (0xA6FD68) + 0x288 and + 0x2A4, the vector pointers of the lists Read_RMG_INI fills at +0x284 and +0x2A0. Use the stock RMG.INI values for missing entries and keep the original clamps and random draw."
   },
   {
+   "file": "src/ownrdraw.cpp",
+   "prepend": "extern \"C\" int ra2_enh_bug_fixes(void);   /* native: platform/sdl/enhancements.cpp */",
+   "why": "The Bug fixes enhancement (owner review of PR 39): declaration for the WM_TIMER row below (at the top: this unit has a later #include, after Control_Proc)."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "new": "\t\tif (message == OD_GETTIPTEXT || (message == WM_TIMER && !ra2_enh_bug_fixes()) || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: Control_Proc (the owner-draw DefaultHandler in the RA2 tree) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches the static handler and the line finishes on its own. Found by the owner in the native build; same code and fix in the YR tree. Behind the Bug fixes enhancement (off by default and in the Original preset, on in the Enhanced preset): with it off the original drop stays (owner review of PR 39)."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "\tstrcpy(ext, \".VQA\");\n\tif (CCFileClass(buffer).Is_Available()) {",
+   "new": "\tstrcpy(ext, \".VQA\");\n\tif (sizeof(void *) > 4 && CCFileClass(buffer).Is_Available()) {   /* NATIVE (P64): the VQA player keeps pointers in 32 bits */\n\t\tfprintf(stderr, \"movie: %s skipped: VQA movies are not played natively (no .BIK of that name)\\n\", buffer);\n\t\treturn(false);\n\t}\n\tif (sizeof(void *) == 4 && CCFileClass(buffer).Is_Available()) {",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/grphmenu.cpp",
+   "old": "if (CCFileClass(vqa).Is_Available(false)) {",
+   "new": "if (sizeof(void *) == 4 && CCFileClass(vqa).Is_Available(false)) {   /* NATIVE (P64): no VQA natively; the .BIK, then the .PCX below */",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "hdr/ownrdraw.h",
+   "old": "extern bool __fastcall Focus_Next_Tab_Item(long lparam, bool flag); // RA2: 0x005DEF80",
+   "new": "extern bool __fastcall Focus_Next_Tab_Item(HWND window, unsigned int previous); // RA2: 0x005DEF80 (native: ownrdraw.cpp's definition)",
+   "why": "P64 (2026-12-18 ABI audit): the header declared Focus_Next_Tab_Item(long, bool) but only (HWND, unsigned) is defined (ownrdraw.cpp), so the OD_TABFOCUS calls (Tab in an edit control, mainopt.cpp and netdlg2.cpp) bound to a link-closure trap (ra2_trap_00033) that aborts the game."
+  },
+  {
+   "file": "src/netdlg2.cpp",
+   "old": "bool __fastcall Focus_Next_Tab_Item(long lparam, bool flag); // RA2: 0x005DEF80, message 0x4DB",
+   "new": "bool __fastcall Focus_Next_Tab_Item(HWND window, unsigned int previous); // RA2: 0x005DEF80, message 0x4DB",
+   "why": "P64 (2026-12-18 ABI audit): as the header row: the defined signature."
+  },
+  {
+   "file": "src/netdlg2.cpp",
+   "old": "Focus_Next_Tab_Item(lparam, wparam != 0);",
+   "new": "Focus_Next_Tab_Item((HWND)lparam, wparam != 0);",
+   "why": "P64 (2026-12-18 ABI audit): the window handle the message carries."
+  },
+  {
+   "file": "src/mainopt.cpp",
+   "old": "Focus_Next_Tab_Item(lparam, wparam != 0);",
+   "new": "Focus_Next_Tab_Item((HWND)lparam, wparam != 0);",
+   "why": "P64 (2026-12-18 ABI audit): the window handle the message carries."
+  },
+  {
    "file": "src/sidebar.cpp",
    "old": "int SidebarClass::Max_Visible(void)\n{",
    "new": "int RB_Cameo_Rows(int rows);   /* native (lane A3): glue/tab_native.inc */\nint SidebarClass::Max_Visible(void)\n{",

@@ -4,7 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "msanim.h"
+#include "msbinkanim.h"
 #include "_mixfile.h"
 #include "_palette.h"
 #include "_surface.h"
@@ -28,13 +28,16 @@
 // SYNTHETIC: GAMEMD 0x005CB570 SYMBOL
 // _$E2
 
-extern ShapeFlags_Type FadeStages[4];
+ShapeFlags_Type FadeStages[4] = { ShapeFlags_Type(SHAPE_WIN_REL | SHAPE_TRANSLUCENT75),
+								  ShapeFlags_Type(SHAPE_WIN_REL | SHAPE_TRANSLUCENT50),
+								  ShapeFlags_Type(SHAPE_WIN_REL | SHAPE_TRANSLUCENT25),
+								  ShapeFlags_Type(SHAPE_WIN_REL | SHAPE_NORMAL) };
 
 extern int VideoModeWidth;
 extern int VideoModeHeight;
 
-SHPStruct * __fastcall Load_Cached_Or_Allocated_File_Wstring(Wstring const & name, bool * loaded);
-void __fastcall FUN_00406670(char const * name, int volume);
+void * __fastcall Load_Cached_Or_Allocated_File_Wstring(Wstring const & name, bool * loaded);
+void __fastcall AudioEventPlayByName(char const * name, int volume);
 
 // FUNCTION: GAMEMD 0x005CB590
 ConvertClass * Create_Drawer(Wstring const & palette_name)
@@ -81,7 +84,7 @@ MSShapeAnim::MSShapeAnim(Wstring const & name, int x, int y, ConvertClass * draw
 	ShapeFlags(flags),
 	AllocLoaded(false)
 {
-	Shape = Load_Cached_Or_Allocated_File_Wstring(name, &AllocLoaded);
+	Shape = static_cast<SHPStruct *>(Load_Cached_Or_Allocated_File_Wstring(name, &AllocLoaded));
 	StartFrame = 0;
 	StopFrame = Shape->Get_Count() - 1;
 }
@@ -396,7 +399,7 @@ void MSOverlayAnim::Redraw(Surface * surface, Rect const * rect)
 			}
 		}
 
-		int fading_stage = FadeStage < 3 ? FadeStage : 3;
+		int fading_stage = MIN(FadeStage, 3);
 		Draw_Shape(*surface, *Drawer, (ShapeSet *)Shape, CurFrame, Point2D(XPos, YPos), surface->Get_Rect(), ShapeFlags_Type(ShapeFlags | FadeStages[fading_stage]));
 	}
 }
@@ -417,7 +420,7 @@ void MSOverlayAnim::Set_Frame(int frame)
 // FUNCTION: GAMEMD 0x005CC6C0
 void MSOverlayAnim::Restore(Rect const & rect)
 {
-	int fading_stage = FadeStage < 3 ? FadeStage : 3;
+	int fading_stage = MIN(FadeStage, 3);
 
 	if (Active) {
 		Draw_Shape(*AlternateSurface, *Drawer, (ShapeSet *)Shape, CurFrame, Point2D(XPos, YPos), AlternateSurface->Get_Rect(), ShapeFlags_Type(ShapeFlags | FadeStages[fading_stage]));
@@ -431,25 +434,25 @@ bool MSOverlayAnim::Has_Finished(void) const
 }
 
 // FUNCTION: GAMEMD 0x005CC760
-MSBinkAnim::MSBinkAnim(Wstring const & text, int width, MS_ANIM_LIST * vector, Rect const & rect, bool persistent) :
+MSBinkAnim::MSBinkAnim(Wstring const & filename, Surface * draw_surface, MS_ANIM_LIST * vector, Rect const & rect, bool persistent) :
 	MSAnim(rect.X, rect.Y),
-	Text(NULL),
-	Width(width),
+	Movie(NULL),
+	TargetSurface(draw_surface),
 	Area(rect),
 	Anims(vector),
 	Persistent(persistent)
 {
-	if (text.length() > 0) {
-		Text = new MSTextLayout(text.text(), width);
-		Text->Set_Position(rect.X, rect.Y);
+	if (filename.length() > 0) {
+		Movie = new BinkHandle(filename.text(), draw_surface);
+		Movie->Set_Position(rect.X, rect.Y);
 	}
 }
 
 // FUNCTION: GAMEMD 0x005CC820
 MSBinkAnim::~MSBinkAnim(void)
 {
-	if (Text != NULL) {
-		delete Text;
+	if (Movie != NULL) {
+		delete Movie;
 	}
 }
 
@@ -463,7 +466,7 @@ Rect MSBinkAnim::Get_Rect(void) const
 // FUNCTION: GAMEMD 0x005CC880
 bool MSBinkAnim::Has_Finished(void) const
 {
-	return(Text == NULL || Text->Is_Complete());
+	return(Movie == NULL || Movie->FUN_00432C50());
 }
 
 // FUNCTION: GAMEMD 0x005CC8A0
@@ -472,11 +475,11 @@ bool MSBinkAnim::Advance(Surface * surface, Rect & rect)
 	if (surface == NULL) {
 		return(false);
 	}
-	if (Text == NULL) {
+	if (Movie == NULL) {
 		return(true);
 	}
 
-	if (!Text->Is_Complete() && Text->Is_Dirty()) {
+	if (!Movie->FUN_00432C50() && Movie->Render_Frame()) {
 		Redraw(surface, NULL);
 		rect = Area;
 		int my_id = Anims->ID(this);
@@ -487,7 +490,7 @@ bool MSBinkAnim::Advance(Surface * surface, Rect & rect)
 		}
 	}
 
-	return(Text->Is_Complete() && !Persistent);
+	return(Movie->FUN_00432C50() && !Persistent);
 }
 
 // FUNCTION: GAMEMD 0x005CC970
@@ -983,7 +986,7 @@ bool MSWordAnim::Advance(Surface * surface, Rect & rect)
 	Timer = PrintDelay;
 
 	if (LineStart >= Text.length()) {
-		FUN_00406670("bleep1", int(Options.SoundVolume * 64.0f));
+		AudioEventPlayByName("bleep1", int(Options.SoundVolume * 64.0f));
 		return(true);
 	}
 
@@ -1011,7 +1014,7 @@ bool MSWordAnim::Advance(Surface * surface, Rect & rect)
 		LineRect.Set(0, 0, 0, 0);
 		LineStart = line_end_index;
 		if (character == '\n') {
-			FUN_00406670("bleep1", int(Options.SoundVolume * 64.0f));
+			AudioEventPlayByName("bleep1", int(Options.SoundVolume * 64.0f));
 			LineYPos += Font->Get_Font_Height();
 		}
 	} else {

@@ -49,19 +49,17 @@
 // SYNTHETIC: GAMEMD 0x006B6BD0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006B6BF0 SYMBOL
-// _$E49
-
+// _$E48
 extern "C" const CLSID CLSID_SpawnManagerClass;
-namespace Unsorted { extern int CurrentFrame; }
 
 // SYNTHETIC: GAMEMD 0x006B6C10 SYMBOL
-// _$E120
+// _$E113
 // SYNTHETIC: GAMEMD 0x006B6C50 SYMBOL
-// _$E118
+// _$E111
 DynamicVectorClass<SpawnManagerClass *> SpawnManagers;
 
 // FUNCTION: GAMEMD 0x006B6C90
-SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * type, int number, int regen, int reload) :
+SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass const * type, int number, int regen, int reload) :
 	SpawnedNodes(),
 	UpdateTimer(),
 	SpawnTimer()
@@ -165,8 +163,9 @@ void SpawnManagerClass::KillNodes(void)
 	}
 }
 
-extern char const * DAT_00840098;
-extern int DAT_0084009C, DAT_008400A0;
+char const * DAT_00840098 = "V3TAKOFF";
+int DAT_0084009C = 40;
+int DAT_008400A0 = 40;
 
 // FUNCTION: GAMEMD 0x006B7230
 void SpawnManagerClass::AI()
@@ -633,7 +632,6 @@ RTTIType SpawnManagerClass::Fetch_RTTI(void) const
 // ?ID@?$DynamicVectorClass@PAUSpawnControl@SpawnManagerClass@@@@UAEHPBQAUSpawnControl@SpawnManagerClass@@@Z
 // TEMPLATE: GAMEMD 0x006B81B0
 // ?GetItem@?$VectorClass@PAUSpawnControl@SpawnManagerClass@@@@UBEPAUSpawnControl@SpawnManagerClass@@H@Z
-template class DynamicVectorClass<SpawnManagerClass::SpawnControl *>;
 
 // TEMPLATE: GAMEMD 0x006B81C0
 // ?Clear@?$DynamicVectorClass@PAVSpawnManagerClass@@@@UAEXXZ
@@ -641,7 +639,6 @@ template class DynamicVectorClass<SpawnManagerClass::SpawnControl *>;
 // ?ID@?$DynamicVectorClass@PAVSpawnManagerClass@@@@UAEHPBQAVSpawnManagerClass@@@Z
 // TEMPLATE: GAMEMD 0x006B8210
 // ?GetItem@?$VectorClass@PAVSpawnManagerClass@@@@UBEPAVSpawnManagerClass@@H@Z
-template class DynamicVectorClass<SpawnManagerClass *>;
 
 // TEMPLATE: GAMEMD 0x006B8220
 // ??8?$VectorClass@PAUSpawnControl@SpawnManagerClass@@@@UBE_NABV0@@Z
@@ -653,7 +650,6 @@ template class DynamicVectorClass<SpawnManagerClass *>;
 // ?ID@?$VectorClass@PAUSpawnControl@SpawnManagerClass@@@@UAEHABQAUSpawnControl@SpawnManagerClass@@@Z
 // TEMPLATE: GAMEMD 0x006B8380
 // ?ID@?$VectorClass@PAUSpawnControl@SpawnManagerClass@@@@UAEHPBQAUSpawnControl@SpawnManagerClass@@@Z
-template class VectorClass<SpawnManagerClass::SpawnControl *>;
 
 // TEMPLATE: GAMEMD 0x006B83A0
 // ??0?$DynamicVectorClass@PAUSpawnControl@SpawnManagerClass@@@@QAE@IPBQAUSpawnControl@SpawnManagerClass@@@Z
@@ -687,4 +683,3 @@ template class VectorClass<SpawnManagerClass::SpawnControl *>;
 // ??_G?$DynamicVectorClass@PAVSpawnManagerClass@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x006B8880
 // ??0?$VectorClass@PAUSpawnControl@SpawnManagerClass@@@@QAE@HPBQAUSpawnControl@SpawnManagerClass@@@Z
-template class VectorClass<SpawnManagerClass *>;

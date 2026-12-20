@@ -5,12 +5,12 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "tag.h"
 #include "_map.h"
 #include "cell.h"
 #include "crc.h"
-#include "globals.h"
 #include "house.h"
 #include "houstype.h"
 #include "noinit.h"
@@ -50,13 +50,11 @@
 // SYNTHETIC: GAMEMD 0x006E4D20 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006E4D40 SYMBOL
-// _$E47
-
+// _$E41
 // SYNTHETIC: GAMEMD 0x006E4D60 SYMBOL
-// _$E107
-
+// _$E100
 // SYNTHETIC: GAMEMD 0x006E4DA0 SYMBOL
-// _$E105
+// _$E98
 DynamicVectorClass<TagClass *> Tags;
 
 // FUNCTION: GAMEMD 0x006E4DE0
@@ -114,7 +112,7 @@ TagClass::~TagClass(void)
 
 	if (GameActive && ScenarioActive &&
 		Trigger != NULL && Trigger->Class != NULL && Trigger->Class->House != NULL && Class->Is_Allow_Win()) {
-		HouseClass *hptr = House_From_HousesType(Trigger->Class->House->House);
+		HouseClass *hptr = HouseClass::FindByCountryIndex(Trigger->Class->House->House);
 
 		if (hptr->Blockage) hptr->Blockage--;
 		hptr->BorrowedTime = TICKS_PER_SECOND*4;
@@ -191,7 +189,6 @@ bool TagClass::Is_Allow_Win(void) const
 	return((Class != NULL && Class->Is_Allow_Win()) ? 1 : 0);
 }
 
-namespace Unsorted { extern bool ArmageddonMode; }
 
 // FUNCTION: GAMEMD 0x006E5380
 bool TagClass::Is_Trigger_Attached(TriggerClass *trigger) const
@@ -213,7 +210,7 @@ bool TagClass::Spring(TEventType event, ObjectClass * object, Cell cell, bool fo
 	bool die = false; /// to delete
 	bool det = false; /// to detach
 
-	if (Unsorted::ArmageddonMode || IsCurrentlySprung || IsToDie || Class == NULL) {
+	if (Debug_Map || IsCurrentlySprung || IsToDie || Class == NULL) {
 		return(false);
 	}
 

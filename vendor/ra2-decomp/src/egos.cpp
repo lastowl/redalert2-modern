@@ -40,7 +40,7 @@ namespace OwnerDraw {
 int __fastcall PrintTextFixedLength(unsigned color, BitFont * font, Rect const & rect, wchar_t const * text, int length, int x_alignment, int y_alignment, Surface * surface, int unknown);
 }
 
-extern Surface * DAT_008A0F58;
+Surface * CreditsBackgroundSurface;
 
 // SYNTHETIC: GAMEMD 0x004C3C10 SYMBOL
 // _$E38
@@ -82,7 +82,7 @@ bool EgoClass::Scroll(int distance)
 // FUNCTION: GAMEMD 0x004C3D00
 void EgoClass::Render(bool fresh)
 {
-	if ((YPos < DSurface::Temp->Get_Height() && YPos > DSurface::Temp->Get_Height() - 52) || YPos >= -16 && YPos <= 32 || fresh) {
+	if ((YPos < LogicalSurface->Get_Height() && YPos > LogicalSurface->Get_Height() - 52) || YPos >= -16 && YPos <= 32 || fresh) {
 		Rect textrect;
 		textrect.X = (VideoModeWidth - 520) / 2;
 		textrect.Width = 520;
@@ -99,7 +99,7 @@ void EgoClass::Render(bool fresh)
 		}
 
 		if (GameInFocus) {
-			OwnerDraw::PrintTextFixedLength(0x80ffff, 0, textrect, Text, wcslen(Text), alignment, 0, DAT_008A0F58, 0);
+			OwnerDraw::PrintTextFixedLength(0x80ffff, 0, textrect, Text, wcslen(Text), alignment, 0, CreditsBackgroundSurface, 0);
 		}
 	}
 }
@@ -111,16 +111,16 @@ void EgoClass::Wipe (Surface *background)
 	font->String_Pixel_Width(Text, 0);
 
 	Rect r(0, YPos, VideoModeWidth, 18);
-	DSurface::Temp->Blit_From(r, *background, r);
+	LogicalSurface->Blit_From(r, *background, r);
 }
 
-static wchar_t DAT_008A0F5C[1024];
+static wchar_t ExpandedLine[5120];
 
 static wchar_t * Expand_Credits_Labels(char const * text)
 {
-	DAT_008A0F5C[0] = 0;
+	ExpandedLine[0] = 0;
 	char const * in = text;
-	wchar_t * out = DAT_008A0F5C;
+	wchar_t * out = ExpandedLine;
 	while (*in) {
 		char ch = *in;
 		if (ch == '{') {
@@ -167,7 +167,7 @@ static wchar_t * Expand_Credits_Labels(char const * text)
 		}
 	}
 	*out = 0;
-	return(DAT_008A0F5C);
+	return(ExpandedLine);
 }
 
 // FUNCTION: GAMEMD 0x004C3E30
@@ -309,8 +309,8 @@ void Show_Who_Was_Responsible (void)
 	HiddenSurface->Fill(0);
 	Update_Visible_Surface();
 
-	DAT_008A0F58 = new DSurface(VisibleRect.Width, VisibleRect.Height);
-	DAT_008A0F58->Blit_From(*HiddenSurface);
+	CreditsBackgroundSurface = new DSurface(VisibleRect.Width, VisibleRect.Height);
+	CreditsBackgroundSurface->Blit_From(*HiddenSurface);
 
 	Keyboard->Clear();
 
@@ -339,7 +339,7 @@ void Show_Who_Was_Responsible (void)
 			fresh = true;
 			if (!WindowedMode) {
 				VisibleSurface->Fill(0);
-				DAT_008A0F58->Fill(0);
+				CreditsBackgroundSurface->Fill(0);
 			}
 			Show_Mouse();
 			Hide_Mouse();
@@ -366,16 +366,16 @@ void Show_Who_Was_Responsible (void)
 		Rect scroll_source(0, 34, VideoModeWidth, VideoModeHeight - 66);
 		Rect top_band(0, 0, VideoModeWidth, 34);
 		Rect bottom_band(0, VideoModeHeight - 34, VideoModeWidth, 34);
-		DAT_008A0F58->Fill_Rect(top_band, 0);
-		DAT_008A0F58->Fill_Rect(bottom_band, 0);
+		CreditsBackgroundSurface->Fill_Rect(top_band, 0);
+		CreditsBackgroundSurface->Fill_Rect(bottom_band, 0);
 
 		for (i=EgoList.Count()-1 ; i>=0 ; i--){
 			EgoList[i]->Render(fresh);
 		}
 
-		unsigned short *bsurf = (unsigned short *)DAT_008A0F58->Lock();
+		unsigned short *bsurf = (unsigned short *)CreditsBackgroundSurface->Lock();
 		if (bsurf) {
-			int step = DAT_008A0F58->Stride() / 2;
+			int step = CreditsBackgroundSurface->Stride() / 2;
 			int fade_x;
 			int fade_y;
 			int xidx;
@@ -389,16 +389,16 @@ void Show_Who_Was_Responsible (void)
 					(bsurf + yidx)[fade_x] = OD_Blend_Color((bsurf + yidx)[fade_x], 0, alpha);
 				}
 			}
-			DAT_008A0F58->Unlock();
+			CreditsBackgroundSurface->Unlock();
 		}
 
 		if (GameInFocus) {
 			if (fresh) {
-				VisibleSurface->Blit_From(*DAT_008A0F58);
+				VisibleSurface->Blit_From(*CreditsBackgroundSurface);
 			} else {
-				VisibleSurface->Blit_From(top_band, *DAT_008A0F58, top_band);
+				VisibleSurface->Blit_From(top_band, *CreditsBackgroundSurface, top_band);
 				VisibleSurface->Blit_From(scroll_dest, *VisibleSurface, scroll_source);
-				VisibleSurface->Blit_From(bottom_band, *DAT_008A0F58, bottom_band);
+				VisibleSurface->Blit_From(bottom_band, *CreditsBackgroundSurface, bottom_band);
 			}
 		}
 
@@ -437,7 +437,7 @@ void Show_Who_Was_Responsible (void)
 	Theme.Stop();
 	Options.Set_Score_Volume(oldvolume, false);
 
-	delete DAT_008A0F58;
+	delete CreditsBackgroundSurface;
 
 	delete [] credits;
 
@@ -454,7 +454,6 @@ void Show_Who_Was_Responsible (void)
 // ?ID@?$DynamicVectorClass@PAVEgoClass@@@@UAEHPBQAVEgoClass@@@Z
 // TEMPLATE: GAMEMD 0x004C49F0
 // ?GetItem@?$VectorClass@PAVEgoClass@@@@UBEPAVEgoClass@@H@Z
-template class DynamicVectorClass<EgoClass *>;
 
 // TEMPLATE: GAMEMD 0x004C4A00
 // ??8?$VectorClass@PAVEgoClass@@@@UBE_NABV0@@Z
@@ -462,7 +461,6 @@ template class DynamicVectorClass<EgoClass *>;
 // ?Resize@?$VectorClass@PAVEgoClass@@@@UAE_NHPBQAVEgoClass@@@Z
 // TEMPLATE: GAMEMD 0x004C4AF0
 // ?Clear@?$VectorClass@PAVEgoClass@@@@UAEXXZ
-template class VectorClass<EgoClass *>;
 
 // TEMPLATE: GAMEMD 0x004C4B20
 // ?ID@?$VectorClass@PAVEgoClass@@@@UAEHABQAVEgoClass@@@Z

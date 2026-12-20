@@ -5,8 +5,8 @@
 
 #include <windows.h>
 #include "always.h"
-#include "geometry.h"
 #include "bomblist.h"
+#include "geometry.h"
 
 BombListClass BombListInstance;
 
@@ -40,11 +40,6 @@ BombListClass BombListInstance;
 // _$E43
 // SYNTHETIC: GAMEMD 0x0040B5C0 SYMBOL
 // _$E41
-
-template class VectorClass<BombClass *>;
-template class DynamicVectorClass<BombClass *>;
-template class VectorClass<TechnoClass *>;
-template class DynamicVectorClass<TechnoClass *>;
 
 // TEMPLATE: GAMEMD 0x0040B640
 // ?Clear@?$DynamicVectorClass@PAVBombClass@@@@UAEXXZ

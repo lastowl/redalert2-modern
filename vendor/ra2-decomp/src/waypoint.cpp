@@ -43,9 +43,9 @@
 // SYNTHETIC: GAMEMD 0x00763570 SYMBOL
 // _$E41
 // SYNTHETIC: GAMEMD 0x00763590 SYMBOL
-// _$E53
+// _$E47
 // SYNTHETIC: GAMEMD 0x007635D0 SYMBOL
-// _$E51
+// _$E45
 DynamicVectorClass<WaypointPathClass *> WaypointPaths;
 
 // FUNCTION: GAMEMD 0x00763610
@@ -299,7 +299,6 @@ RTTIType WaypointPathClass::Fetch_RTTI(void) const
 // ?ID@?$DynamicVectorClass@VWaypointClass@@@@UAEHPBVWaypointClass@@@Z
 // TEMPLATE: GAMEMD 0x00763F60
 // ?GetItem@?$VectorClass@VWaypointClass@@@@UBE?AVWaypointClass@@H@Z
-template class DynamicVectorClass<WaypointClass>;
 
 // TEMPLATE: GAMEMD 0x00763F90
 // ?Clear@?$DynamicVectorClass@PAVWaypointPathClass@@@@UAEXXZ
@@ -345,6 +344,3 @@ template class DynamicVectorClass<WaypointClass>;
 // ??_G?$DynamicVectorClass@PAVWaypointPathClass@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x00764760
 // ??0?$VectorClass@VWaypointClass@@@@QAE@HPBVWaypointClass@@@Z
-template class DynamicVectorClass<WaypointPathClass *>;
-template class VectorClass<WaypointPathClass *>;
-template class VectorClass<WaypointClass>;

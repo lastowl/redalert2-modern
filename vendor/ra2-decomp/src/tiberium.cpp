@@ -5,21 +5,21 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "astar.h"
+#include "swizzle.h"
+#include "globals.h"
 #include "geometry.h"
 #include "tiberium.h"
 #include "_map.h"
 #include "animtype.h"
-#include "astar.h"
 #include "ccini.h"
 #include "cell.h"
 #include "findmake.h"
-#include "globals.h"
 #include "incdec.h"
 #include "overtype.h"
 #include "priority.h"
 #include "scenario.h"
 #include "sun.h"
-#include "swizzle.h"
 #include "tracker.h"
 #define MAX_SPREAD_DELAY	50
 #define MAX_GROWTH_DELAY	50
@@ -52,14 +52,14 @@
 // SYNTHETIC: GAMEMD 0x00721600 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00721620 SYMBOL
-// _$E49
+// _$E43
 
 DynamicVectorClass<TiberiumClass *> Tiberiums;
 
 // SYNTHETIC: GAMEMD 0x00721640 SYMBOL
-// _$E105
+// _$E99
 // SYNTHETIC: GAMEMD 0x00721680 SYMBOL
-// _$E103
+// _$E97
 
 // FUNCTION: GAMEMD 0x007216C0
 TiberiumClass::TiberiumClass(char const * ininame) :
@@ -131,28 +131,6 @@ TiberiumClass::~TiberiumClass(void)
 	GrowthCount = 0;
 }
 
-static TypeList<AnimTypeClass const *> Get_Debris(CCINIClass const & ini, char const * section, TypeList<AnimTypeClass const *> const & defvalue)
-{
-	char buffer[128];
-
-	if (ini.Get_String(section, "Debris", "", buffer, sizeof(buffer)) != 0) {
-		TypeList<AnimTypeClass const *> list;
-
-		const char * token = strtok(buffer, ",");
-
-		while (token != NULL && token[0] != '\0') {
-			AnimTypeClass const * ptr = AnimTypeClass::Find_Or_Make(token);
-			if (ptr) {
-				list.Add(ptr);
-			}
-			token = strtok(NULL, ",");
-		}
-		return(list);
-	}
-
-	return(defvalue);
-}
-
 // FUNCTION: GAMEMD 0x00721A50
 bool TiberiumClass::Read_INI(CCINIClass & ini)
 {
@@ -166,7 +144,7 @@ bool TiberiumClass::Read_INI(CCINIClass & ini)
 		CreditValue = ini.Get_Int(IniName, "Value", CreditValue);
 		Power = ini.Get_Int(IniName, "Power", Power);
 		Color = ini.Get_Scheme_Index(IniName, "Color", Color);
-		Debris = Get_Debris(ini, IniName, Debris);
+		Debris = TGet_TypeList<AnimTypeClass>(ini, IniName, "Debris", Debris);
 
 		switch (ini.Get_Int(IniName, "Image", -1)) {
 			case -1:
@@ -241,28 +219,6 @@ HRESULT STDMETHODCALLTYPE TiberiumClass::GetClassID(CLSID * retval)
 	if (retval == NULL) return(E_POINTER);
 	*retval = CLSID_TiberiumClass;
 	return(S_OK);
-}
-
-// FUNCTION: GAMEMD 0x00723510
-void TiberiumClass::Clear_Growth(void)
-{
-	if (GrowthQueue) {
-		GrowthQueue->Clear();
-		delete GrowthQueue;
-		GrowthQueue = NULL;
-	}
-
-	if (GrowthNodes) {
-		delete GrowthNodes;
-		GrowthNodes = NULL;
-	}
-
-	if (GrowthState) {
-		delete GrowthState;
-		GrowthState = NULL;
-	}
-
-	GrowthCount = 0;
 }
 
 // FUNCTION: GAMEMD 0x00721E80
@@ -595,6 +551,28 @@ void TiberiumClass::Recalc_Growth(void)
 	}
 }
 
+// FUNCTION: GAMEMD 0x00723510
+void TiberiumClass::Clear_Growth(void)
+{
+	if (GrowthQueue) {
+		GrowthQueue->Clear();
+		delete GrowthQueue;
+		GrowthQueue = NULL;
+	}
+
+	if (GrowthNodes) {
+		delete GrowthNodes;
+		GrowthNodes = NULL;
+	}
+
+	if (GrowthState) {
+		delete GrowthState;
+		GrowthState = NULL;
+	}
+
+	GrowthCount = 0;
+}
+
 // FUNCTION: GAMEMD 0x007235A0
 void TiberiumClass::Queue_Growth(Cell const & cell)
 {
@@ -642,13 +620,11 @@ void TiberiumClass::Post_Load_Game(void)
 // ?ID@?$VectorClass@PAVTiberiumClass@@@@UAEHABQAVTiberiumClass@@@Z
 // TEMPLATE: GAMEMD 0x007238F0
 // ?ID@?$VectorClass@PAVTiberiumClass@@@@UAEHPBQAVTiberiumClass@@@Z
-template class VectorClass<TiberiumClass *>;
 
 // TEMPLATE: GAMEMD 0x00723910
 // ?Resize@?$DynamicVectorClass@PAVTiberiumClass@@@@UAE_NHPBQAVTiberiumClass@@@Z
 // TEMPLATE: GAMEMD 0x007239C0
 // ?ID@?$DynamicVectorClass@PAVTiberiumClass@@@@UAEHABQAVTiberiumClass@@@Z
-template class DynamicVectorClass<TiberiumClass *>;
 
 // SYNTHETIC: GAMEMD 0x007239F0
 // ??_G?$VectorClass@PAVTiberiumClass@@@@UAEPAXI@Z

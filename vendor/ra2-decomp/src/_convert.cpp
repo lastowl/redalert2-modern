@@ -7,6 +7,16 @@
 #include "_convert.h"
 #include "vector.h"
 
+ConvertClass * CameoDrawer = NULL;
+ConvertClass * VoxelDrawer = NULL;
+ConvertClass * TerrainDrawer = NULL;
+ConvertClass * TiberiumDrawer = NULL;
+ConvertClass * AnimDrawer = NULL;
+ConvertClass * NormalDrawer = NULL;
+ConvertClass * MouseDrawer = NULL;
+ConvertClass * SidebarDrawer = NULL;
+ConvertClass * ObserverSidebarDrawer = NULL;
+
 // SYNTHETIC: GAMEMD 0x0040C1B0 SYMBOL
 // _$E4
 // SYNTHETIC: GAMEMD 0x0040C1F0 SYMBOL
@@ -15,7 +25,6 @@ DynamicVectorClass<LightConvertClass *> TileDrawers;
 
 // TEMPLATE: GAMEMD 0x0040C230
 // ?Clear@?$DynamicVectorClass@PAVLightConvertClass@@@@UAEXXZ
-template class DynamicVectorClass<LightConvertClass *>;
 
 // TEMPLATE: GAMEMD 0x0040C260
 // ?ID@?$DynamicVectorClass@PAVLightConvertClass@@@@UAEHPBQAVLightConvertClass@@@Z
@@ -33,7 +42,6 @@ template class DynamicVectorClass<LightConvertClass *>;
 // ?ID@?$VectorClass@PAVLightConvertClass@@@@UAEHABQAVLightConvertClass@@@Z
 // TEMPLATE: GAMEMD 0x0040C3F0
 // ?ID@?$VectorClass@PAVLightConvertClass@@@@UAEHPBQAVLightConvertClass@@@Z
-template class VectorClass<LightConvertClass *>;
 
 // TEMPLATE: GAMEMD 0x0040C410
 // ?Resize@?$DynamicVectorClass@PAVLightConvertClass@@@@UAE_NHPBQAVLightConvertClass@@@Z

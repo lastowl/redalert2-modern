@@ -5,13 +5,13 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "isotile.h"
 #include "_isotile.h"
 #include "_map.h"
 #include "anim.h"
 #include "cell.h"
-#include "globals.h"
 #include "isotype.h"
 #include "overtype.h"
 #include "swizzle.h"
@@ -45,7 +45,7 @@
 // SYNTHETIC: GAMEMD 0x005432F0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00543310 SYMBOL
-// _$E47
+// _$E41
 
 // FUNCTION: GAMEMD 0x00543330
 bool IsometricTileClass::Mark(MarkType mark)

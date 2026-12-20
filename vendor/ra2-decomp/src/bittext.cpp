@@ -5,32 +5,18 @@
 
 #include "always.h"
 #include "rect.h"
+#include "dsurface.h"
 #include "bitfont.h"
 #include "rgb.h"
-
-struct Drawing {
-	static int RedShiftLeft;
-	static int RedShiftRight;
-	static int GreenShiftLeft;
-	static int GreenShiftRight;
-	static int BlueShiftLeft;
-	static int BlueShiftRight;
-	static int RGB_To_Int(int red, int green, int blue);
-};
 
 extern RGBClass WhiteColor;
 
 inline RGBClass Int_To_RGB(int color)
 {
 	return RGBClass(
-		(unsigned char)((unsigned short)color >> Drawing::RedShiftLeft) << Drawing::RedShiftRight,
-		(unsigned char)((unsigned short)color >> Drawing::GreenShiftLeft) << Drawing::GreenShiftRight,
-		(unsigned char)((unsigned short)color >> Drawing::BlueShiftLeft) << Drawing::BlueShiftRight);
-}
-
-inline int RGB_To_Int(RGBClass const & rgb)
-{
-	return Drawing::RGB_To_Int(rgb.Get_Red(), rgb.Get_Green(), rgb.Get_Blue());
+		(unsigned char)((unsigned short)color >> DSurface::RedRight) << DSurface::RedLeft,
+		(unsigned char)((unsigned short)color >> DSurface::GreenRight) << DSurface::GreenLeft,
+		(unsigned char)((unsigned short)color >> DSurface::BlueRight) << DSurface::BlueLeft);
 }
 
 inline int Align_Offset(int w, int width, int flags)
@@ -44,15 +30,6 @@ inline int Align_Offset(int w, int width, int flags)
 		}
 	}
 	return offset;
-}
-
-inline unsigned char * Char_Bitmap(BitFont * font, wchar_t ch)
-{
-	unsigned char * bmp = font->GetCharacterBitmap(ch);
-	if (!bmp) {
-		bmp = font->GetCharacterBitmap('?');
-	}
-	return bmp;
 }
 
 inline bool Draw_Line(BitFont * font, wchar_t const * & start, wchar_t const * end, int x, int y, int w, int width, int flags, int & index, int & xpos, int color, int count, int fade)
@@ -69,7 +46,7 @@ inline bool Draw_Line(BitFont * font, wchar_t const * & start, wchar_t const * e
 				if (remain < fade) {
 					RGBClass rgb = Int_To_RGB(color);
 					rgb.Adjust((255 / fade) * (fade - remain), WhiteColor);
-					c = RGB_To_Int(rgb);
+					c = DSurface::Build_Hicolor_Pixel(rgb);
 				}
 			}
 		}
@@ -81,26 +58,9 @@ inline bool Draw_Line(BitFont * font, wchar_t const * & start, wchar_t const * e
 	return true;
 }
 
-// FUNCTION: GAMEMD 0x00435530
-void __stdcall Release_Font(BitFont * font)
-{
-	delete font;
-	if (font == BitFont::Instance) {
-		BitFont::Instance = 0;
-	}
-}
-
-// FUNCTION: GAMEMD 0x004354D0
-void Create_Font(void)
-{
-	BitFont::Instance = new BitFont("GAME.FNT");
-}
-
-// FUNCTION: GAMEMD 0x00435500
-void Destroy_Font(void)
-{
-	Release_Font(BitFont::Instance);
-}
+void Create_Font(void);
+void Destroy_Font(void);
+void __stdcall Release_Font(BitFont * font);
 
 // SYNTHETIC: GAMEMD 0x00434AB0 SYMBOL
 // _$E2
@@ -190,9 +150,9 @@ bool BitText::DrawText(BitFont * font, Surface * surface, wchar_t const * text, 
 	int color = font->Color;
 	int index = 0;
 	int xpos;
-	wchar_t ch = *text;
+	wchar_t ch;
 
-	while (ch) {
+	while ((ch = *text) != 0) {
 		switch (ch) {
 			case '\r':
 			case '\n':
@@ -224,8 +184,8 @@ bool BitText::DrawText(BitFont * font, Surface * surface, wchar_t const * text, 
 
 			default:
 				{
-					unsigned char * bmp = Char_Bitmap(font, ch);
-					if (!bmp) {
+					unsigned char * bmp = font->GetCharacterBitmap(ch);
+					if (!bmp && !(bmp = font->GetCharacterBitmap('?'))) {
 						break;
 					}
 					count++;
@@ -253,7 +213,7 @@ bool BitText::DrawText(BitFont * font, Surface * surface, wchar_t const * text, 
 									if (remain < a10) {
 										RGBClass rgb = Int_To_RGB(color);
 										rgb.Adjust((255 / a10) * (a10 - remain), WhiteColor);
-										c = RGB_To_Int(rgb);
+										c = DSurface::Build_Hicolor_Pixel(rgb);
 									}
 								}
 							}
@@ -281,7 +241,6 @@ bool BitText::DrawText(BitFont * font, Surface * surface, wchar_t const * text, 
 		}
 		prev = ch;
 		text++;
-		ch = *text;
 	}
 
 	xpos = x + Align_Offset(w, width, a8);
@@ -296,7 +255,7 @@ bool BitText::DrawText(BitFont * font, Surface * surface, wchar_t const * text, 
 				if (remain < a10) {
 					RGBClass rgb = Int_To_RGB(color);
 					rgb.Adjust((255 / a10) * (a10 - remain), WhiteColor);
-					c = RGB_To_Int(rgb);
+					c = DSurface::Build_Hicolor_Pixel(rgb);
 				}
 			}
 		}
@@ -344,6 +303,29 @@ bool BitText::DrawBold(BitFont * font, Surface * surface, wchar_t const * text, 
 	return result;
 }
 
+// FUNCTION: GAMEMD 0x004354D0
+void Create_Font(void)
+{
+	BitFont::Instance = new BitFont("GAME.FNT");
+}
+
+// FUNCTION: GAMEMD 0x00435500
+void Destroy_Font(void)
+{
+	Release_Font(BitFont::Instance);
+}
+
+// FUNCTION: GAMEMD 0x00435530
+void __stdcall Release_Font(BitFont * font)
+{
+	delete font;
+	if (font == BitFont::Instance) {
+		BitFont::Instance = 0;
+	}
+}
+
+BitFont * BitFont::Instance = 0;
+
 // SYNTHETIC: GAMEMD 0x00435560
 // ??_GBitText@@UAEPAXI@Z
 
@@ -351,9 +333,4 @@ bool BitText::DrawBold(BitFont * font, Surface * surface, wchar_t const * text, 
 // ??0RGBClass@@QAE@EEE@Z
 
 // FUNCTION: GAMEMD 0x004355D0
-int Drawing::RGB_To_Int(int red, int green, int blue)
-{
-	return ((red >> RedShiftRight) << RedShiftLeft)
-		| ((green >> GreenShiftRight) << GreenShiftLeft)
-		| ((blue >> BlueShiftRight) << BlueShiftLeft);
-}
+// ?Build_Hicolor_Pixel@DSurface@@SIHHHH@Z

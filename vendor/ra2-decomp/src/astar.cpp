@@ -4,8 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "astar.h"
+#include "swap.h"
 #include "_astar.h"
+#include "astar.h"
 #include "cell.h"
 #include "dbgprint.h"
 #include "foot.h"
@@ -15,7 +16,6 @@
 #include "infatype.h"
 #include "inline.h"
 #include "mouse.h"
-#include "swap.h"
 #include "tube.h"
 #include "unit.h"
 #include "unittype.h"
@@ -23,6 +23,7 @@
 #include "vector.h"
 #include "_map.h"
 #include "tube.hh"
+
 #define	END			FACING_NONE
 #define	EMPTY		(FacingType)-2
 #define	TUNNEL		FACING_COUNT
@@ -33,8 +34,6 @@
 
 // SYNTHETIC: GAMEMD 0x00429570 SYMBOL
 // _$E2
-
-
 static unsigned int CellHeights[2000];
 unsigned int MapCellStride;
 inline Cell Next_Cell(Cell const & cell, FacingType facing)
@@ -50,31 +49,31 @@ inline Cell Next_Cell(Cell const & cell, FacingType facing)
 }
 
 // SYNTHETIC: GAMEMD 0x00429590 SYMBOL
-// _$E79
+// _$E9
 // SYNTHETIC: GAMEMD 0x004295C0 SYMBOL
-// _$E82
+// _$E12
 // SYNTHETIC: GAMEMD 0x004295E0 SYMBOL
-// _$E85
+// _$E15
 // SYNTHETIC: GAMEMD 0x00429600 SYMBOL
-// _$E88
+// _$E18
 // SYNTHETIC: GAMEMD 0x00429620 SYMBOL
-// _$E91
+// _$E21
 // SYNTHETIC: GAMEMD 0x00429640 SYMBOL
-// _$E94
+// _$E24
 // SYNTHETIC: GAMEMD 0x00429660 SYMBOL
-// _$E97
+// _$E27
 // SYNTHETIC: GAMEMD 0x004296A0 SYMBOL
-// _$E100
+// _$E30
 // SYNTHETIC: GAMEMD 0x004296D0 SYMBOL
-// _$E103
+// _$E33
 // SYNTHETIC: GAMEMD 0x00429700 SYMBOL
-// _$E106
+// _$E36
 // SYNTHETIC: GAMEMD 0x00429730 SYMBOL
-// _$E109
+// _$E39
 // SYNTHETIC: GAMEMD 0x00429740 SYMBOL
-// _$E112
+// _$E42
 // SYNTHETIC: GAMEMD 0x00429760 SYMBOL
-// _$E115
+// _$E45
 
 // FUNCTION: GAMEMD 0x00429780
 Cell Follow_Path(Cell const & cell, int count, FacingType const * path)
@@ -92,7 +91,6 @@ static Cell Follow_Path2(Cell const & cell, int count, FacingType const * path)
 {
 	return(Follow_Path(cell, count, path));
 }
-
 
 // FUNCTION: GAMEMD 0x00429830
 double AStarClass::Get_Movement_Cost(CellClass **from, CellClass **to, bool bridge, MoveType move, FootClass * foot)
@@ -218,7 +216,7 @@ PathStruct * AStarClass::Find_Path_Regular(Cell const & from, Cell const & to, F
 {
 	FacingType face;
 
-	static float _facing_costs[FACING_COUNT] = {
+	static float _facing_costs[TUNNEL + 1] = {
 		0.001f,
 		0.005f,
 		0.002f,
@@ -227,6 +225,7 @@ PathStruct * AStarClass::Find_Path_Regular(Cell const & from, Cell const & to, F
 		0.007f,
 		0.004f,
 		0.008f,
+		0.0f, // TUNNEL: tunnel moves use the distance alone.
 	};
 
 	int tries = 0;
@@ -289,10 +288,10 @@ PathStruct * AStarClass::Find_Path_Regular(Cell const & from, Cell const & to, F
 	bool is_train = false;
 	if (foot->TClass->IsTrain) {
 		is_train = true;
-		for (face = FACING_FIRST; face <= FACING_COUNT; face++) {
+		for (face = FACING_FIRST; face <= TUNNEL; face++) {
 			int facing_diff = foot->PrimaryFacing.Current().As_Dir8() - face;
 			int abs_diff = abs(facing_diff);
-			if (abs_diff > FACING_E && abs_diff < FACING_W && face != FACING_COUNT) {
+			if (abs_diff > FACING_E && abs_diff < FACING_W && face != TUNNEL) {
 				CellClass * & neighbor = from_pptr[_offsets[face]];
 				int neighbor_index = neighbor->CellID.X + MapCellStride * neighbor->CellID.Y;
 				if (CurrentCellHeight > neighbor->Height + 1) {
@@ -321,7 +320,7 @@ PathStruct * AStarClass::Find_Path_Regular(Cell const & from, Cell const & to, F
 		RegularOpenNode * temp_node = NULL;
 		int from_index = from_id.X + MapCellStride * from_id.Y;
 
-		for (face = FACING_FIRST; face <= FACING_COUNT; face++) {
+		for (face = FACING_FIRST; face <= TUNNEL; face++) {
 
 			CellClass ** neighbor_slot;
 			if (face == TUNNEL) {
@@ -689,8 +688,7 @@ PathStruct * AStarClass::Build_Final_Path(RegularOpenNode *final_node, FacingTyp
 }
 
 // SYNTHETIC: GAMEMD 0x0042ABF0 SYMBOL
-// _$E118
-
+// _$E117
 // FUNCTION: GAMEMD 0x0042AC00
 void AStarClass::Update_Map_Dimensions(Rect const & dimensions)
 {
@@ -910,11 +908,9 @@ void AStarClass::Cut_Corners(PathStruct * path, FootClass * foot)
 }
 
 // FUNCTION: GAMEMD 0x0042B420
-int AStarClass::Try_Diagonal_Shortcut(FootClass * foot, FacingType * moves, unsigned int * heights, int initial_first_leg_length, int initial_second_leg_length, Cell & cell)
+int AStarClass::Try_Diagonal_Shortcut(FootClass * foot, FacingType * moves, unsigned int * heights, int first_leg_length, int initial_second_leg_length, Cell & cell)
 {
-	int first_leg_length = initial_first_leg_length;
 	int second_leg_length = initial_second_leg_length;
-	bool is_blocked;
 	FacingType second_leg_direction = moves[first_leg_length];
 	FacingType first_leg_direction = moves[0];
 	FacingType diagonal_direction = FacingType((first_leg_direction + second_leg_direction) >> 1);
@@ -924,64 +920,61 @@ int AStarClass::Try_Diagonal_Shortcut(FootClass * foot, FacingType * moves, unsi
 		diagonal_direction = FACING_N;
 	}
 
-	if (first_leg_direction == TUNNEL || second_leg_direction == TUNNEL) {
-		int total_length = first_leg_length + second_leg_length;
-		cell = Follow_Path2(cell, total_length, moves);
-		return(total_length);
-	}
+	if (first_leg_direction != TUNNEL && second_leg_direction != TUNNEL) {
+		Cell diagonal_start_cell = cell;
 
-	Cell diagonal_start_cell = cell;
-
-	int max_diagonal_length = second_leg_length;
-	second_leg_length = first_leg_length < max_diagonal_length ? first_leg_length : max_diagonal_length;
-	if (second_leg_length < first_leg_length) {
-		diagonal_start_cell = Follow_Path(diagonal_start_cell, first_leg_length - second_leg_length, moves);
-	}
-
-	double threat_avoidance = foot->Threat_Avoidance_Value();
-	HouseClass * house = foot->House;
-
-	while (second_leg_length > 0) {
-		int moves_remaining = second_leg_length * 2;
-		is_blocked = false;
-		Cell scan_cell = Adjacent_Cell(diagonal_start_cell, diagonal_direction);
-		int leg_total = first_leg_length + second_leg_length;
-		int scan_height = heights[leg_total - moves_remaining];
-		CellClass * scan_cell_ptr = &Map[scan_cell];
-
-		while (!is_blocked && moves_remaining > 0) {
-			is_blocked = foot->Can_Enter_Cell(scan_cell_ptr, diagonal_direction, scan_height) != MOVE_OK
-			|| scan_cell_ptr->IsPredictedPath
-			|| Map.Cell_Threat(diagonal_start_cell, *house) * threat_avoidance >= 1.0;
-
-			moves_remaining--;
-
-			scan_cell = Adjacent_Cell(scan_cell, diagonal_direction);
-			scan_cell_ptr = &Map[scan_cell];
-
-			scan_height = (scan_height - scan_cell_ptr->Height == BRIDGE_CELL_HEIGHT && scan_cell_ptr->IsUnderBridge)
-			? scan_cell_ptr->Height + BRIDGE_CELL_HEIGHT
-			: scan_cell_ptr->Height;
-
+		int max_diagonal_length = second_leg_length;
+		second_leg_length = first_leg_length < max_diagonal_length ? first_leg_length : max_diagonal_length;
+		if (second_leg_length < first_leg_length) {
+			diagonal_start_cell = Follow_Path(diagonal_start_cell, first_leg_length - second_leg_length, moves);
 		}
 
-		if (!is_blocked) {
-			FacingType * diagonal_moves = &moves[first_leg_length - second_leg_length];
-			int diagonal_count = 2 * second_leg_length;
-			for (int move_index = 0; move_index < diagonal_count; move_index++) {
-				diagonal_moves[move_index] = diagonal_direction;
+		double threat_avoidance = foot->Threat_Avoidance_Value();
+		HouseClass * house = foot->House;
+
+		while (second_leg_length > 0) {
+			int moves_remaining = second_leg_length * 2;
+			bool is_blocked = false;
+			Cell scan_cell = Adjacent_Cell(diagonal_start_cell, diagonal_direction);
+			int scan_height = heights[first_leg_length + second_leg_length - moves_remaining];
+			CellClass * scan_cell_ptr = &Map[scan_cell];
+
+			while (!is_blocked && moves_remaining > 0) {
+				is_blocked = foot->Can_Enter_Cell(scan_cell_ptr, diagonal_direction, scan_height) != MOVE_OK
+				|| scan_cell_ptr->IsPredictedPath
+				|| Map.GetThreatPosed(diagonal_start_cell, house) * threat_avoidance >= 1.0;
+
+				moves_remaining--;
+
+				scan_cell = Adjacent_Cell(scan_cell, diagonal_direction);
+				scan_cell_ptr = &Map[scan_cell];
+
+				scan_height = (scan_height - scan_cell_ptr->Height == BRIDGE_CELL_HEIGHT && scan_cell_ptr->IsUnderBridge)
+				? scan_cell_ptr->Height + BRIDGE_CELL_HEIGHT
+				: scan_cell_ptr->Height;
 			}
 
-			cell = Follow_Path(cell, first_leg_length - second_leg_length, moves);
-			return(first_leg_length - second_leg_length);
+			if (!is_blocked) {
+				FacingType * diagonal_moves = &moves[first_leg_length - second_leg_length];
+				for (int move_index = 0; move_index < 2 * second_leg_length; move_index++) {
+					diagonal_moves[move_index] = diagonal_direction;
+				}
+
+				cell = Follow_Path(cell, first_leg_length - second_leg_length, moves);
+				return(first_leg_length - second_leg_length);
+			}
+
+			diagonal_start_cell = Adjacent_Cell(diagonal_start_cell, first_leg_direction);
+			second_leg_length--;
 		}
 
-		diagonal_start_cell = Adjacent_Cell(diagonal_start_cell, first_leg_direction);
-		second_leg_length--;
+		cell = Follow_Path2(cell, first_leg_length, moves);
+		return(first_leg_length);
 	}
 
-	cell = Follow_Path2(cell, first_leg_length, moves);
-	return(first_leg_length);
+	int total_length = first_leg_length + second_leg_length;
+	cell = Follow_Path2(cell, total_length, moves);
+	return(total_length);
 }
 
 // FUNCTION: GAMEMD 0x0042B7F0
@@ -1029,7 +1022,7 @@ void AStarClass::Optimize_Moves(PathStruct * path, FootClass * foot)
 		}
 
 		Cell new_offset = Cell(path_offset + AdjacentCell[(int)move & 7]);
-		Cell new_candidate_offset = AdjacentCell[(int)move & 7] + candidate_offset;
+		Cell new_candidate_offset = Adjacent_Cell(candidate_offset, move);
 		if (abs(new_candidate_offset.X) >= max_dev_x && abs(new_candidate_offset.Y) >= max_dev_y) {
 
 			candidate_offset = new_candidate_offset;
@@ -1220,7 +1213,7 @@ bool AStarClass::Plot_Straight_Line(FacingType * moves, int move_count, Cell con
 
 			while (count2 > 0 && !blocked) {
 
-				current = Cell(current + AdjacentCell[(int)second_dir & 7]);
+				current = Adjacent_Cell(current, second_dir);
 				CellClass * cellptr = &Map[current];
 
 				if (avoid_threats && Map.GetThreatPosed(current, house) * avoidance >= 0.01) {
@@ -1811,7 +1804,4 @@ int AStarClass::Test_Cell_Walk(Cell const & from, Cell const & to, FootClass con
 // TEMPLATE: GAMEMD 0x0042DD60
 // ??0?$VectorClass@G@@QAE@HPBG@Z
 
-template class VectorClass<unsigned int>;
-template class DynamicVectorClass<unsigned int>;
-template class VectorClass<unsigned short>;
-template class DynamicVectorClass<unsigned short>;
+int AStarFacingToOffset[FACING_COUNT];

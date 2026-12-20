@@ -4,9 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 #include "always.h"
 #include "audbag.h"
+#include <string.h>
 #include "ccfile.h"
 #include <windows.h>
-#include <string.h>
 #include <stdlib.h>
 
 // FUNCTION: GAMEMD 0x004011B0
@@ -79,7 +79,7 @@ AudioIDXData * __fastcall AudioIDXData::Create(char const * filename, char const
 		}
 	}
 
-	qsort(idx->Samples, idx->SampleCount, sizeof(AudioIDXEntry), (int (__cdecl *)(void const *, void const *))stricmp);
+	qsort(idx->Samples, idx->SampleCount, sizeof(AudioIDXEntry), (int (__cdecl *)(void const *, void const *))_strcmpi);
 
 	idx->PathFound = 0;
 
@@ -136,7 +136,7 @@ void AudioIDXData::Destroy(void)
 // FUNCTION: GAMEMD 0x004015C0
 int __fastcall AudioIDXData::FindSampleIndex(char const * name)
 {
-	AudioIDXEntry * found = (AudioIDXEntry *)bsearch(name, Samples, SampleCount, sizeof(AudioIDXEntry), (int (__cdecl *)(void const *, void const *))stricmp);
+	AudioIDXEntry * found = (AudioIDXEntry *)bsearch(name, Samples, SampleCount, sizeof(AudioIDXEntry), (int (__cdecl *)(void const *, void const *))_strcmpi);
 
 	if (found) {
 		return (unsigned)((char *)found - (char *)Samples) / sizeof(AudioIDXEntry);

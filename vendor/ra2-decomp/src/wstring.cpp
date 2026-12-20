@@ -11,15 +11,17 @@
 #include <cctype>
 #include <cstring>
 
-// FUNCTION: GAMEMD 0x007B4630
-Wstring::Wstring(IN char const* string) :str(NULL)
-{
-	set(string);
-}
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
 
 // FUNCTION: GAMEMD 0x007B4620
 Wstring::Wstring(void) :str(NULL)
 {
+}
+
+// FUNCTION: GAMEMD 0x007B4630
+Wstring::Wstring(IN char const* string) :str(NULL)
+{
+	set(string);
 }
 
 // FUNCTION: GAMEMD 0x007B4690
@@ -1361,16 +1363,13 @@ WideWstring __fastcall Wstring_To_Wide(Wstring const & text)
 	return(tmp);
 }
 
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 
 // FUNCTION: GAMEMD 0x007B7F90
 Wstring __fastcall Wstring_Narrow(WideWstring const & string)
 {
 	int len = string.length();
 	char * narrow = new char[len + 1];
-	OwnerDraw::WideToCharString(narrow, string.get(), len);
+	::WideToCharString(narrow, string.get(), len);
 	Wstring tmp(narrow);
 	delete[](narrow);
 	return(tmp);
@@ -1399,7 +1398,7 @@ bool WideWstring::containsAny(wchar_t const* chars) const
 	return(wcscspn(str, chars) < len);
 }
 
-void __fastcall Bit_Stuff(wchar_t const * source, char * dest, int count);
+int __fastcall Bit_Stuff(unsigned char * source, unsigned char * dest, int count);
 
 // FUNCTION: GAMEMD 0x007B8290
 bool WideWstring::containsAny(WideWstring const & chars) const
@@ -1413,13 +1412,13 @@ Wstring __fastcall Wide_To_7_Bit(WideWstring const & string)
 	int len = string.length();
 	int count = (len + 1) * 16;
 	char * narrow = new char[(count + 6) / 7];
-	Bit_Stuff(string.get(), narrow, count);
+	Bit_Stuff((unsigned char *)string.get(), (unsigned char *)narrow, count);
 	Wstring tmp(narrow);
 	delete[](narrow);
 	return(tmp);
 }
 
-void __fastcall Bit_Unstuff_String(char const * source, wchar_t * dest, int count);
+unsigned int __fastcall Bit_Unstuff_String(unsigned char * source, wchar_t * dest, unsigned int count);
 
 // FUNCTION: GAMEMD 0x007B83E0
 WideWstring __fastcall Wide_From_7_Bit(Wstring const & text)
@@ -1427,7 +1426,7 @@ WideWstring __fastcall Wide_From_7_Bit(Wstring const & text)
 	unsigned int len = text.length();
 	int count = (int)(((len + 1) * 7 >> 3) + 1) / 2;
 	wchar_t * wide = new wchar_t[count + 1];
-	Bit_Unstuff_String(text.get(), wide, count);
+	Bit_Unstuff_String((unsigned char *)text.get(), wide, count);
 	WideWstring tmp(wide);
 	delete[](wide);
 	return(tmp);

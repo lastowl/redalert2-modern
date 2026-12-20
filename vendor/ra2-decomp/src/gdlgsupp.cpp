@@ -15,34 +15,34 @@
 #include "geometry.h"
 
 // SYNTHETIC: GAMEMD 0x004E3110 SYMBOL
-// _$E5
+// _$E12
 
 // SYNTHETIC: GAMEMD 0x004E3130 SYMBOL
-// _$E70
+// _$E16
 // SYNTHETIC: GAMEMD 0x004E3160 SYMBOL
-// _$E73
+// _$E19
 // SYNTHETIC: GAMEMD 0x004E3180 SYMBOL
-// _$E76
+// _$E22
 // SYNTHETIC: GAMEMD 0x004E31A0 SYMBOL
-// _$E79
+// _$E25
 // SYNTHETIC: GAMEMD 0x004E31C0 SYMBOL
-// _$E82
+// _$E28
 // SYNTHETIC: GAMEMD 0x004E31E0 SYMBOL
-// _$E85
+// _$E31
 // SYNTHETIC: GAMEMD 0x004E3200 SYMBOL
-// _$E88
+// _$E34
 // SYNTHETIC: GAMEMD 0x004E3240 SYMBOL
-// _$E91
+// _$E37
 // SYNTHETIC: GAMEMD 0x004E3270 SYMBOL
-// _$E94
+// _$E40
 // SYNTHETIC: GAMEMD 0x004E32A0 SYMBOL
-// _$E97
+// _$E43
 // SYNTHETIC: GAMEMD 0x004E32D0 SYMBOL
-// _$E100
+// _$E46
 // SYNTHETIC: GAMEMD 0x004E32E0 SYMBOL
-// _$E103
+// _$E49
 // SYNTHETIC: GAMEMD 0x004E3300 SYMBOL
-// _$E106
+// _$E52
 
 #include "srfcache.h"
 
@@ -268,13 +268,13 @@ void __fastcall Fill_Observer_Combo(HWND dialog, int id)
 }
 
 extern NodeNameType * LobbyObserverEntry;
-int __fastcall FUN_005E9B20(HWND dialog, int slot, int arg);
+NodeNameType * __fastcall FUN_005E9B20(HWND dialog, int slot, int arg);
 
 // FUNCTION: GAMEMD 0x004E3B90
 void __fastcall Fill_Side_Combos(HWND dialog)
 {
 	for (int i = 0; i < 8; i++) {
-		NodeNameType * owner = (NodeNameType *)FUN_005E9B20(dialog, i, -1);
+		NodeNameType * owner = FUN_005E9B20(dialog, i, -1);
 		bool mine = false;
 		if (LobbyObserverEntry && owner == LobbyObserverEntry) {
 			mine = true;
@@ -381,8 +381,8 @@ wchar_t const * __fastcall FUN_004E42A0(int color)
 }
 
 struct GDColorEntry { wchar_t const *Abbrev; int Value; int Owner; };
-extern GDColorEntry DAT_008B4038[9];
-extern int DAT_008316A8[9];
+GDColorEntry DAT_008B4038[9];
+extern COLORREF PlayerColorTable[9];
 
 // FUNCTION: GAMEMD 0x004E43C0
 void Init_Color_Entries(void)
@@ -397,7 +397,7 @@ void Init_Color_Entries(void)
 	DAT_008B4038[7].Abbrev = StringTable::LoadString("GUI:PinkAbbrev", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x1e2);
 	DAT_008B4038[8].Abbrev = StringTable::LoadString("GUI:GrayAbbrev", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x1e3);
 	for (int i = 0; i < 9; i++) {
-		DAT_008B4038[i].Value = DAT_008316A8[i];
+		DAT_008B4038[i].Value = PlayerColorTable[i];
 		DAT_008B4038[i].Owner = -1;
 	}
 }
@@ -578,27 +578,43 @@ int __fastcall FUN_004E4EC0(int id)
 	return -1;
 }
 
+extern char DAT_00822B90[];
+extern char DAT_00822BA4[];
+extern char DAT_00822BA8[];
+extern char DAT_00822BAC[];
+extern char DAT_00822BB0[];
+extern char DAT_00822BB4[];
+extern char DAT_00822BB8[];
+extern char DAT_00822BBC[];
+extern char DAT_00822BC0[];
+extern char DAT_00822BC4[];
+extern char DAT_00822BC8[];
+extern char DAT_00822BD4[];
+extern char DAT_00822BE0[];
+extern char DAT_00822BEC[];
+extern char DAT_00822BF8[];
+
 // FUNCTION: GAMEMD 0x004E4F30
-wchar_t const * FUN_004E4F30(void)
+wchar_t const * __fastcall FUN_004E4F30(int)
 {
-	return StringTable::LoadString("STT:HostComboStart", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x2eb);
+	return StringTable::LoadString(DAT_00822B90, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x2eb);
 }
 
 struct GDNameEntry { char const *Name; int Value; int Owner; };
-extern GDNameEntry DAT_008B3F30[9];
+GDNameEntry DAT_008B3F30[9];
 
 // FUNCTION: GAMEMD 0x004E4F50
 void FUN_004E4F50(void)
 {
-	DAT_008B3F30[0].Name = "1";
-	DAT_008B3F30[1].Name = "2";
-	DAT_008B3F30[2].Name = "3";
-	DAT_008B3F30[3].Name = "4";
-	DAT_008B3F30[4].Name = "5";
-	DAT_008B3F30[5].Name = "6";
-	DAT_008B3F30[6].Name = "7";
-	DAT_008B3F30[7].Name = "8";
-	DAT_008B3F30[8].Name = "0";
+	DAT_008B3F30[0].Name = DAT_00822BC4;
+	DAT_008B3F30[1].Name = DAT_00822BC0;
+	DAT_008B3F30[2].Name = DAT_00822BBC;
+	DAT_008B3F30[3].Name = DAT_00822BB8;
+	DAT_008B3F30[4].Name = DAT_00822BB4;
+	DAT_008B3F30[5].Name = DAT_00822BB0;
+	DAT_008B3F30[6].Name = DAT_00822BAC;
+	DAT_008B3F30[7].Name = DAT_00822BA8;
+	DAT_008B3F30[8].Name = DAT_00822BA4;
 	for (int i = 0; i < 9; i++) {
 		DAT_008B3F30[i].Owner = -1;
 	}
@@ -697,7 +713,7 @@ void __fastcall FUN_004E5310(HWND dialog)
 	}
 }
 
-void __fastcall Select_Color_Combo(HWND dialog, int id, int wanted);
+void __fastcall Select_Start_Combo(HWND dialog, int id, int wanted);
 
 // FUNCTION: GAMEMD 0x004E53D0
 void __fastcall FUN_004E53D0(HWND dialog, int slot)
@@ -709,11 +725,11 @@ void __fastcall FUN_004E53D0(HWND dialog, int slot)
 			wanted = 8;
 		}
 	}
-	Select_Color_Combo(dialog, id, wanted);
+	Select_Start_Combo(dialog, id, wanted);
 }
 
 // FUNCTION: GAMEMD 0x004E5480
-void __fastcall Select_Color_Combo(HWND dialog, int id, int wanted)
+void __fastcall Select_Start_Combo(HWND dialog, int id, int wanted)
 {
 	HWND item = GetDlgItem(dialog, id);
 	bool was_hidden = !ShowWindow(item, SW_HIDE);
@@ -739,7 +755,7 @@ void __fastcall Select_Color_Combo(HWND dialog, int id, int wanted)
 }
 
 // FUNCTION: GAMEMD 0x004E5700
-void __fastcall Color_Combo_Changed(HWND dialog, int id)
+void __fastcall Start_Combo_Changed(HWND dialog, int id)
 {
 	int owned = FUN_004E5000(id);
 	if (owned != -1) {
@@ -804,16 +820,16 @@ wchar_t const * __fastcall FUN_004E5A10(int color)
 }
 
 struct GDLetterEntry { void const *Text; int Value; int Owner; };
-extern GDLetterEntry DAT_008B3FC0[5];
+GDLetterEntry DAT_008B3FC0[5];
 
 // FUNCTION: GAMEMD 0x004E5AC0
 void FUN_004E5AC0(void)
 {
-	DAT_008B3FC0[0].Text = StringTable::LoadString("LETTER_A", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x437);
-	DAT_008B3FC0[1].Text = StringTable::LoadString("LETTER_B", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x438);
-	DAT_008B3FC0[2].Text = StringTable::LoadString("LETTER_C", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x439);
-	DAT_008B3FC0[3].Text = StringTable::LoadString("LETTER_D", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x43a);
-	DAT_008B3FC0[4].Text = "0";
+	DAT_008B3FC0[0].Text = StringTable::LoadString(DAT_00822BEC, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x437);
+	DAT_008B3FC0[1].Text = StringTable::LoadString(DAT_00822BE0, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x438);
+	DAT_008B3FC0[2].Text = StringTable::LoadString(DAT_00822BD4, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x439);
+	DAT_008B3FC0[3].Text = StringTable::LoadString(DAT_00822BC8, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x43a);
+	DAT_008B3FC0[4].Text = DAT_00822BA4;
 }
 
 // FUNCTION: GAMEMD 0x004E5B40
@@ -823,7 +839,7 @@ bool __fastcall FUN_004E5B40(int slot)
 }
 
 MultiplayerGameMode * Get_Current_Game_Mode(void);
-bool __cdecl FUN_0077D970(void);
+bool __fastcall FUN_0077D970(void);
 
 // FUNCTION: GAMEMD 0x004E5B60
 void __fastcall FUN_004E5B60(HWND dialog, int id)
@@ -835,12 +851,12 @@ void __fastcall FUN_004E5B60(HWND dialog, int id)
 	SendMessage(item, 0x4de, 0, 9);
 	if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
 		if (Session.MPGameMode && Session.MPGameMode->vt_entry_2C() < 0) {
-			Add_Item(item, (char const *)StringTable::LoadString("GUI:NoneAsSymbols", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x456), -2);
+			Add_Item(item, (char const *)StringTable::LoadString(DAT_00822BF8, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x456), -2);
 		}
 	} else {
 		MultiplayerGameMode * mode = Get_Current_Game_Mode();
 		if (mode && mode->vt_entry_2C() < 0) {
-			Add_Item(item, (char const *)StringTable::LoadString("GUI:NoneAsSymbols", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x45f), -2);
+			Add_Item(item, (char const *)StringTable::LoadString(DAT_00822BF8, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x45f), -2);
 		}
 	}
 	for (int i = 0; i < 4; i++) {
@@ -867,7 +883,7 @@ void __fastcall FUN_004E5CB0(HWND dialog, int id)
 	SendMessage(item, CB_RESETCONTENT, 0, 0);
 	SendMessage(item, 0x4dd, 0, 1);
 	SendMessage(item, 0x4de, 0, 9);
-	int index = SendMessage(item, 0x4c2, 0, (LPARAM)StringTable::LoadString("GUI:NoneAsSymbols", NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x48d));
+	int index = SendMessage(item, 0x4c2, 0, (LPARAM)StringTable::LoadString(DAT_00822BF8, NULL, "D:\\ra2mdpost\\GDlgSupp.cpp", 0x48d));
 	SendMessage(item, CB_SETITEMDATA, index, -2);
 	SendMessage(item, 0x498, index, -1);
 	SendMessage(item, CB_SETCURSEL, 0, 0);

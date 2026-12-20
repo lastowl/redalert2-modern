@@ -4,37 +4,37 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 
 // SYNTHETIC: GAMEMD 0x00552830 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x00552850 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x00552880 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552850 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x005528A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552880 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x005528C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005528A0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x005528E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005528C0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x00552900 SYMBOL
+// SYNTHETIC: GAMEMD 0x005528E0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x00552920 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552900 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x00552960 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552920 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x00552990 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552960 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x005529C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552990 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x005529F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005529C0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x00552A00 SYMBOL
+// SYNTHETIC: GAMEMD 0x005529F0 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x00552A20 SYMBOL
+// SYNTHETIC: GAMEMD 0x00552A00 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x00552A20 SYMBOL
+// _$E41
 
 #include "ldprgmgr.h"
 #include "mixfile.h"
@@ -50,15 +50,15 @@
 extern int VideoModeWidth;
 extern int VideoModeHeight;
 
-extern int DAT_007F5BE0;
-extern int DAT_007F5BE4;
-extern int DAT_007F5BEC;
-extern int DAT_007F5BF0;
+extern const int DAT_007F5BE0;
+extern const int DAT_007F5BE4;
+extern const int DAT_007F5BEC;
+extern const int DAT_007F5BF0;
 extern PKey FastKey;
 
-void __cdecl FUN_0072B460(void);
-void __cdecl FUN_0072B870(void);
-void __cdecl FUN_004A4AC0(const char * text);
+void __fastcall FUN_0072B460(void);
+void __fastcall FUN_0072B870(void);
+void __cdecl DebugStringNoPrefix(char const * text, ...);
 Point2D __fastcall FUN_0072A9C0(Rect const * rect);
 void __fastcall FUN_0072A9E0(Rect * rect, int amount);
 void __fastcall FUN_0072B3E0(int side);
@@ -173,7 +173,7 @@ int LoadProgressMgr::Get_Row_Width(void)
 void LoadProgressMgr::Load_Mixes(void)
 {
 	if (LoadMDMix == NULL) {
-		FUN_004A4AC0(" loadmd.MIX");
+		DebugStringNoPrefix(" loadmd.MIX");
 		LoadMDMix = new MixFileClass("LOADMD.MIX", &FastKey);
 		if (LoadMDMix == NULL) {
 			return;
@@ -208,21 +208,20 @@ void LoadProgressMgr::Load_Mixes(void)
 #include "coopcamp.h"
 #include "multiplayer.h"
 
-extern char const * DAT_008297A8;
-extern char const * DAT_008297AC;
-extern char const * DAT_008297B0;
-extern char const * DAT_008297B4;
-extern char const * DAT_008297B8;
-extern char const * DAT_008297BC;
-extern char const * DAT_008297C0;
-extern char const * DAT_008297C4;
-extern char const * DAT_008297C8;
-extern char const * DAT_008297CC;
-extern char const * DAT_008297D0;
-extern char const * DAT_008297D4;
-extern char const * DAT_008297D8;
+char const * DAT_008297A8 = "ls%sukingdom.shp";
+char const * DAT_008297AC = "ls%scuba.shp";
+char const * DAT_008297B0 = "ls%sfrance.shp";
+char const * DAT_008297B4 = "ls%sgermany.shp";
+char const * DAT_008297B8 = "ls%siraq.shp";
+char const * DAT_008297BC = "ls%skorea.shp";
+char const * DAT_008297C0 = "ls%slibya.shp";
+char const * DAT_008297C4 = "ls%srussia.shp";
+char const * DAT_008297C8 = "ls%sustates.shp";
+char const * DAT_008297CC = "ls%sobs.shp";
+char const * DAT_008297D0 = "ls%syuri.shp";
+char const * DAT_008297D4 = "640";
+char const * DAT_008297D8 = "800";
 
-void * __fastcall FileSystem_LoadWholeFileEx(char const * name, bool & allocated);
 char const * __fastcall FUN_0072B2F0(int width, int height, int side);
 char const * __fastcall FUN_0072B310(int width, int height, int side);
 ConvertClass * FUN_0072B340(void);
@@ -234,7 +233,7 @@ ConvertClass * FUN_0072B520(void);
 void __fastcall FUN_0072B820(char const * name);
 
 // FUNCTION: GAMEMD 0x00554100
-inline void __fastcall FUN_00554100(Rect * rect)
+static inline void __fastcall FUN_00554100(Rect * rect)
 {
 	int width = VideoModeWidth;
 	int box_width = DAT_007F5BE4;
@@ -247,7 +246,7 @@ inline void __fastcall FUN_00554100(Rect * rect)
 }
 
 // FUNCTION: GAMEMD 0x00554150
-Rect __fastcall FUN_00554150(void)
+static inline Rect __fastcall FUN_00554150(void)
 {
 	Rect rect;
 	if (VideoModeWidth == DAT_007F5BE0) {
@@ -260,7 +259,7 @@ Rect __fastcall FUN_00554150(void)
 }
 
 // FUNCTION: GAMEMD 0x005541C0
-inline void __fastcall FUN_005541C0(wchar_t const * text, Surface * surface, Point2D point, int max_width, unsigned char align, bool fixed_width)
+static inline void __fastcall FUN_005541C0(wchar_t const * text, Surface * surface, Point2D point, int max_width, unsigned char align, bool fixed_width)
 {
 	int width = 0;
 	int height = 0;
@@ -280,7 +279,7 @@ inline void __fastcall FUN_005541C0(wchar_t const * text, Surface * surface, Poi
 }
 
 namespace OwnerDraw {
-void __fastcall DrawWideText(Surface * surface, wchar_t const * text, LTRBStruct * rect, BitFont * font, unsigned color, int a, int flags, int b, int c, int d);
+int __fastcall DrawWideText(Surface * surface, wchar_t const * text, LTRBStruct * rect, BitFont * font, unsigned color, int a, int flags, int b, int c, int d);
 }
 
 inline RGBClass Int_To_RGB(unsigned short color)
@@ -289,7 +288,7 @@ inline RGBClass Int_To_RGB(unsigned short color)
 }
 
 // FUNCTION: GAMEMD 0x00554280
-inline void __fastcall FUN_00554280(wchar_t const * text, Surface * surface, Rect * rect, unsigned short color, int a)
+static inline void __fastcall FUN_00554280(wchar_t const * text, Surface * surface, Rect * rect, unsigned short color, int a)
 {
 	BitFont * font = BitFont::Instance;
 	LTRBStruct bounds;
@@ -306,31 +305,28 @@ static inline bool Is_Observer(void)
 	return (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.Players[0]->Slot.SpectatorFlag == -1;
 }
 
-static void Background_Name(char * name, int country)
+static void Loading_Filename(char * name, int country, char const * suffix)
 {
-	char const * res = (VideoModeWidth == DAT_007F5BE0) ? DAT_008297D4 : DAT_008297D8;
-	if (Is_Observer()) {
-		sprintf(name, DAT_008297CC, res);
-	} else if (country == 0) {
-		sprintf(name, DAT_008297C8, res);
+	if (country == 0) {
+		sprintf(name, DAT_008297C8, suffix);
 	} else if (country == 1) {
-		sprintf(name, DAT_008297BC, res);
+		sprintf(name, DAT_008297BC, suffix);
 	} else if (country == 2) {
-		sprintf(name, DAT_008297B0, res);
+		sprintf(name, DAT_008297B0, suffix);
 	} else if (country == 3) {
-		sprintf(name, DAT_008297B4, res);
+		sprintf(name, DAT_008297B4, suffix);
 	} else if (country == 4) {
-		sprintf(name, DAT_008297A8, res);
+		sprintf(name, DAT_008297A8, suffix);
 	} else if (country == 5) {
-		sprintf(name, DAT_008297C0, res);
+		sprintf(name, DAT_008297C0, suffix);
 	} else if (country == 6) {
-		sprintf(name, DAT_008297B8, res);
+		sprintf(name, DAT_008297B8, suffix);
 	} else if (country == 7) {
-		sprintf(name, DAT_008297AC, res);
+		sprintf(name, DAT_008297AC, suffix);
 	} else if (country == 8) {
-		sprintf(name, DAT_008297C4, res);
+		sprintf(name, DAT_008297C4, suffix);
 	} else if (country == 9) {
-		sprintf(name, DAT_008297D0, res);
+		sprintf(name, DAT_008297D0, suffix);
 	}
 }
 
@@ -468,6 +464,8 @@ static Rect Brief_Rect(void)
 	return rect;
 }
 
+#include "filesystem.h"
+
 // FUNCTION: GAMEMD 0x00552D60
 void LoadProgressMgr::Draw(void)
 {
@@ -483,7 +481,12 @@ void LoadProgressMgr::Draw(void)
 	ProgressSurface->Fill_Rect(rect, rect, color);
 
 	if (Session.Type == GAME_NORMAL) {
-		char const * background = low_res ? Scen->LS640BkgdName : Scen->LS800BkgdName;
+		char const * background;
+		if (low_res) {
+			background = Scen->LS640BkgdName;
+		} else {
+			background = Scen->LS800BkgdName;
+		}
 		if (*background == '\0') {
 			return;
 		}
@@ -499,9 +502,9 @@ void LoadProgressMgr::Draw(void)
 		int side = Progress.Get_Side();
 		char const * titlebar = FUN_0072B2F0(VideoModeWidth, VideoModeHeight, side);
 		char const * loadbar = FUN_0072B310(VideoModeWidth, VideoModeHeight, side);
-		TitleBarSHP = (SHPStruct *)FileSystem_LoadWholeFileEx(titlebar, TitleBarSHP_loaded);
-		LoadBarSHP = (SHPStruct *)FileSystem_LoadWholeFileEx(loadbar, LoadBarSHP_loaded);
-		LoadScreenSHP = (SHPStruct *)FileSystem_LoadWholeFileEx(background, LoadScreenSHP_loaded);
+		TitleBarSHP = (SHPStruct *)FileSystem::LoadWholeFileEx(titlebar, TitleBarSHP_loaded);
+		LoadBarSHP = (SHPStruct *)FileSystem::LoadWholeFileEx(loadbar, LoadBarSHP_loaded);
+		LoadScreenSHP = (SHPStruct *)FileSystem::LoadWholeFileEx(background, LoadScreenSHP_loaded);
 		ConvertClass * titlebar_drawer = FUN_0072B340();
 		ConvertClass * screen_drawer = FUN_0072B360();
 		ConvertClass * loadbar_drawer = FUN_0072B380();
@@ -564,10 +567,20 @@ void LoadProgressMgr::Draw(void)
 			}
 		}
 		if (found == false) {
-			Background_Name(name, country);
+			char const * suffix;
+			if (VideoModeWidth == DAT_007F5BE0) {
+				suffix = DAT_008297D4;
+			} else {
+				suffix = DAT_008297D8;
+			}
+			if (Is_Observer()) {
+				sprintf(name, DAT_008297CC, suffix);
+			} else {
+				Loading_Filename(name, country, suffix);
+			}
 			drawer = FUN_0072B500();
 		}
-		LoadScreenSHP = (SHPStruct *)FileSystem_LoadWholeFileEx(name, LoadScreenSHP_loaded);
+		LoadScreenSHP = (SHPStruct *)FileSystem::LoadWholeFileEx(name, LoadScreenSHP_loaded);
 		CCINIClass ini;
 		CCFileClass file(Session.ScenarioFileName);
 		ini.Load(file, true, false);
@@ -590,14 +603,10 @@ void LoadProgressMgr::Draw(void)
 		wchar_t const * country_name = Country_Name(country);
 		Rect name_rect;
 		if (VideoModeWidth == DAT_007F5BE0) {
-			name_rect.X = 0x181;
-			name_rect.Y = 0x1b4;
+			name_rect.Set(0x181, 0x1b4, 200, 20);
 		} else {
-			name_rect.X = 0x21c;
-			name_rect.Y = 0x136;
+			name_rect.Set(0x21c, 0x136, 200, 20);
 		}
-		name_rect.Width = 200;
-		name_rect.Height = 20;
 		FUN_00554100(&name_rect);
 		Rect box(name_rect);
 		origin = FUN_0072A9C0(&box);
@@ -610,14 +619,10 @@ void LoadProgressMgr::Draw(void)
 			Upper_Case(unit_name);
 			Rect unit_rect;
 			if (VideoModeWidth == DAT_007F5BE0) {
-				unit_rect.X = 0x10;
-				unit_rect.Y = 0x48;
+				unit_rect.Set(0x10, 0x48, 200, 20);
 			} else {
-				unit_rect.X = 0x14;
-				unit_rect.Y = 0x5a;
+				unit_rect.Set(0x14, 0x5a, 200, 20);
 			}
-			unit_rect.Width = 200;
-			unit_rect.Height = 20;
 			FUN_00554100(&unit_rect);
 			box = unit_rect;
 			int black = DSurface::Build_Hicolor_Pixel(BlackColor);

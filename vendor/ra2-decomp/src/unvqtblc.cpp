@@ -7,7 +7,7 @@
 #include "unvqtblc.h"
 #include "_vqa.h"
 #include "assert.h"
-#include "dsurface.h"
+#include "colormode.hh"
 
 static bool Hicolor_Set_Color_Mode(int cmode);
 
@@ -630,3 +630,5 @@ void __cdecl UnVQ1_4x2_Table(unsigned char *codebook, unsigned char *pointers, u
 		}
 	}
 }
+
+unsigned short * HicolorTable;

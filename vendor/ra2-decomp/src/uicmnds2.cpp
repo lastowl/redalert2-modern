@@ -70,7 +70,19 @@ wchar_t * __fastcall Narrow_To_Wide(char const * text);
 // SYNTHETIC: GAMEMD 0x00734620 SYMBOL
 // _$E41
 
-extern CSFLanguage DAT_00845678[];
+CSFLanguage DAT_00845678[] = {
+	{CSF_US, "US", "us", "e"},
+	{CSF_UK, "UK", "uk", "e"},
+	{CSF_GERMAN, "German", "ge", "g"},
+	{CSF_FRENCH, "French", "fr", "f"},
+	{CSF_SPANISH, "Spanish", "sp", "s"},
+	{CSF_ITALIAN, "Italian", "it", "i"},
+	{CSF_JAPANESE, "Japanese", "ja", "j"},
+	{CSF_JABBERWOCKIE, "Jabberwockie", "jb", "e"},
+	{CSF_KOREAN, "Korean", "ko", "k"},
+	{CSF_CHINESE, "Chinese", "ch", "c"},
+	{CSF_UNKNOWN, "Unknown", NULL, NULL},
+};
 
 // FUNCTION: GAMEMD 0x00734640
 CSFLanguage const * __fastcall StringTable::GetLanguage(CSFLanguages language)
@@ -97,29 +109,29 @@ char const * __fastcall StringTable::GetLanguageName(CSFLanguages language)
 #include "session.h"
 #include "mapgen.h"
 
-extern char DAT_00B13EB0[];
-void __cdecl FUN_004068E0(char const * format, ...);
+#include "dbgprint.h"
 
-static inline int _Read_Header(char const * name)
+static int Read_CSF_Header(char const * name)
 {
-	CSFHeader header;
 	CCFileClass file(name);
 	int ok = 0;
-	if (!file.Is_Available(0) || !file.Open()) {
-		return 0;
+	if (file.Is_Available(0) && file.Open()) {
+		CSFHeader header;
+		if (file.Read(&header, sizeof(header)) == sizeof(header) && header.Signature == CSF_SIGNATURE) {
+			StringTable::LabelCount = header.NumLabels;
+			StringTable::ValueCount = header.NumValues;
+			StringTable::Language = (CSFLanguages)((header.CSFVersion < 2) ? 0 : header.Language);
+			ok = 1;
+		}
+		return ok;
 	}
-	if (file.Read(&header, sizeof(header)) == sizeof(CSFHeader) && header.Signature == CSF_SIGNATURE) {
-		StringTable::LabelCount = header.NumLabels;
-		StringTable::ValueCount = header.NumValues;
-		StringTable::Language = (CSFLanguages)((header.CSFVersion < 2) ? 0 : header.Language);
-		ok = 1;
-	}
-	return ok;
+	return 0;
 }
 
 // FUNCTION: GAMEMD 0x007346A0
 int __fastcall StringTable::LoadFile(char const * filename)
 {
+	static char csf_name[104];
 	if (IsLoaded) {
 		return 1;
 	}
@@ -129,14 +141,14 @@ int __fastcall StringTable::LoadFile(char const * filename)
 	FileName = (char *)filename;
 	IsLoaded = 1;
 	MaxLabelLen = 0;
-	strcpy(DAT_00B13EB0, filename);
-	char * dot = strchr(DAT_00B13EB0, '.');
+	strcpy(csf_name, filename);
+	char * dot = strchr(csf_name, '.');
 	if (dot) {
 		*dot = '\0';
 	}
-	strcat(DAT_00B13EB0, ".csf");
+	strcat(csf_name, ".csf");
 
-	int ok = _Read_Header(DAT_00B13EB0);
+	int ok = Read_CSF_Header(csf_name);
 	if (!ok || !ValueCount || !LabelCount) {
 		return 0;
 	}
@@ -157,19 +169,23 @@ int __fastcall StringTable::LoadFile(char const * filename)
 	}
 	memset(ExtraValues, 0, ValueCount * sizeof(char *));
 
-	ReadFile(DAT_00B13EB0);
+	ReadFile(csf_name);
 	qsort(Labels, LabelCount, sizeof(CSFLabel), (int (__cdecl *)(const void *, const void *))stricmp);
-	FUN_004068E0("MaxLabelLen = %d\n", MaxLabelLen);
-	FUN_004068E0("Language: %s\n", GetLanguageName(Language));
+	DebugString("MaxLabelLen = %d\n", MaxLabelLen);
+	DebugString("Language: %s\n", GetLanguageName(Language));
 	Session.Load_Call_Wait_Strings();
 	RandomMapGen.SeedData.Reload_Description();
 	return 1;
 }
 
-extern void * DAT_00B1CF8C;
+void * DAT_00B1CF8C;
 
-extern char DAT_00B1BF38[0x1000];
-extern wchar_t DAT_00B17F24[0x1000];
+// Two narrow buffers and one double-length wide buffer.
+// Only the first and last are referenced.
+char DAT_00B1BF38[0x1000];
+char DAT_00B11EA0[0x1000];
+char DAT_00B12EA8[0x1000];
+wchar_t DAT_00B17F24[0x1000 * 2];
 
 static void Decode_String(wchar_t *string)
 {
@@ -341,7 +357,7 @@ wchar_t const * StringTable::LoadString(char const * label, char ** extra, char 
 	}
 	CSFString * string = new CSFString;
 	swprintf(string->Text, L"MISSING:\'%hs\'", label, file, line);
-	FUN_004068E0("***NO_STRING*** '%s' -> file:%s line:%d\n", label, file, line);
+	DebugString("***NO_STRING*** '%s' -> file:%s line:%d\n", label, file, line);
 	string->PreviousEntry = LastLoadedString;
 	LastLoadedString = string;
 	return string->Text;
@@ -357,8 +373,8 @@ int Is_Language_English(void)
 	return stricmp(letter, "e") == 0;
 }
 
-extern int DAT_00B1CF84;
-extern int DAT_00B1CF60;
+int DAT_00B1CF84;
+int DAT_00B1CF60;
 
 // FUNCTION: GAMEMD 0x00734F50
 void __fastcall FUN_00734F50(int value)
@@ -432,10 +448,10 @@ void __fastcall WideToCharString(char * dest, wchar_t const * src, int max)
 	*dest = 0;
 }
 
-extern char DAT_00B0FE94[8][0x400];
-extern wchar_t DAT_00B13F24[8][0x400];
-extern int DAT_00B1CF90;
-extern int DAT_00B1CF94;
+char DAT_00B0FE94[8][0x400];
+wchar_t DAT_00B13F24[8][0x400];
+int DAT_00B1CF90;
+int DAT_00B1CF94;
 
 // FUNCTION: GAMEMD 0x007350C0
 char * __fastcall FUN_007350C0(wchar_t const * text)
@@ -462,3 +478,14 @@ wchar_t * __fastcall Narrow_To_Wide(char const * text)
 	DAT_00B1CF94 = (DAT_00B1CF94 + 1) & 7;
 	return buffer;
 }
+
+CSFLanguages StringTable::Language = CSF_UNKNOWN;
+int StringTable::MaxLabelLen;
+char * StringTable::FileName;
+int StringTable::LabelCount;
+int StringTable::ValueCount;
+CSFLabel * StringTable::Labels;
+wchar_t ** StringTable::Values;
+char ** StringTable::ExtraValues;
+int StringTable::IsLoaded;
+CSFString * StringTable::LastLoadedString;

@@ -17,9 +17,9 @@
 class Surface;
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
@@ -28,10 +28,6 @@ namespace UI {
 bool On_WM_MOVING(HWND window, WPARAM wparam, LPARAM lparam);
 BOOL CALLBACK Message_Box_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void __fastcall Message_Box_On_WM_COMMAND(HWND window, int id, int control, int notify_code);
-int FUN_00ABFC18;
-int FUN_00ABFC1C;
-int FUN_00ABFC20;
-int FUN_00ABFC24;
 
 // FUNCTION: GAMEMD 0x005D3490
 int WWMessageBox::Process(wchar_t const * msg, wchar_t const * b1txt, wchar_t const * b2txt, wchar_t const * b3txt, bool preserve)
@@ -79,7 +75,7 @@ int WWMessageBox::Process(wchar_t const * msg, wchar_t const * b1txt, wchar_t co
 			numbuttons = 3;
 		}
 
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 
 		if (numbuttons > 0) {
 			while (MouseCursor->Get_Mouse_State()) {

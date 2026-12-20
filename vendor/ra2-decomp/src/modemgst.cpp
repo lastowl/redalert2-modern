@@ -4,6 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+
+int Channel_Version(void);
 #include "modemgst.h"
 #include "_rules.h"
 #include "_timer.h"
@@ -24,6 +26,7 @@
 #include "netshare.h"
 #include "nulldlg.h"
 #include "nullmgr.h"
+#include "odcombo.h"
 #include "ownrdraw.h"
 #include "rules.h"
 #include "scenario.h"
@@ -40,44 +43,43 @@
 #include <math.h>
 #include "geometry.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
 // SYNTHETIC: GAMEMD 0x005B47A0 SYMBOL
 // _$E9
-
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
-
 // SYNTHETIC: GAMEMD 0x005B47C0 SYMBOL
-// _$E44
+// _$E13
 // SYNTHETIC: GAMEMD 0x005B47F0 SYMBOL
-// _$E47
+// _$E16
 // SYNTHETIC: GAMEMD 0x005B4810 SYMBOL
-// _$E50
+// _$E19
 // SYNTHETIC: GAMEMD 0x005B4830 SYMBOL
-// _$E53
+// _$E22
 // SYNTHETIC: GAMEMD 0x005B4850 SYMBOL
-// _$E56
+// _$E25
 // SYNTHETIC: GAMEMD 0x005B4870 SYMBOL
-// _$E59
+// _$E28
 // SYNTHETIC: GAMEMD 0x005B4890 SYMBOL
-// _$E62
+// _$E31
 // SYNTHETIC: GAMEMD 0x005B48D0 SYMBOL
-// _$E65
+// _$E34
 // SYNTHETIC: GAMEMD 0x005B4900 SYMBOL
-// _$E68
+// _$E37
 // SYNTHETIC: GAMEMD 0x005B4930 SYMBOL
-// _$E71
+// _$E40
 // SYNTHETIC: GAMEMD 0x005B4960 SYMBOL
-// _$E74
+// _$E43
 // SYNTHETIC: GAMEMD 0x005B4970 SYMBOL
-// _$E77
+// _$E46
 
 void __fastcall FUN_00735060(wchar_t * dest, char const * source, int limit);
 wchar_t * __fastcall Narrow_To_Wide(char const * narrow);
 wchar_t * __fastcall wcstrim(wchar_t * buffer);
 
 // SYNTHETIC: GAMEMD 0x005B4990 SYMBOL
-// _$E80
+// _$E49
 
 BOOL CALLBACK Modem_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
@@ -89,7 +91,7 @@ bool ModemGuest::Dialog(void)
 	DebugString("ModemGuest.Dialog(enter)\n");
 
 	RC = -1;
-	_Dialog = OwnerDraw::Begin_Dialog(IDD_MODEM_GUEST, Modem_Guest_Dialog_Proc, 0);
+	_Dialog = UI::BeginDialog(IDD_MODEM_GUEST, Modem_Guest_Dialog_Proc, 0);
 
 	if (_Dialog != NULL) {
 		SetWindowLong(_Dialog, DWL_USER, (LONG)this);
@@ -213,152 +215,136 @@ BOOL CALLBACK Modem_Guest_Dialog_Proc(HWND window, UINT message, WPARAM wparam, 
 }
 
 extern char ModemRXString[];
-extern wchar_t const DAT_00887734[];
-void __cdecl FUN_004068E0(char const *format, ...);
-
-static inline LRESULT Send_Control_Message(HWND window, UINT message, WPARAM wparam = 0, LPARAM lparam = 0)
-{
-	return SendMessageA(window, message, wparam, lparam);
-}
+void __cdecl DebugString(char const *format, ...);
 
 // FUNCTION: GAMEMD 0x005B4EE0
 void ModemGuest::InitDialog(void)
 {
 	wchar_t text[1024];
-	FUN_004068E0("ModemGuest.InitDialog(enter)\n");
+	DebugString("ModemGuest.InitDialog(enter)\n");
 	HWND control = GetDlgItem(_Dialog, IDC_DROPSHIP_OK);
 	if (control) {
-		Send_Control_Message(control, EM_LIMITTEXT, 19);
-		Send_Control_Message(control, 0x4B2, 0, (LPARAM)Narrow_To_Wide(Session.Handle));
+		Edit_LimitText(control, MPLAYER_NAME_MAX-1);
+		SendMessage(control, 0x4B2, 0, (LPARAM)Narrow_To_Wide(Session.Handle));
 	}
-	FUN_004068E0("Name: %ls\n", Session.Handle);
+	DebugString("Name: %ls\n", Session.Handle);
 	control = GetDlgItem(_Dialog, IDC_MODEM_YOURCOLOR);
 	if (control) {
-		Send_Control_Message(control, CB_RESETCONTENT);
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_GOLD", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x118));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_RED", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x119));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_BLUE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11A));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_GREEN", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11B));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_ORANGE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11C));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_SKY_BLUE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11D));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_PURPLE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11E));
-		Send_Control_Message(control, 0x4C1, -1,
-		             (LPARAM)StringTable::LoadString("TXT_PINK", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11F));
+		ComboBox_ResetContent(control);
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_GOLD", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x118));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_RED", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x119));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_BLUE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11A));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_GREEN", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11B));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_ORANGE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11C));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_SKY_BLUE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11D));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_PURPLE", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11E));
+		OwnerDraw::Append_Wide_Combo_Item(control, StringTable::LoadString("TXT_PINK", 0, "D:\\ra2mdpost\\ModemGst.cpp", 0x11F));
 		for (int index = 0; index < 8; index++) {
-			Send_Control_Message(control, OD_SETCOLOR, index, PlayerColorTable[index]);
+			SendMessage(control, OD_SETCOLOR, index, PlayerColorTable[index]);
 		}
 		Session.PrefColor = Session.Color;
-		Send_Control_Message(control, CB_SETCURSEL, Session.PrefColor);
+		ComboBox_SetCurSel(control, Session.PrefColor);
 	}
-	FUN_004068E0("Color: %d\n", Session.PrefColor);
+	DebugString("Color: %d\n", Session.PrefColor);
 	control = GetDlgItem(_Dialog, IDC_MODEM_YOURSIDE);
 	if (control) {
-		Send_Control_Message(control, CB_RESETCONTENT);
+		ComboBox_ResetContent(control);
 		for (int house = 0; house < HouseTypes.Count(); house++) {
 			if (HouseTypes[house]->IsMultiplay) {
 				LPARAM name = (LPARAM)HouseTypes[house]->UIName;
-				int row = Send_Control_Message(control, 0x4C2, 0, name);
-				Send_Control_Message(control, CB_SETITEMDATA, row, house);
+				int row = SendMessage(control, 0x4C2, 0, name);
+				ComboBox_SetItemData(control, row, house);
 			}
 		}
 		int row = ComboBox_Find_Item_Data(control, -1, Session.House);
-		Send_Control_Message(control, CB_SETCURSEL, row);
+		ComboBox_SetCurSel(control, row);
 	}
 	control = GetDlgItem(_Dialog, IDC_MODEM_UNITCOUNT);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1,
-		             ((unsigned long)(unsigned short)Rule->MaxUnitCount << 16) | (unsigned short)Rule->MinUnitCount);
-		Send_Control_Message(control, 0x405, 1, Session.Options.UnitCount);
+		Slider_SetRange(control, Rule->MinUnitCount, Rule->MaxUnitCount);
+		Slider_SetPos(control, Session.Options.UnitCount);
 	}
-	FUN_004068E0("UnitCount: %d\n", Session.Options.UnitCount);
+	DebugString("UnitCount: %d\n", Session.Options.UnitCount);
 	control = GetDlgItem(_Dialog, IDC_TECHLEVEL);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1, 0xA0001);
-		Send_Control_Message(control, 0x405, 1, BuildLevel);
+		Slider_SetRange(control, 1, MPLAYER_BUILD_LEVEL_MAX);
+		Slider_SetPos(control, BuildLevel);
 	}
-	FUN_004068E0("TechLevel: %d\n", BuildLevel);
+	DebugString("TechLevel: %d\n", BuildLevel);
 	control = GetDlgItem(_Dialog, IDC_CREDITS);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1,
-		             ((unsigned long)(unsigned short)Rule->MPMaxMoney << 16) | (unsigned short)Rule->MinMoney);
-		Send_Control_Message(control, 0x405, 1, Session.Options.Credits);
+		Slider_SetRange(control, Rule->MinMoney, Rule->MPMaxMoney);
+		Slider_SetPos(control, Session.Options.Credits);
 	}
-	FUN_004068E0("Credits: %d\n", Session.Options.Credits);
+	DebugString("Credits: %d\n", Session.Options.Credits);
 	control = GetDlgItem(_Dialog, IDC_AIPLAYERS);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1, 0x60000);
-		Send_Control_Message(control, 0x405, 1, Session.Options.AIPlayers);
+		Slider_SetRange(control, 0, 6);
+		Slider_SetPos(control, Session.Options.AIPlayers);
 	}
-	FUN_004068E0("AIPlayers: %d\n", Session.Options.AIPlayers);
+	DebugString("AIPlayers: %d\n", Session.Options.AIPlayers);
 	control = GetDlgItem(_Dialog, IDC_GAME_SPEED_SLIDER);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1, 0x60000);
-		Send_Control_Message(control, 0x405, 1, 6 - Session.Options.GameSpeed);
+		Slider_SetRange(control, 0, 6);
+		Slider_SetPos(control, 6 - Session.Options.GameSpeed);
 	}
-	FUN_004068E0("Game Speed: %d\n", Session.Options.GameSpeed);
+	DebugString("Game Speed: %d\n", Session.Options.GameSpeed);
 	control = GetDlgItem(_Dialog, IDC_AILEVEL_SLIDER);
 	if (control) {
-		Send_Control_Message(control, 0x406, 1, 0x20000);
-		Send_Control_Message(control, 0x405, 1, Session.Options.AIDifficulty);
+		Slider_SetRange(control, 0, 2);
+		Slider_SetPos(control, Session.Options.AIDifficulty);
 	}
-	FUN_004068E0("AIDifficulty: %d\n", Session.Options.AIDifficulty);
+	DebugString("AIDifficulty: %d\n", Session.Options.AIDifficulty);
 	control = GetDlgItem(_Dialog, IDC_MODEM_REDEPLOY_MCV);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.MCVRedeploy == true);
+		Button_SetCheck(control, Session.Options.MCVRedeploy == true);
 	}
-	FUN_004068E0("MCVRedeploy: %s\n", Session.Options.MCVRedeploy == true ? "ON" : "OFF");
+	DebugString("MCVRedeploy: %s\n", Session.Options.MCVRedeploy == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_MODEM_BASES);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.Bases == true);
+		Button_SetCheck(control, Session.Options.Bases == true);
 	}
-	FUN_004068E0("Bases: %s\n", Session.Options.Bases == true ? "ON" : "OFF");
+	DebugString("Bases: %s\n", Session.Options.Bases == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_SHORT_GAME);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.ShortGame == true);
+		Button_SetCheck(control, Session.Options.ShortGame == true);
 	}
-	FUN_004068E0("Short Game: %s\n", Session.Options.ShortGame == true ? "ON" : "OFF");
+	DebugString("Short Game: %s\n", Session.Options.ShortGame == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, 0x69A);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.SWAllowed == true);
+		Button_SetCheck(control, Session.Options.SWAllowed == true);
 	}
-	FUN_004068E0("SuperWeapons: %s\n", Session.Options.SWAllowed == true ? "ON" : "OFF");
+	DebugString("SuperWeapons: %s\n", Session.Options.SWAllowed == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, 0x69D);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.BuildOffAlly == true);
+		Button_SetCheck(control, Session.Options.BuildOffAlly == true);
 	}
-	FUN_004068E0("BuildOffAlly: %s\n", Session.Options.BuildOffAlly == true ? "ON" : "OFF");
+	DebugString("BuildOffAlly: %s\n", Session.Options.BuildOffAlly == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_MULTI_ENGINEER);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.CrapEngineers == true);
+		Button_SetCheck(control, Session.Options.CrapEngineers == true);
 	}
-	FUN_004068E0("Crap Engineers: %s\n", Session.Options.CrapEngineers == true ? "ON" : "OFF");
+	DebugString("Crap Engineers: %s\n", Session.Options.CrapEngineers == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_GOODIES);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.Goodies == true);
+		Button_SetCheck(control, Session.Options.Goodies == true);
 	}
-	FUN_004068E0("Crates: %s\n", Session.Options.Goodies == true ? "ON" : "OFF");
+	DebugString("Crates: %s\n", Session.Options.Goodies == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_MODEM_FOG);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.FogOfWar == true);
+		Button_SetCheck(control, Session.Options.FogOfWar == true);
 	}
-	FUN_004068E0("FogOfWar: %s\n", Session.Options.FogOfWar == true ? "ON" : "OFF");
+	DebugString("FogOfWar: %s\n", Session.Options.FogOfWar == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_BRIDGE_DESTROY);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.BridgeDestruction == true);
+		Button_SetCheck(control, Session.Options.BridgeDestruction == true);
 	}
-	FUN_004068E0("BridgeDestroy: %s\n", Session.Options.BridgeDestruction == true ? "ON" : "OFF");
+	DebugString("BridgeDestroy: %s\n", Session.Options.BridgeDestruction == true ? "ON" : "OFF");
 	control = GetDlgItem(_Dialog, IDC_HARVTRUCE);
 	if (control) {
-		Send_Control_Message(control, BM_SETCHECK, Session.Options.HarvTruce == true);
+		Button_SetCheck(control, Session.Options.HarvTruce == true);
 	}
-	FUN_004068E0("Harvester Truce: %s\n", Session.Options.HarvTruce == true ? "ON" : "OFF");
+	DebugString("Harvester Truce: %s\n", Session.Options.HarvTruce == true ? "ON" : "OFF");
 	VerNum.Init_Clipping();
 	if (MultiplayerMapPreview) {
 		delete MultiplayerMapPreview;
@@ -369,14 +355,14 @@ void ModemGuest::InitDialog(void)
 	}
 	if (strlen(ModemRXString)) {
 		FUN_00735060(text, ModemRXString, -1);
-		DrawMessage(text, -1, DAT_00887734);
+		DrawMessage(text, -1, L"");
 	}
 	ModemRXString[0] = 0;
 	NullModem.Reset_Response_Time(true);
 	Session.NetOpen = 1;
 	Clear_Vector(&Session.Players);
 	Session.Options.ScenarioDescription[0] = 0;
-	FUN_004068E0("ModemGuest.InitDialog(exit)\n");
+	DebugString("ModemGuest.InitDialog(exit)\n");
 }
 
 // FUNCTION: GAMEMD 0x005B56F0
@@ -388,7 +374,7 @@ void ModemGuest::ReadDialog(void)
 	HWND handle = GetDlgItem(_Dialog, IDC_NAME);
 	if (handle) {
 		SendMessage(handle, 0x4b3, 0x14, (LPARAM)name);
-		OwnerDraw::WideToCharString(Session.Handle, name, -1);
+		::WideToCharString(Session.Handle, name, -1);
 	}
 	DebugString("Name: %s\n", Session.Handle);
 
@@ -470,7 +456,7 @@ void ModemGuest::SetName(bool update)
 		if (!update) {
 			SendMessage(handle, 0x4b2, 0, (LPARAM)namebuf);
 		}
-		OwnerDraw::WideToCharString(Session.Handle, namebuf, -1);
+		::WideToCharString(Session.Handle, namebuf, -1);
 		Transmit = true;
 		Changed = true;
 	}
@@ -932,7 +918,7 @@ void ModemGuest::SendGameOptions(void)
 	packet.ScenarioInfo.CheatCheck = CheatCheck;
 	packet.ScenarioInfo.ArtCheatCheck = ArtCheatCheck;
 	packet.ScenarioInfo.AICheatCheck = AICheatCheck;
-	packet.ScenarioInfo.BuildNumber = Build_Number();
+	packet.ScenarioInfo.BuildNumber = Channel_Version();
 	packet.ScenarioInfo.MinVersion = VerNum.Min_Version();
 	packet.ScenarioInfo.MaxVersion = VerNum.Max_Version();
 	packet.ID = Session.ModemType;
@@ -1082,7 +1068,7 @@ bool ModemGuest::StartGame(bool load_game)
 	return(true);
 }
 
-bool __fastcall FUN_00693B70(char * name, int type, bool flag);
+bool __fastcall Get_File_From_Host(char * name, int type, bool flag);
 
 // FUNCTION: GAMEMD 0x005B7360
 void ModemGuest::ReceivePreview(void)
@@ -1105,7 +1091,7 @@ void ModemGuest::ReceivePreview(void)
 
 	DebugString("Calling Get_File_From_Host to receive the file download\n");
 	char preview_name[256];
-	bool got_file = FUN_00693B70(preview_name, GAME_MODEM, false);
+	bool got_file = Get_File_From_Host(preview_name, GAME_MODEM, false);
 	if (!got_file) {
 		DebugString("got_file is false. Download failed\n");
 		return;

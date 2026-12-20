@@ -13,8 +13,8 @@
 #include "_rules.h"
 #include "_surface.h"
 #include "_tactica.h"
-#include "anim.h"
 #include "bsurface.h"
+#include "anim.h"
 #include "building.h"
 #include "ccini.h"
 #include "cell.h"
@@ -44,6 +44,10 @@
 #include "xstraw.h"
 #include "overlay.hh"
 
+char const * const OverlayClass::INI_NAME = "OVERLAY";
+
+HousesType OverlayClass::ToOwn = HOUSE_NONE;
+
 // SYNTHETIC: GAMEMD 0x005FC170 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x005FC1A0 SYMBOL
@@ -72,14 +76,13 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x005FC360 SYMBOL
 // _$E41
-
 // FUNCTION: GAMEMD 0x005FC380
 OverlayClass::OverlayClass(OverlayTypeClass const * ttype, Cell const & pos, HousesType house) :
 	Class((OverlayTypeClass *)ttype)
 {
 	Create_ID();
 
-	Array.Add(this);
+	Overlays.Add(this);
 
 	if (pos != CELL_NONE) {
 		ToOwn = house;
@@ -97,7 +100,7 @@ OverlayClass::OverlayClass(OverlayTypeClass const * ttype, Cell const & pos, Hou
 OverlayClass::~OverlayClass(void)
 {
 	Detach_This_From_All(this, true);
-	Array.Delete(this);
+	Overlays.Delete(this);
 
 	if (GameActive) {
 		OverlayClass::Limbo();
@@ -376,14 +379,13 @@ bool OverlayClass::Mark(MarkType mark)
 }
 
 // SYNTHETIC: GAMEMD 0x005FD230 SYMBOL
-// _$E151
+// _$E144
 // SYNTHETIC: GAMEMD 0x005FD240 SYMBOL
-// _$E150
+// _$E143
 // SYNTHETIC: GAMEMD 0x005FD250 SYMBOL
-// _$E149
+// _$E142
 // SYNTHETIC: GAMEMD 0x005FD260 SYMBOL
-// _$E148
-
+// _$E141
 // FUNCTION: GAMEMD 0x005FD270
 bool OverlayClass::Unlimbo(Coord const & coord, Dir256 facing)
 {
@@ -650,12 +652,7 @@ void OverlayClass::Post_Read_Vein_Fixups(void)
 // FUNCTION: GAMEMD 0x005FDF00
 // OverlayClass::Fetch_Object_Size
 // FUNCTION: GAMEMD 0x005FDF10
-HRESULT STDMETHODCALLTYPE OverlayClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_OverlayClass;
-	return(S_OK);
-}
+// OverlayClass::GetClassID
 
 // FUNCTION: GAMEMD 0x005FDF50
 // OverlayClass::Fetch_RTTI
@@ -664,4 +661,3 @@ HRESULT STDMETHODCALLTYPE OverlayClass::GetClassID(CLSID * retval)
 
 // FUNCTION: GAMEMD 0x005FE020
 // XSurface::XSurface
-

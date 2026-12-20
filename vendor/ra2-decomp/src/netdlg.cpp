@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "ftimer.h"
 #include "netdlg.h"
 #include "_map.h"
 #include "_rules.h"
@@ -28,35 +29,36 @@
 #include <math.h>
 #include "geometry.h"
 
+extern int WestwoodOnline_Tournament;
+
 // SYNTHETIC: GAMEMD 0x005DA4B0 SYMBOL
 // _$E2
-
 // SYNTHETIC: GAMEMD 0x005DA4D0 SYMBOL
-// _$E80
+// _$E9
 // SYNTHETIC: GAMEMD 0x005DA500 SYMBOL
-// _$E83
+// _$E12
 // SYNTHETIC: GAMEMD 0x005DA520 SYMBOL
-// _$E86
+// _$E15
 // SYNTHETIC: GAMEMD 0x005DA540 SYMBOL
-// _$E89
+// _$E18
 // SYNTHETIC: GAMEMD 0x005DA560 SYMBOL
-// _$E92
+// _$E21
 // SYNTHETIC: GAMEMD 0x005DA580 SYMBOL
-// _$E95
+// _$E24
 // SYNTHETIC: GAMEMD 0x005DA5A0 SYMBOL
-// _$E98
+// _$E27
 // SYNTHETIC: GAMEMD 0x005DA5E0 SYMBOL
-// _$E101
+// _$E30
 // SYNTHETIC: GAMEMD 0x005DA610 SYMBOL
-// _$E104
+// _$E33
 // SYNTHETIC: GAMEMD 0x005DA640 SYMBOL
-// _$E107
+// _$E36
 // SYNTHETIC: GAMEMD 0x005DA670 SYMBOL
-// _$E110
+// _$E39
 // SYNTHETIC: GAMEMD 0x005DA680 SYMBOL
-// _$E113
+// _$E42
 // SYNTHETIC: GAMEMD 0x005DA6A0 SYMBOL
-// _$E116
+// _$E45
 
 // FUNCTION: GAMEMD 0x005DA6C0
 bool Init_Network(void)
@@ -86,9 +88,8 @@ void Shutdown_Network(void)
 	PacketTransport = NULL;
 }
 
-namespace Unsorted { extern int CurrentFrame; }
 namespace Game { namespace Network { extern int Tournament; } }
-extern void __cdecl FUN_004068E0(char const *, ...);
+extern void __cdecl DebugString(char const *, ...);
 extern NodeNameType * LobbyOpenEntry;
 
 #include "ownertalk.h"
@@ -103,7 +104,7 @@ void __fastcall Destroy_Connection(int id, int error)
 	housep = Houses[id];
 
 	if (Debug_Print_Events) {
-		FUN_004068E0("Destroying connection for house %d (%ls)\n", id, housep->UIName);
+		DebugString("Destroying connection for house %d (%ls)\n", id, housep->UIName);
 	}
 
 	if (!housep || !housep->IsHuman) {
@@ -125,13 +126,13 @@ void __fastcall Destroy_Connection(int id, int error)
 	Ipx.Delete_Connection(id);
 
 	if (error) {
-		if (Unsorted::CurrentFrame == 0) {
+		if (::Frame == 0) {
 			housep->Flag_To_Die();
 		} else {
 			OutList.Add(EventClass(PlayerPtr->HeapID, (unsigned char)EventClass::REMOVEPLAYER, id));
 		}
 	} else if (Session.Type == GAME_INTERNET) {
-		if (Game::Network::Tournament) {
+		if (WestwoodOnline_Tournament) {
 			housep->Flag_To_Die();
 		}
 		if (Session.Type == GAME_INTERNET && Session.ViaPacketRouter) {
@@ -159,12 +160,12 @@ void __fastcall Destroy_Connection(int id, int error)
 					NetNodeType node;
 					addr->Get_Address(net, node);
 					Session.PacketRouterAddress.Set_Address(net, node, 0);
-					FUN_004068E0("Session.PacketRouterAddress = %s\n", Session.PacketRouterAddress.As_String(0));
-					FUN_004068E0("Session.PacketRouterPort = %d\n", Session.PacketRouterPort);
+					DebugString("Session.PacketRouterAddress = %s\n", Session.PacketRouterAddress.As_String(0));
+					DebugString("Session.PacketRouterPort = %d\n", Session.PacketRouterPort);
 					Ipx.Set_Lobby_Address(&Session.PacketRouterAddress);
 				}
 				wcscpy(Session.MasterPlayerName, newmaster->UIName);
-				FUN_004068E0("New game host is %ls\n", Session.MasterPlayerName);
+				DebugString("New game host is %ls\n", Session.MasterPlayerName);
 				Session.MasterPlayerID = newid;
 				if (Session.Am_I_Master(NULL)) {
 					OwnerTalk.Send_Player_List();
@@ -220,7 +221,7 @@ unsigned int Compute_Name_CRC_W(wchar_t *name)
 	unsigned int i;
 
 	wcscpy(buf, name);
-	_wcsupr(buf);
+	wcsupr(buf);
 
 	for (i = 0; i < wcslen(buf); i++) {
 		Add_CRC(&crc, (unsigned int)buf[i]);

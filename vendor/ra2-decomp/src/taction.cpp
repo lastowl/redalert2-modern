@@ -6,6 +6,7 @@
 #define INCLUDE_COM
 #include "always.h"
 #include "geometry.h"
+#include "globals.h"
 #include "taction.h"
 #include "_keyboar.h"
 #include "_map.h"
@@ -24,7 +25,6 @@
 #include "combat.h"
 #include "empulse.h"
 #include "foot.h"
-#include "globals.h"
 #include "house.h"
 #include "houstype.h"
 #include "incdec.h"
@@ -65,56 +65,33 @@
 #include "need.hh"
 #include <cstdio>
 
-void __fastcall FUN_00489280(Coord const & coord, int damage, TechnoClass * source, WarheadTypeClass const * warhead, bool affecttiberium, HouseClass * house);
-void __fastcall FUN_0048A620(Coord coord, int damage, WarheadTypeClass const * warhead, bool forced, int flags);
 char const * __fastcall Voc_Name(int index);
-int __fastcall FUN_00753250(char const * name);
-void __fastcall FUN_0070F120(FootClass * unit, TalkType bubble);
+bool __fastcall Do_Chrono_Reinforcements(TeamTypeClass const * teamtype, WAYPOINT wp);
 void __fastcall Hold_Scenario(int seconds);
 
-void __fastcall FUN_0053AD00(int, int, int, int);
+void __fastcall FUN_0053AD00(int r, int g, int b, bool tint);
 void __fastcall FUN_00588AC0(MapClass * map);
-extern int DAT_00842AFC[];
-bool __fastcall FUN_0065D8E0(TeamTypeClass * team, int waypoint);
-bool __fastcall FUN_0065EC30(TeamTypeClass * team, int waypoint);
-BulletClass * __fastcall FUN_0046B050(BulletTypeClass const * type, AbstractClass * target, TechnoClass * owner, int damage, WarheadTypeClass const * warhead, int speed, bool bright);
-HouseClass * __fastcall FUN_00726910(TriggerClass * trig);
+int DAT_00842AFC[SHOWER_COUNT] = {1, 5, 9, 15};
+BulletClass * __fastcall Create_Bullet(BulletTypeClass const * type, AbstractClass * target, TechnoClass * owner, int damage, WarheadTypeClass const * warhead, int speed, bool bright);
 bool __fastcall FUN_00510F60(int index);
 void __fastcall FUN_0053B460(int duration);
 HouseClass * __fastcall FUN_00510ED0(int index);
-HouseClass * __fastcall FUN_00502D30(int index);
-void __fastcall FUN_004549B0(BuildingClass * building);
-
 
 DynamicVectorClass<TActionClass *> Actions;
 
 void __fastcall Load_Interface_Art(void);
 void __fastcall Free_Interface_Art(void);
-void __fastcall FUN_006842F0(bool enable);
-void __fastcall FUN_005BF260(VQType movie, ThemeType theme, bool a, bool b, bool c);
-void __fastcall FUN_00752480(int index, int a, int b);
-void __fastcall FUN_00578100(MapClass * map);
-void __fastcall FUN_00750F40(Coord const * coord, int mask);
-void __fastcall FUN_005BF390(VQType movie, bool pause);
+void __fastcall Toggle_Display_Mode(bool enable);
+void __fastcall Play_Movie(VQType movie, ThemeType theme, bool a, bool b, bool c);
 
-extern Cell DAT_00B0E680;
-extern struct PendingStruct { int Ptr; int Type; int House; } DAT_0088098C;
-extern bool DAT_0088099A;
-extern bool DAT_0088099B;
-extern bool DAT_0088099C;
-void __fastcall FUN_00684240(void);
-extern DynamicVectorClass<TriggerClass *> DAT_00A8EAE8;
-#define Triggers DAT_00A8EAE8
-extern DynamicVectorClass<TagClass *> DAT_00B0E720;
-#define Tags DAT_00B0E720
+void __fastcall FUN_00750F40(Coord const * coord, int mask);
+void __fastcall Play_Ingame_Movie(VQType movie, bool pause);
+
+void __fastcall Lock_Scenario_Input(void);
 extern bool UserInputLocked;
 void __fastcall FUN_007315A0(void);
-extern wchar_t DAT_00887734[];
-extern char DAT_00889F64[];
 
-
-// FUNCTION: GAMEMD 0x00413A30
-// ?As_Cell@Coord@@QBE?AVCell@@XZ
+VoxType __fastcall Vox_From_Name(char const * name);
 
 // FUNCTION: GAMEMD 0x00642740
 // ??0Coord@@QAE@ABVCell@@H@Z
@@ -146,12 +123,11 @@ extern char DAT_00889F64[];
 // SYNTHETIC: GAMEMD 0x006DCF40 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006DCF60 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x006DCF80 SYMBOL
-// _$E173
+// _$E166
 // SYNTHETIC: GAMEMD 0x006DCFC0 SYMBOL
-// _$E171
-
+// _$E164
 // FUNCTION: GAMEMD 0x006DD000
 TActionClass::TActionClass(void) :
 	HeapID(-1),
@@ -349,7 +325,7 @@ void TActionClass::Read_INI(void)
 			break;
 
 		case 6:
-			Data.Value = FUN_00753250(text);
+			Data.Value = Vox_From_Name(text);
 			break;
 
 		case 7:
@@ -690,15 +666,15 @@ bool TActionClass::TAction_FORCE_END(HouseClass * , ObjectClass * , TriggerClass
 bool TActionClass::TAction_DAMAGE(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	int damage = 100;
-	FUN_00489280(Waypoint_As_Coord(), damage, NULL, Rule->C4Warhead, true, NULL);
+	Explosion_Damage(Waypoint_As_Coord(), damage, NULL, Rule->C4Warhead, true, NULL);
 	damage = 100;
-	FUN_00489280(Waypoint_As_Coord() + Coord(CELL_LEPTON_W/3, CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
+	Explosion_Damage(Waypoint_As_Coord() + Coord(CELL_LEPTON_W/3, CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
 	damage = 100;
-	FUN_00489280(Waypoint_As_Coord() + Coord(-CELL_LEPTON_W/3, CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
+	Explosion_Damage(Waypoint_As_Coord() + Coord(-CELL_LEPTON_W/3, CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
 	damage = 100;
-	FUN_00489280(Waypoint_As_Coord() + Coord(CELL_LEPTON_W/3, -CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
+	Explosion_Damage(Waypoint_As_Coord() + Coord(CELL_LEPTON_W/3, -CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
 	damage = 100;
-	FUN_00489280(Waypoint_As_Coord() + Coord(-CELL_LEPTON_W/3, -CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
+	Explosion_Damage(Waypoint_As_Coord() + Coord(-CELL_LEPTON_W/3, -CELL_LEPTON_H/3, 0), damage, NULL, Rule->C4Warhead, true, NULL);
 
 	if (Scen->Is_Valid_Waypoint(Data.Value)) {
 		Cell cell = Scen->Get_Waypoint_Cell(Data.Value);
@@ -719,7 +695,7 @@ bool TActionClass::TAction_DAMAGE(HouseClass * , ObjectClass * , TriggerClass * 
 bool TActionClass::TAction_LIGHT_SMALL(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	WarheadTypeClass const * warhead = Rule->C4Warhead;
-	FUN_0048A620(Waypoint_As_Coord(), 50, warhead, false, 0);
+	Combat_Lighting(Waypoint_As_Coord(), 50, warhead, false, 0);
 	return(true);
 }
 
@@ -727,7 +703,7 @@ bool TActionClass::TAction_LIGHT_SMALL(HouseClass * , ObjectClass * , TriggerCla
 bool TActionClass::TAction_LIGHT_MEDIUM(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	WarheadTypeClass const * warhead = Rule->C4Warhead;
-	FUN_0048A620(Waypoint_As_Coord(), 100, warhead, false, 0);
+	Combat_Lighting(Waypoint_As_Coord(), 100, warhead, false, 0);
 	return(true);
 }
 
@@ -735,7 +711,7 @@ bool TActionClass::TAction_LIGHT_MEDIUM(HouseClass * , ObjectClass * , TriggerCl
 bool TActionClass::TAction_LIGHT_LARGE(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	WarheadTypeClass const * warhead = Rule->C4Warhead;
-	FUN_0048A620(Waypoint_As_Coord(), 300, warhead, false, 0);
+	Combat_Lighting(Waypoint_As_Coord(), 300, warhead, false, 0);
 	return(true);
 }
 
@@ -864,7 +840,7 @@ bool TActionClass::TAction_ALL_CHANGE_HOUSE(HouseClass * house, ObjectClass * , 
 			BuildingClass * building = (BuildingClass *)techno;
 			if (techno != NULL && techno->RTTI == RTTI_BUILDING && building->Class != NULL && (building->Class->IsPowered || building->Class->PoweredSpecial)) {
 				Technos[index2]->Captured(hptr, false);
-				FUN_004549B0(building);
+				building->FUN_004549B0();
 				retval = true;
 			}
 		}
@@ -1094,8 +1070,8 @@ bool TActionClass::TAction_SET_TIMER(HouseClass * , ObjectClass * , TriggerClass
 {
 	Scen->MissionTimer = Data.Value * TICKS_PER_SECOND;
 	Scen->MissionTimer.Start();
-	Scen->MissionTimerTextCSF = DAT_00887734;
-	Scen->MissionTimerText = DAT_00889F64;
+	Scen->MissionTimerTextCSF = L"";
+	Scen->MissionTimerText = "";
 	Map.Redraw_Tab();
 	return(true);
 }
@@ -1109,8 +1085,8 @@ bool TActionClass::TAction_SET_TIMER_TEXT(HouseClass * , ObjectClass * , Trigger
 		Scen->MissionTimerTextCSF = StringTable::LoadString(text, NULL, "D:\\ra2mdpost\\TAction.CPP", 2242);
 		Scen->MissionTimerText = label;
 	} else {
-		Scen->MissionTimerTextCSF = DAT_00887734;
-		Scen->MissionTimerText = DAT_00889F64;
+		Scen->MissionTimerTextCSF = L"";
+		Scen->MissionTimerText = "";
 	}
 	Map.Redraw_Tab();
 	return(true);
@@ -1121,9 +1097,9 @@ bool TActionClass::TAction_PLAY_MOVIE(HouseClass * , ObjectClass * , TriggerClas
 {
 	Load_Interface_Art();
 	MouseCursor->Release_Mouse();
-	FUN_006842F0(false);
-	FUN_005BF260(Data.Movie, THEME_NONE, true, true, true);
-	FUN_006842F0(true);
+	Toggle_Display_Mode(false);
+	Play_Movie(Data.Movie, THEME_NONE, true, true, true);
+	Toggle_Display_Mode(true);
 	MouseCursor->Capture_Mouse();
 	Free_Interface_Art();
 	return(true);
@@ -1132,14 +1108,14 @@ bool TActionClass::TAction_PLAY_MOVIE(HouseClass * , ObjectClass * , TriggerClas
 // FUNCTION: GAMEMD 0x006E1720
 bool TActionClass::TAction_PLAY_INGAME_MOVIE(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
-	FUN_005BF390(Data.Movie, false);
+	Play_Ingame_Movie(Data.Movie, false);
 	return(true);
 }
 
 // FUNCTION: GAMEMD 0x006E1740
 bool TActionClass::TAction_PLAY_INGAME_MOVIE_PAUSE(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
-	FUN_005BF390(Data.Movie, true);
+	Play_Ingame_Movie(Data.Movie, true);
 	return(true);
 }
 
@@ -1172,7 +1148,7 @@ ObjectClass * __fastcall Coord_Object(Coord const & coord)
 {
 	Cell cell = Cell(coord);
 	ObjectClass * object = NULL;
-	if (cell != DAT_00B0E680) {
+	if (cell != CELL_NONE) {
 		CellClass * cellptr = &Map[cell];
 		object = cellptr->Cell_Building();
 		if (object == NULL) {
@@ -1223,7 +1199,7 @@ bool TActionClass::TAction_REVEAL_AROUND_WAYPOINT(HouseClass * , ObjectClass * ,
 		Cell waypoint = Scen->Get_Waypoint_Cell(Data.Value);
 		int height = Map[waypoint].Height + ((Map[waypoint].IsUnderBridge || Map[waypoint].WasUnderBridge) ? BRIDGE_CELL_HEIGHT : 0);
 		Map.Shroud_Gap_Area(Coord(waypoint - Cell(height/2, height/2)) + Coord(0, 0, height * LEVEL_LEPTON_H), Rule->RevealTriggerRadius);
-		FUN_00578100(&Map);
+		Map.FUN_00578100();
 	}
 	return(true);
 }
@@ -1238,7 +1214,7 @@ bool TActionClass::TAction_PLAY_MUSIC(HouseClass * , ObjectClass * , TriggerClas
 // FUNCTION: GAMEMD 0x006E1BB0
 bool TActionClass::TAction_PLAY_SPEECH(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
-	FUN_00752480(Data.Speech, 2, -1);
+	VoxClass::PlayIndex(Data.Speech, 2, -1);
 	return(true);
 }
 
@@ -1355,7 +1331,7 @@ bool TActionClass::TAction_DESTROY_TEAM(HouseClass * , ObjectClass * , TriggerCl
 bool TActionClass::TAction_SPAWN_TEAM(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	if (Team != NULL) {
-		return(FUN_0065D8E0(Team, -1));
+		return(Do_Reinforcements(Team, -1));
 	}
 	return(false);
 }
@@ -1364,7 +1340,7 @@ bool TActionClass::TAction_SPAWN_TEAM(HouseClass * , ObjectClass * , TriggerClas
 bool TActionClass::TAction_SPAWN_TEAM_AT_WP(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	if (Team == NULL || EffectLocation == -1) return(false);
-	return(FUN_0065D8E0(Team, EffectLocation));
+	return(Do_Reinforcements(Team, EffectLocation));
 }
 
 // FUNCTION: GAMEMD 0x006E1FF0
@@ -1395,7 +1371,7 @@ bool TActionClass::TAction_DESTROY_OBJECT(HouseClass * , ObjectClass * , Trigger
 		}
 	}
 
-	if (cell != DAT_00B0E680) {
+	if (cell != CELL_NONE) {
 		int tries = 3;
 		while (Map.Damage_Bridge(cell) == false && tries-- > 0) {};
 		Point2D point;
@@ -1472,8 +1448,8 @@ bool TActionClass::TAction_DO_EXPLOSION(HouseClass * , ObjectClass * , TriggerCl
 		new AnimClass(aptr, coord, 0, 1, ShapeFlags_Type(SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_ZGRAD), Get_Explosion_Z(coord));
 	}
 
-	FUN_0048A620(coord, damage, Weapons[weapon]->WarheadPtr, false, 0);
-	FUN_00489280(coord, damage, NULL, Weapons[weapon]->WarheadPtr, true, NULL);
+	Combat_Lighting(coord, damage, Weapons[weapon]->WarheadPtr, false, 0);
+	Explosion_Damage(coord, damage, NULL, Weapons[weapon]->WarheadPtr, true, NULL);
 	return(true);
 }
 
@@ -1496,7 +1472,7 @@ bool TActionClass::TAction_ION_STORM_START(HouseClass * , ObjectClass * , Trigge
 	if (IonStormClass::Is_Ion_Storm_Active()) {
 		return(false);
 	}
-	IonStormClass::Ion_Storm_Begin(Data.Value, Rule->LightningDeferment, DAT_00B0E680, NULL);
+	IonStormClass::Ion_Storm_Begin(Data.Value, Rule->LightningDeferment, CELL_NONE, NULL);
 	return(true);
 }
 
@@ -1514,16 +1490,16 @@ bool TActionClass::TAction_ION_STORM_STOP(HouseClass * , ObjectClass * , Trigger
 // FUNCTION: GAMEMD 0x006E2660
 bool TActionClass::TAction_CLEAR_MODES(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
-	DAT_0088098C.Ptr = 0;
-	DAT_0088098C.Type = 0;
-	DAT_0088098C.House = -1;
+	Map.PendingObjectPtr = 0;
+	Map.PendingObject = 0;
+	Map.PendingHouse = HOUSE_NONE;
 	Map.Set_Cursor_Shape(NULL);
 	Map.Repair_Mode_Control(0);
 	Map.Sell_Mode_Control(0);
-	DAT_0088099A = false;
-	DAT_0088099B = false;
-	DAT_0088099C = false;
-	FUN_00684240();
+	Map.IsPowerMode = false;
+	Map.IsWaypointMode = false;
+	Map.PlaceBeaconMode = false;
+	Lock_Scenario_Input();
 	return(true);
 }
 
@@ -1663,7 +1639,7 @@ bool TActionClass::TAction_FORCE_TRIGGER(HouseClass * , ObjectClass * , TriggerC
 	if (Trigger != NULL) {
 		for (int index = 0; index < Triggers.Count(); index++) {
 			if (Triggers[index]->Class == Trigger) {
-				Triggers[index]->Spring(NULL, DAT_00B0E680);
+				Triggers[index]->Spring(NULL, CELL_NONE);
 			}
 		}
 	}
@@ -1703,7 +1679,7 @@ bool TActionClass::TAction_DISABLE_TRIGGER(HouseClass * , ObjectClass * , Trigge
 // FUNCTION: GAMEMD 0x006E2BB0
 bool TActionClass::TAction_RADAR_EVENT(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
-	Submit_Radar_Event(Data.RadarEvent, Scen->Get_Waypoint_Cell(EffectLocation));
+	RadarEventClass::Create(Data.RadarEvent, Scen->Get_Waypoint_Cell(EffectLocation));
 	return(true);
 }
 
@@ -1949,7 +1925,7 @@ bool TActionClass::TAction_MULTI_MISSILE(HouseClass * , ObjectClass * , TriggerC
 
 	WeaponTypeClass * weapon_type = Weapons[WeaponTypeClass::From_Name("NukePayload")];
 	BulletTypeClass const * bullet_type = weapon_type->Bullet;
-	BulletClass * bullet = FUN_0046B050(bullet_type, &Map[coord], NULL, weapon_type->Attack, weapon_type->WarheadPtr, 50, false);
+	BulletClass * bullet = Create_Bullet(bullet_type, &Map[coord], NULL, weapon_type->Attack, weapon_type->WarheadPtr, 50, false);
 	bullet->Set_Weapon_Type(weapon_type);
 
 	Coord launch(coord.X, coord.Y, coord.Z + 20000);
@@ -1978,7 +1954,6 @@ bool TActionClass::TAction_LIGHTNING_STORM(HouseClass * house, ObjectClass * , T
 	return(false);
 }
 
-extern int DAT_007ED3D0[];
 namespace Unsorted { extern Cell CellSpreadTable[]; }
 
 // FUNCTION: GAMEMD 0x006E36E0
@@ -1988,7 +1963,7 @@ bool TActionClass::TAction_IRON_CURTAIN(HouseClass *, ObjectClass *, TriggerClas
 	Cell center = Scen->Get_Waypoint_Cell(EffectLocation);
 	Coord coord = Map[center].Center_Coord();
 	new AnimClass(Rule->IronCurtainInvokeAnim, coord + Coord(0, 0, 5));
-	int count = DAT_007ED3D0[1];
+	int count = MapClass::RadiusCount[1];
 	for (int index = 0; index < count; index++) {
 		Cell const & offset = Unsorted::CellSpreadTable[index];
 		cell = TPoint2D<short>(center.X + offset.X, center.Y + offset.Y);
@@ -2021,7 +1996,7 @@ bool TActionClass::TAction_SET_TECH_LEVEL(HouseClass * , ObjectClass * , Trigger
 bool TActionClass::TAction_CHRONO_IN_TEAM(HouseClass * , ObjectClass * , TriggerClass * , Cell const & )
 {
 	if (Team != NULL && EffectLocation != -1) {
-		return(FUN_0065EC30(Team, EffectLocation));
+		return(Do_Chrono_Reinforcements(Team, EffectLocation));
 	}
 	return(false);
 }
@@ -2047,7 +2022,7 @@ bool TActionClass::TAction_CHEM_MISSILE(HouseClass * , ObjectClass * , TriggerCl
 
 	WeaponTypeClass * weapon_type = Weapons[WeaponTypeClass::From_Name("ChemLauncher")];
 	BulletTypeClass const * bullet_type = weapon_type->Bullet;
-	BulletClass * bullet = FUN_0046B050(bullet_type, &Map[coord], NULL, weapon_type->Attack, weapon_type->WarheadPtr, 20, false);
+	BulletClass * bullet = Create_Bullet(bullet_type, &Map[coord], NULL, weapon_type->Attack, weapon_type->WarheadPtr, 20, false);
 
 	if (bullet != NULL) {
 		TVelocity3D<double> velocity(DirType(DIR_N), DirType(DIR_E), 100);
@@ -2235,12 +2210,12 @@ void TActionClass::Compute_CRC(CRCEngine & crc) const
 }
 
 // FUNCTION: GAMEMD 0x006E3EE0
-int __fastcall Action_Flags(int action)
+AttachType Attaches_To(TActionType action)
 {
-	int flags = 0;
+	AttachType flags = ATTACH_NONE;
 	switch (action) {
 		case 14: case 32: case 60: case 61: case 62: case 91: case 111:
-			flags = 2;
+			flags = ATTACH_OBJECT;
 			break;
 		default:
 			break;
@@ -2295,10 +2270,10 @@ bool TActionClass::TAction_TALK_BUBBLE(HouseClass * , ObjectClass * , TriggerCla
 	if (Team != NULL) {
 		TeamClass * team = Team->Find_First_Of_Type();
 		if (team != NULL) {
-			FUN_0070F120(team->Member, (TalkType)Data.Value);
+			TechnoClass::Set_Talker(team->Member, (TalkType)Data.Value);
 		}
 	} else {
-		FUN_0070F120(NULL, TALK_NONE);
+		TechnoClass::Set_Talker(NULL, TALK_NONE);
 	}
 	return(true);
 }
@@ -2504,7 +2479,7 @@ bool TActionClass::TAction_FlashBuildingsOfType(HouseClass * house, ObjectClass 
 	for (int index = house->Buildings.Count() - 1; index >= 0; index--) {
 		BuildingClass * building = house->Buildings[index];
 		if (TechnoID == building->Class->IniName) {
-			building->Flashing.FlashCount = Data.Value;
+			building->FlashCount = Data.Value;
 		}
 	}
 	return(true);
@@ -2516,7 +2491,7 @@ HouseClass * TActionClass::FindHouseByIndex(TriggerClass * trig, int index) cons
 	if (trig == NULL) {
 		return(NULL);
 	}
-	return((index == 0x2325) ? FUN_00726910(trig) : ((index == -1) ? NULL : (FUN_00510F60(index) ? FUN_00510ED0(index) : FUN_00502D30(index))));
+	return((index == 0x2325) ? trig->Get_House() : ((index == -1) ? NULL : (FUN_00510F60(index) ? FUN_00510ED0(index) : HouseClass::FindByCountryIndex(index))));
 }
 
 // FUNCTION: GAMEMD 0x006E4630
@@ -2532,7 +2507,6 @@ HouseClass * TActionClass::FindHouseByIndex(TriggerClass * trig, int index) cons
 // ??0?$TStringID@$0BP@@@QAE@PBD@Z
 // TEMPLATE: GAMEMD 0x006E47C0
 // ??4?$TStringID@$0BP@@@QAE?AU0@ABU0@@Z
-template struct TStringID<31>;
 
 // TEMPLATE: GAMEMD 0x006E47F0
 // ?Clear@?$DynamicVectorClass@PAVTActionClass@@@@UAEXXZ
@@ -2550,13 +2524,11 @@ template struct TStringID<31>;
 // ?ID@?$VectorClass@PAVTActionClass@@@@UAEHABQAVTActionClass@@@Z
 // TEMPLATE: GAMEMD 0x006E49B0
 // ?ID@?$VectorClass@PAVTActionClass@@@@UAEHPBQAVTActionClass@@@Z
-template class VectorClass<TActionClass *>;
 
 // TEMPLATE: GAMEMD 0x006E49D0
 // ?Resize@?$DynamicVectorClass@PAVTActionClass@@@@UAE_NHPBQAVTActionClass@@@Z
 // TEMPLATE: GAMEMD 0x006E4A80
 // ?ID@?$DynamicVectorClass@PAVTActionClass@@@@UAEHABQAVTActionClass@@@Z
-template class DynamicVectorClass<TActionClass *>;
 
 // SYNTHETIC: GAMEMD 0x006E4AB0
 // ??_G?$VectorClass@PAVTActionClass@@@@UAEPAXI@Z

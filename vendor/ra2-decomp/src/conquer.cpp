@@ -33,6 +33,7 @@
 #include "logic.h"
 #include "mainloop.h"
 #include "movie.h"
+#include "movies.h"
 #include "mplayer.h"
 #include "msgloop.h"
 #include "netdlg.h"
@@ -71,46 +72,44 @@
 #include <share.h>
 #include "geometry.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
 // SYNTHETIC: GAMEMD 0x0048C690 SYMBOL
 // _$E2
-
 void __fastcall SetNavCycleMode(int mode);
 extern BeaconManagerClass BeaconManager;
 
 void __fastcall Audio_Update(void);
-struct CallBackObject { virtual void V0(); virtual void V1(); virtual void V2(); };
-extern CallBackObject ** DAT_00B45B5C;
-extern int DAT_00B45B68;
 extern bool g_ConnectionLost;
 extern int g_SuspendChatPump;
-extern time_t DAT_0089E9B0;
+time_t DAT_0089E9B0;
 
 // SYNTHETIC: GAMEMD 0x0048C6B0 SYMBOL
-// _$E88
+// _$E9
 // SYNTHETIC: GAMEMD 0x0048C6E0 SYMBOL
-// _$E91
+// _$E12
 // SYNTHETIC: GAMEMD 0x0048C700 SYMBOL
-// _$E94
+// _$E15
 // SYNTHETIC: GAMEMD 0x0048C720 SYMBOL
-// _$E97
+// _$E18
 // SYNTHETIC: GAMEMD 0x0048C740 SYMBOL
-// _$E100
+// _$E21
 // SYNTHETIC: GAMEMD 0x0048C760 SYMBOL
-// _$E103
+// _$E24
 // SYNTHETIC: GAMEMD 0x0048C780 SYMBOL
-// _$E106
+// _$E27
 // SYNTHETIC: GAMEMD 0x0048C7C0 SYMBOL
-// _$E109
+// _$E30
 // SYNTHETIC: GAMEMD 0x0048C7F0 SYMBOL
-// _$E112
+// _$E33
 // SYNTHETIC: GAMEMD 0x0048C820 SYMBOL
-// _$E115
+// _$E36
 // SYNTHETIC: GAMEMD 0x0048C850 SYMBOL
-// _$E118
+// _$E39
 // SYNTHETIC: GAMEMD 0x0048C860 SYMBOL
-// _$E121
+// _$E42
 // SYNTHETIC: GAMEMD 0x0048C880 SYMBOL
-// _$E124
+// _$E45
 
 // FUNCTION: GAMEMD 0x0048C8A0
 void Conquer_Nop(void)
@@ -119,13 +118,12 @@ void Conquer_Nop(void)
 
 namespace Game { extern int ObserverMode; }
 void __fastcall Restate_Mission(ScenarioClass * scen);
-namespace Unsorted { extern int ScenarioInit; extern bool ScenarioStarted; extern bool TacticalActive; }
+namespace Unsorted {  }
 namespace FPSCounter { extern unsigned TotalTimeElapsed; extern unsigned TotalFramesElapsed; }
 extern bool UserInputLocked;
 extern int TeamEvent;
 extern int TeamNumber;
 extern unsigned char DAT_00A8F900;
-extern int DAT_00B0BDB8;
 extern bool ConnectionLost;
 bool __fastcall Main_Loop_End(void);
 void __fastcall Reload_Art_Set(void);
@@ -293,7 +291,7 @@ ret_addr:
 	DebugString("ExceptionReturnAddress = %08X\n", ExceptionReturnAddress);
 
 	while (Select_Game(fade)) {
-		Unsorted::ScenarioInit = 0;
+		ScenarioInit = 0;
 		fade = true;
 
 		Set_Palette(GamePalette, 15, NULL);
@@ -307,7 +305,7 @@ ret_addr:
 		if (Session.Type == GAME_INTERNET) {
 			Register_Game_Start_Time();
 			DAT_00A8F900 = 0;
-			DAT_00B0BDB8 = 0;
+			PacketLater = NULL;
 			ConnectionLost = false;
 		}
 
@@ -333,8 +331,8 @@ ret_addr:
 		}
 		Reload_Art_Set();
 		Session.Pause();
-		Unsorted::ScenarioStarted = false;
-		Unsorted::TacticalActive = false;
+		ScenarioActive = false;
+		TacticalActive = false;
 
 		DebugString("Game loop finished. Average FPS = %d\n", FPSCounter::TotalTimeElapsed ? FPSCounter::TotalFramesElapsed / FPSCounter::TotalTimeElapsed : 0);
 
@@ -401,8 +399,11 @@ void Serial_Call_Back(void)
 void Call_Back(void)
 {
 	Audio_Update();
-	if (DAT_00B45B68 > 0 && DAT_00B45B5C[0] != NULL) {
-		DAT_00B45B5C[0]->V2();
+	if (IngameVQ.Count() > 0) {
+		MovieHandle * movie = IngameVQ[0];
+		if (movie != NULL) {
+			movie->Waiting();
+		}
 	}
 
 	if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
@@ -436,9 +437,6 @@ bool MapGen_Call_Back(void)
 #include "wspudp.h"
 #include "_timer.h"
 
-namespace OwnerDraw {
-	char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 char * __fastcall FUN_007350C0(wchar_t const * text);
 wchar_t * __fastcall Narrow_To_Wide(char const * narrow);
 void Windows_Message_Handler(void);
@@ -447,10 +445,10 @@ void __fastcall Stamp_Their_Timing(int index);
 unsigned int Compute_Name_CRC_W(wchar_t * name);
 void Destroy_Connection(int id, int error);
 bool Process_Global_Packet(GlobalPacketType * packet, IPXAddressClass * address);
-void __fastcall FUN_00752B70(unsigned char taunt);
+int __fastcall Play_Taunt(char taunt);
 
 #include "ownertalk.h"
-extern int DAT_0081D4E4;
+int DAT_0081D4E4 = 1200;
 
 static inline bool Same_Name(NodeNameType * a, NodeNameType * b)
 {
@@ -474,7 +472,7 @@ void IPX_Call_Back(void)
 				GlobalPacketType packet;
 				memset(&packet, 0, 0x5b);
 				packet.Command = NET_PORT_PROBE;
-				OwnerDraw::WideToCharString(packet.Name, Session.Players[0]->Name, -1);
+				::WideToCharString(packet.Name, Session.Players[0]->Name, -1);
 				Queue_Ipx_Clear();
 				DebugString("Sending NET_PORT_PROBE packets in Call_Back\n");
 
@@ -662,7 +660,7 @@ void IPX_Call_Back(void)
 						}
 						if (msg_ok) {
 							if ((Session.LANTaunts && Session.Type == GAME_IPX) || (Session.WOLTaunts && Session.Type == GAME_INTERNET)) {
-								FUN_00752B70(Session.GPacket.Taunt.ID);
+								Play_Taunt(Session.GPacket.Taunt.ID);
 							}
 						}
 						break;
@@ -703,8 +701,7 @@ void IPX_Call_Back(void)
 }
 
 // SYNTHETIC: GAMEMD 0x0048DB70 SYMBOL
-// _$E128
-
+// _$E127
 // FUNCTION: GAMEMD 0x0048DB80
 SourceType Source_From_Name(char const * name)
 {

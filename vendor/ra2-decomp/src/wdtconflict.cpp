@@ -5,9 +5,11 @@
 
 #include "always.h"
 
+#include "wdtgameoptions.h"
+#include "refcount.h"
 #include "data.h"
 #include "language\language.h"
-#include "wdtnet.h"
+#include "wdtconflict.h"
 #undef LoadString
 #include "stringtable.h"
 #include <stdio.h>
@@ -16,8 +18,6 @@
 #include <math.h>
 
 using namespace WorldDominationTour;
-
-WideWstring __fastcall FUN_007B8170(const WideWstring & a, const WideWstring & b);
 
 
 // SYNTHETIC: GAMEMD 0x00765D50 SYMBOL
@@ -123,10 +123,10 @@ void Conflict::Init_Game_Options(void)
 {
 	WDTGameOptionList.Clear();
 
-	WDTGameOptionList.Add(rc_ptr<GameOption>(Create<unsigned char>(0x10000, &WDTTerritory::WDT_Get_Tech_Level, Wstring("WDT:TechLevel"), 0)));
+	WDTGameOptionList.Add(rc_ptr<GameOption>(ValueGameOption<unsigned char>::Create(0x10000, &WDTTerritory::WDT_Get_Tech_Level, Wstring("WDT:TechLevel"), 0)));
 	WDTGameOptionList.Add(rc_ptr<GameOption>(FUN_00767460(0x10, Wstring("WDT:NoBases"), 0, Wstring("WDT:Bases"), 1)));
 	WDTGameOptionList.Add(rc_ptr<GameOption>(FUN_00767460(0x400, Wstring("WDT:NotShortGame"), 1, Wstring("WDT:ShortGame"), 0)));
-	WDTGameOptionList.Add(rc_ptr<GameOption>(Create<unsigned char>(0x8000, &WDTTerritory::WDT_Get_Unit_Count, Wstring("WDT:UnitCount"), 0)));
+	WDTGameOptionList.Add(rc_ptr<GameOption>(ValueGameOption<unsigned char>::Create(0x8000, &WDTTerritory::WDT_Get_Unit_Count, Wstring("WDT:UnitCount"), 0)));
 	WDTGameOptionList.Add(rc_ptr<GameOption>(FUN_00767460(0x20, Wstring("WDT:NoRedeployMCV"), 1, Wstring("WDT:RedeployableMCV"), 0)));
 	WDTGameOptionList.Add(rc_ptr<GameOption>(FUN_00767460(0x100, Wstring("WDT:NoCrates"), 1, Wstring("WDT:Crates"), 1)));
 	WDTGameOptionList.Add(FUN_007676F0(0xc000000));
@@ -177,8 +177,6 @@ WideWstring Conflict::Process_Game_Options(void)
 // SYNTHETIC: GAMEMD 0x007667A0
 // ??_GConflict@WorldDominationTour@@UAEPAXI@Z
 
-template class DynamicVectorClass<rc_ptr<GameOption> >;
-template class VectorCursor<rc_ptr<GameOption>, WDT_GAME_OPTION_LIST>;
 
 // FUNCTION: GAMEMD 0x007667E0
 // WDTTerritory::WDT_Get_Unit_Count
@@ -193,7 +191,7 @@ template class VectorCursor<rc_ptr<GameOption>, WDT_GAME_OPTION_LIST>;
 // ?ID@?$DynamicVectorClass@V?$rc_ptr@VGameOption@WorldDominationTour@@@@@@UAEHPBV?$rc_ptr@VGameOption@WorldDominationTour@@@@@Z
 
 // TEMPLATE: GAMEMD 0x00766880
-// ?Create@WorldDominationTour@@YI?AV?$rc_ptr@V?$ValueGameOption@E@WorldDominationTour@@@@IP8WDTTerritory@@AEHXZVWstring@@H@Z
+// ?Create@?$ValueGameOption@E@WorldDominationTour@@SI?AV?$rc_ptr@V?$ValueGameOption@E@WorldDominationTour@@@@IP8WDTTerritory@@AEHXZVWstring@@H@Z
 
 // TEMPLATE: GAMEMD 0x00766A10
 // ??0?$ValueGameOption@E@WorldDominationTour@@QAE@IP8WDTTerritory@@AEHXZVWstring@@H@Z
@@ -218,7 +216,6 @@ template class VectorCursor<rc_ptr<GameOption>, WDT_GAME_OPTION_LIST>;
 
 // SYNTHETIC: GAMEMD 0x00766930
 // ??_G?$rc_ptr@VConflict@WorldDominationTour@@@@UAEPAXI@Z
-template class rc_ptr<Conflict>;
 
 // SYNTHETIC: GAMEMD 0x00766960
 // ??_G?$rc_ptr@V?$ValueGameOption@E@WorldDominationTour@@@@UAEPAXI@Z
@@ -234,20 +231,6 @@ template class rc_ptr<Conflict>;
 
 // TEMPLATE: GAMEMD 0x00766AA0
 // ?Get_String@?$ValueGameOption@E@WorldDominationTour@@UAE?AVWideWstring@@ABV?$rc_ptr@VWDTTerritory@@@@ABV3@@Z
-template<class T>
-WideWstring ValueGameOption<T>::Get_String(const rc_ptr<WDTTerritory> & territory, const WideWstring & prefix)
-{
-	wchar_t buffer[64];
-
-	Wstring value = Wstring_FromInt((territory.Get()->*Getter)());
-	WideWstring format(StringTable::LoadString(StringID.text(), 0, "D:\\ra2mdpost\\wdtgameoptions.h", 161));
-	swprintf(buffer, format.get(), value.c_str());
-	if (prefix.length() != 0) {
-		WideWstring comma(L", ");
-		FUN_007B8170(prefix, comma) + buffer;
-	}
-	return(WideWstring(buffer));
-}
 
 
 // TEMPLATE: GAMEMD 0x00766BC0

@@ -5,8 +5,9 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "aitrig.h"
 #include "_rules.h"
+#include "aitrig.h"
+#include "rect.h"
 #include "airctype.h"
 #include "builtype.h"
 #include "crc.h"
@@ -34,39 +35,44 @@
 
 #include <math.h>
 
-extern char const * DAT_00818114;
-extern char const * DAT_00818118;
-extern SideType FUN_006A46D0(char const * name);
+char const * TRIG_DIFFICULTIES[DIFF_COUNT] = {
+	"Easy",
+	"Medium",
+	"Hard"
+};
+
+char const * DAT_00818114 = "<none>";
+char const * DAT_00818118 = "<all>";
+#include "side.h"
 
 // SYNTHETIC: GAMEMD 0x0041E160 SYMBOL
-// _$E103
+// _$E32
 // SYNTHETIC: GAMEMD 0x0041E190 SYMBOL
-// _$E106
+// _$E35
 // SYNTHETIC: GAMEMD 0x0041E1B0 SYMBOL
-// _$E109
+// _$E38
 // SYNTHETIC: GAMEMD 0x0041E1D0 SYMBOL
-// _$E112
+// _$E41
 // SYNTHETIC: GAMEMD 0x0041E1F0 SYMBOL
-// _$E115
+// _$E44
 // SYNTHETIC: GAMEMD 0x0041E210 SYMBOL
-// _$E118
+// _$E47
 // SYNTHETIC: GAMEMD 0x0041E230 SYMBOL
-// _$E121
+// _$E50
 // SYNTHETIC: GAMEMD 0x0041E270 SYMBOL
-// _$E124
+// _$E53
 // SYNTHETIC: GAMEMD 0x0041E2A0 SYMBOL
-// _$E127
+// _$E56
 // SYNTHETIC: GAMEMD 0x0041E2D0 SYMBOL
-// _$E130
+// _$E59
 // SYNTHETIC: GAMEMD 0x0041E300 SYMBOL
-// _$E133
+// _$E62
 // SYNTHETIC: GAMEMD 0x0041E310 SYMBOL
-// _$E136
+// _$E65
 // SYNTHETIC: GAMEMD 0x0041E330 SYMBOL
-// _$E139
+// _$E68
 // SYNTHETIC: GAMEMD 0x0041E140 SYMBOL
 // _$E12
-
 // FUNCTION: GAMEMD 0x0041E350
 AITriggerTypeClass::AITriggerTypeClass(const char *name) :
 	BASECLASS(name),
@@ -409,7 +415,7 @@ bool AITriggerTypeClass::CivilianHouseOwns(HouseClass *house, HouseClass *enemy)
 	bool res = false;
 
 	for (int i = 0; i < Houses.Count(); i++) {
-		if (Houses[i]->Class->Side == FUN_006A46D0("Civilian")) {
+		if (Houses[i]->Class->Side == SideClass::From_Name("Civilian")) {
 			HouseClass *civ = Houses[i];
 			if (civ != NULL) {
 				int count;
@@ -1098,3 +1104,7 @@ bool AITriggerTypeClass::FUN_0041FEE0(TeamTypeClass *team, HouseClass *house, Ho
 
 // SYNTHETIC: GAMEMD 0x0041FFF0
 // ??_GAITriggerTypeClass@@UAEPAXI@Z
+
+char const * const AITriggerTypeClass::INI_NAME = "AITriggerTypes";
+
+char const * const AITriggerTypeClass::INI_NAME_ENABLE = "AITriggerTypesEnable";

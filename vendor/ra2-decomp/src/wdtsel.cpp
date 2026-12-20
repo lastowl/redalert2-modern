@@ -6,17 +6,20 @@
 #include "always.h"
 #include "language\language.h"
 
+#include "ini.h"
+#include "wdtfaction.h"
+#include "wdttour.h"
+
 #include "_keyboar.h"
-#include "_surface.h"
+#include "newmenu.h"
 #include "ccfile.h"
+#include "_surface.h"
 #include "convert.h"
 #include "data.h"
 #include "globals.h"
-#include "ini.h"
 #include "keyboard.h"
 #include "mschoice.h"
 #include "msfont.h"
-#include "newmenu.h"
 #include "netshare.h"
 #include "ownrdraw.h"
 #include "pcx.h"
@@ -25,44 +28,42 @@
 #include "theme.h"
 #include "vector.h"
 #include "vcursor.h"
-#include "wdtnet.h"
 #include "worlddom.h"
 
 #define IID_DEFINED
 #include "wolapi\wolapi.h"
 
 // SYNTHETIC: GAMEMD 0x0076C080 SYMBOL
-// _$E8
-
+// _$E3
 namespace fastmath { double __cdecl sqrt(double x); double __cdecl tan(double x); double __cdecl atan(double x); }
 
 using namespace WorldDominationTour;
 // SYNTHETIC: GAMEMD 0x0076C0A0 SYMBOL
-// _$E31
+// _$E15
 // SYNTHETIC: GAMEMD 0x0076C0D0 SYMBOL
-// _$E34
+// _$E18
 // SYNTHETIC: GAMEMD 0x0076C0F0 SYMBOL
-// _$E37
+// _$E21
 // SYNTHETIC: GAMEMD 0x0076C110 SYMBOL
-// _$E40
+// _$E24
 // SYNTHETIC: GAMEMD 0x0076C130 SYMBOL
-// _$E43
+// _$E27
 // SYNTHETIC: GAMEMD 0x0076C150 SYMBOL
-// _$E46
+// _$E30
 // SYNTHETIC: GAMEMD 0x0076C170 SYMBOL
-// _$E49
+// _$E33
 // SYNTHETIC: GAMEMD 0x0076C1B0 SYMBOL
-// _$E52
+// _$E36
 // SYNTHETIC: GAMEMD 0x0076C1E0 SYMBOL
-// _$E55
+// _$E39
 // SYNTHETIC: GAMEMD 0x0076C210 SYMBOL
-// _$E58
+// _$E42
 // SYNTHETIC: GAMEMD 0x0076C240 SYMBOL
-// _$E61
+// _$E45
 // SYNTHETIC: GAMEMD 0x0076C250 SYMBOL
-// _$E64
+// _$E48
 // SYNTHETIC: GAMEMD 0x0076C270 SYMBOL
-// _$E67
+// _$E51
 
 #include "bitfont.h"
 #include "dsurface.h"
@@ -202,7 +203,7 @@ void Selection::Init_Sounds(INIClass const & ini, Wstring const & section)
 void Selection::Init_Target(INIClass const & ini, Wstring const & section)
 {
 	Wstring buffer;
-	Wstring faction_name = *FUN_007AF2A0(TourCampaign->Get_Faction());
+	Wstring faction_name = WDT_Faction_Name(TourCampaign->Get_Faction());
 
 	bool found;
 	{
@@ -860,14 +861,9 @@ void Selection::End(void)
 
 // TEMPLATE: GAMEMD 0x0076F000
 // ?FUN_0076F000@Map@WorldDominationTour@@QAE?AV?$rc_ptr@VTerritory@WorldDominationTour@@@@H@Z
-rc_ptr<Territory> Map::FUN_0076F000(int id)
-{
-	return(Find_Territory_By_ID(&Territories, id));
-}
 
 // TEMPLATE: GAMEMD 0x0076F020
-// ?Get@?$rc_ptr@VCampaignProperties@WorldDominationTour@@@@QBEPAVCampaignProperties@WorldDominationTour@@XZ
-template class rc_ptr<CampaignProperties>;
+// ??C?$rc_ptr@VCampaignProperties@WorldDominationTour@@@@QBEPAVCampaignProperties@WorldDominationTour@@XZ
 
 // TEMPLATE: GAMEMD 0x0076F030
 // ??0?$rc_ptr@VTerritory@WorldDominationTour@@@@QAE@ABV0@@Z
@@ -875,11 +871,9 @@ template class rc_ptr<CampaignProperties>;
 // ??1?$rc_ptr@VTerritory@WorldDominationTour@@@@UAE@XZ
 // TEMPLATE: GAMEMD 0x0076F070
 // ??C?$rc_ptr@VTerritory@WorldDominationTour@@@@QBEPAVTerritory@WorldDominationTour@@XZ
-template class rc_ptr<Territory>;
 
 // TEMPLATE: GAMEMD 0x0076F080
 // ??C?$rc_ptr@VMap@WorldDominationTour@@@@QBEPAVMap@WorldDominationTour@@XZ
-template class rc_ptr<Map>;
 
 // TEMPLATE: GAMEMD 0x0076F090
 // ??0?$VectorCursor@PAVMSSfxEntry@@V?$DynamicVectorClass@PAVMSSfxEntry@@@@@@QAE@AAV?$DynamicVectorClass@PAVMSSfxEntry@@@@H@Z
@@ -905,8 +899,6 @@ template class rc_ptr<Map>;
 // ??E?$VectorCursor@V?$rc_ptr@VTerritory@WorldDominationTour@@@@V?$DynamicVectorClass@V?$rc_ptr@VTerritory@WorldDominationTour@@@@@@@@UAEAAV0@XZ
 // TEMPLATE: GAMEMD 0x0076F190
 // ??F?$VectorCursor@V?$rc_ptr@VTerritory@WorldDominationTour@@@@V?$DynamicVectorClass@V?$rc_ptr@VTerritory@WorldDominationTour@@@@@@@@UAEAAV0@XZ
-template class VectorCursor<rc_ptr<Territory>, DynamicVectorClass<rc_ptr<Territory> > >;
-template class VectorCursor<MSAnim *, DynamicVectorClass<MSAnim *> >;
 // TEMPLATE: GAMEMD 0x0076F1A0
 // ??E?$VectorCursor@PAVMSAnim@@V?$DynamicVectorClass@PAVMSAnim@@@@@@UAEAAV0@XZ
 // TEMPLATE: GAMEMD 0x0076F1B0
@@ -915,6 +907,3 @@ template class VectorCursor<MSAnim *, DynamicVectorClass<MSAnim *> >;
 // ??0?$VectorClass@PAVMSAnim@@@@QAE@HPBQAVMSAnim@@@Z
 // TEMPLATE: GAMEMD 0x0076F210
 // ??0?$VectorClass@PAVMSSfxEntry@@@@QAE@HPBQAVMSSfxEntry@@@Z
-template class VectorClass<MSAnim *>;
-template class VectorClass<MSSfxEntry *>;
-template class VectorCursor<MSSfxEntry *, DynamicVectorClass<MSSfxEntry *> >;

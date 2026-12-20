@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "geometry.h"
 #include "terrain.h"
 #include "_convert.h"
 #include "_map.h"
@@ -17,13 +18,11 @@
 #include "combat.h"
 #include "draw.h"
 #include "findmake.h"
-#include "geometry.h"
 #include "globals.h"
 #include "incdec.h"
 #include "inline.h"
 #include "lightcon.h"
 #include "msanim.h"
-#include "overlay.h"
 #include "overtype.h"
 #include "rect.h"
 #include "rules.h"
@@ -32,40 +31,43 @@
 #include "sun.h"
 #include "swizzle.h"
 #include "tactical.h"
+#include "techno.h"
 #include "terrtype.h"
 #include "tracker.h"
 #include "warhead.h"
 #include "draw.hh"
 #include <cstdio>
 
+char const * const TerrainClass::INI_NAME = "Terrain";
+
 // SYNTHETIC: GAMEMD 0x0071B5A0 SYMBOL
-// _$E60
-// SYNTHETIC: GAMEMD 0x0071B5D0 SYMBOL
-// _$E63
-// SYNTHETIC: GAMEMD 0x0071B5F0 SYMBOL
-// _$E66
-// SYNTHETIC: GAMEMD 0x0071B610 SYMBOL
-// _$E69
-// SYNTHETIC: GAMEMD 0x0071B630 SYMBOL
-// _$E72
-// SYNTHETIC: GAMEMD 0x0071B650 SYMBOL
-// _$E75
-// SYNTHETIC: GAMEMD 0x0071B670 SYMBOL
-// _$E78
-// SYNTHETIC: GAMEMD 0x0071B6B0 SYMBOL
-// _$E81
-// SYNTHETIC: GAMEMD 0x0071B6E0 SYMBOL
-// _$E84
-// SYNTHETIC: GAMEMD 0x0071B710 SYMBOL
-// _$E87
-// SYNTHETIC: GAMEMD 0x0071B740 SYMBOL
-// _$E90
-// SYNTHETIC: GAMEMD 0x0071B750 SYMBOL
-// _$E93
-// SYNTHETIC: GAMEMD 0x0071B770 SYMBOL
-// _$E96
-// SYNTHETIC: GAMEMD 0x0071B790 SYMBOL
 // _$E2
+// SYNTHETIC: GAMEMD 0x0071B5D0 SYMBOL
+// _$E5
+// SYNTHETIC: GAMEMD 0x0071B5F0 SYMBOL
+// _$E8
+// SYNTHETIC: GAMEMD 0x0071B610 SYMBOL
+// _$E11
+// SYNTHETIC: GAMEMD 0x0071B630 SYMBOL
+// _$E14
+// SYNTHETIC: GAMEMD 0x0071B650 SYMBOL
+// _$E17
+// SYNTHETIC: GAMEMD 0x0071B670 SYMBOL
+// _$E20
+// SYNTHETIC: GAMEMD 0x0071B6B0 SYMBOL
+// _$E23
+// SYNTHETIC: GAMEMD 0x0071B6E0 SYMBOL
+// _$E26
+// SYNTHETIC: GAMEMD 0x0071B710 SYMBOL
+// _$E29
+// SYNTHETIC: GAMEMD 0x0071B740 SYMBOL
+// _$E32
+// SYNTHETIC: GAMEMD 0x0071B750 SYMBOL
+// _$E35
+// SYNTHETIC: GAMEMD 0x0071B770 SYMBOL
+// _$E38
+// SYNTHETIC: GAMEMD 0x0071B790 SYMBOL
+// _$E41
 
 // FUNCTION: GAMEMD 0x0071B7B0
 TerrainClass::~TerrainClass(void)
@@ -104,7 +106,7 @@ ResultType TerrainClass::Take_Damage(int & damage, int distance, WarheadTypeClas
 				static int const _damage = 100;
 
 				new AnimClass(Combat_Anim(_damage, Rule->C4Warhead, Map[Get_Coord()].Land_Type(), Get_Coord()), Get_Coord(), 0, 1, ShapeFlags_Type(SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_ZGRAD), Get_Explosion_Z(Get_Coord()));
-				Map.DamageArea(Get_Coord(), _damage, NULL, Rule->C4Warhead, true, NULL);
+				Explosion_Damage(Get_Coord(), _damage, NULL, Rule->C4Warhead, true, NULL);
 				Chain_Reaction_Damage(Get_Cell());
 			} else if (IsOnFire) {
 				Shorten_Attached_Anims(this);
@@ -121,6 +123,8 @@ ResultType TerrainClass::Take_Damage(int & damage, int distance, WarheadTypeClas
 	return(res);
 }
 
+
+extern int const DAT_007F51F8 = 100;
 
 // FUNCTION: GAMEMD 0x0071BB90
 TerrainClass::TerrainClass(TerrainTypeClass const * type, Cell const & cell) :
@@ -625,14 +629,6 @@ Rect TerrainClass::Get_Render_Rect(void)
 }
 
 
-// FUNCTION: GAMEMD 0x0071D310
-HRESULT STDMETHODCALLTYPE TerrainClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_TerrainClass;
-	return(S_OK);
-}
-
 
 // FUNCTION: GAMEMD 0x0071D2F0
 int TerrainClass::Fetch_Object_Size(void) const
@@ -645,6 +641,14 @@ int TerrainClass::Fetch_Object_Size(void) const
 RTTIType TerrainClass::Fetch_RTTI(void) const
 {
 	return(RTTI_TERRAIN);
+}
+
+// FUNCTION: GAMEMD 0x0071D310
+HRESULT STDMETHODCALLTYPE TerrainClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_TerrainClass;
+	return(S_OK);
 }
 
 

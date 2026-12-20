@@ -72,7 +72,7 @@ class AbstractClass : public IPersistStream, public IRTTITypeInfo, public INotic
 		virtual int STDMETHODCALLTYPE Fetch_ID(void) const override;
 		virtual void STDMETHODCALLTYPE Create_ID(void) override;
 		virtual bool INoticeSink_Unknown(DWORD unknown, DWORD unknown2) override;
-		virtual void STDMETHODCALLTYPE INoticeSource_Unknown(void) override;
+		virtual void Set_Callback(INoticeSink * callback) override;
 
 		virtual void Init(void);
 		void BecomeUntargetable(void);
@@ -90,6 +90,8 @@ class AbstractClass : public IPersistStream, public IRTTITypeInfo, public INotic
 		virtual bool Is_Inactive(void) const;
 
 		bool Is_Techno(void) const { if (this == NULL) return(false); unsigned char flag = AbstractFlags & 1; return(flag != 0); }
+		bool Is_Object(void) const { if (this == NULL) return(false); unsigned char flag = (AbstractFlags >> 1) & 1; return(flag != 0); }
+		bool Is_Foot(void) const { if (this == NULL) return(false); unsigned char flag = (AbstractFlags >> 2) & 1; return(flag != 0); }
 
 		virtual Coord Center_Coord(void) const;
 		virtual Coord Destination_Coord(TechnoClass * docker = NULL) const;

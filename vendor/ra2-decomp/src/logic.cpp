@@ -46,37 +46,44 @@
 #include <math.h>
 #include "geometry.h"
 
+ULONG COMRefCount;
+
 // SYNTHETIC: GAMEMD 0x0055AD30 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x0055AD50 SYMBOL
-// _$E123
+// _$E9
 // SYNTHETIC: GAMEMD 0x0055AD80 SYMBOL
-// _$E126
+// _$E12
 // SYNTHETIC: GAMEMD 0x0055ADA0 SYMBOL
-// _$E129
+// _$E15
 // SYNTHETIC: GAMEMD 0x0055ADC0 SYMBOL
-// _$E132
+// _$E18
 // SYNTHETIC: GAMEMD 0x0055ADE0 SYMBOL
-// _$E135
+// _$E21
 // SYNTHETIC: GAMEMD 0x0055AE00 SYMBOL
-// _$E138
+// _$E24
 // SYNTHETIC: GAMEMD 0x0055AE20 SYMBOL
-// _$E141
+// _$E27
 // SYNTHETIC: GAMEMD 0x0055AE60 SYMBOL
-// _$E144
+// _$E30
 // SYNTHETIC: GAMEMD 0x0055AE90 SYMBOL
-// _$E147
+// _$E33
 // SYNTHETIC: GAMEMD 0x0055AEC0 SYMBOL
-// _$E150
+// _$E36
 // SYNTHETIC: GAMEMD 0x0055AEF0 SYMBOL
-// _$E153
+// _$E39
 // SYNTHETIC: GAMEMD 0x0055AF00 SYMBOL
-// _$E156
+// _$E42
 // SYNTHETIC: GAMEMD 0x0055AF20 SYMBOL
-// _$E159
+// _$E45
 
-namespace Detail { extern unsigned MinFrameRate; extern unsigned BufferZoneWidth; unsigned GetMinFrameRate(void); }
-namespace FPSCounter { extern unsigned CurrentFrameRate; extern bool ReducedEffects; }
+namespace Detail { unsigned MinFrameRate = 15; unsigned BufferZoneWidth = 5; unsigned GetMinFrameRate(void); }
+namespace FPSCounter {
+unsigned CurrentFrameRate;
+unsigned TotalFramesElapsed;
+unsigned TotalTimeElapsed;
+bool ReducedEffects;
+}
 
 // FUNCTION: GAMEMD 0x0055AF40
 void __fastcall Set_Frame_Rate_Limit(int value)
@@ -112,10 +119,10 @@ unsigned Detail::GetMinFrameRate(void)
 #include "kamikaze.h"
 #include "radsite.h"
 
-bool FUN_0053A110(void);
 bool FUN_0053A120(void);
-bool FUN_0053BAD0(void);
-bool FUN_0053B400(void);
+
+#include "lightstorm.h"
+#include "chronoscreen.h"
 
 // FUNCTION: GAMEMD 0x0055AFB0
 void LogicClass::AI(void)
@@ -176,9 +183,9 @@ void LogicClass::AI(void)
 	}
 
 	if (Scen->DesiredAmbientLight != Scen->CurrentAmbientLight && Rule->AmbientLightChangeRate != 0 && Scen->AmbientChangeTimer == 0) {
-		if (FUN_0053A110() || FUN_0053A120() || FUN_0053BAD0()) {
+		if (NukeFlash::IsFadingIn() || FUN_0053A120() || ChronoScreenEffect::Active()) {
 			Scen->AmbientChangeTimer = Scen->NukeAmbientChangeRate;
-		} else if (FUN_0053B400()) {
+		} else if (PsyDom::Active()) {
 			Scen->AmbientChangeTimer = Scen->DominatorAmbientChangeRate;
 		} else {
 			Scen->AmbientChangeTimer = TICKS_PER_MINUTE * Rule->AmbientLightChangeRate;
@@ -372,4 +379,5 @@ void LogicClass::Remove(ObjectClass * object)
 
 // TEMPLATE: GAMEMD 0x0055BB40
 // ??0?$VectorClass@PAVTeamClass@@@@QAE@HPBQAVTeamClass@@@Z
-template class VectorClass<TeamClass *>;
+
+unsigned FramesThisSecond=0;

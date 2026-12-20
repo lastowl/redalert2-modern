@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+
+int Channel_Version(void);
+#include "rect.h"
 #include "geometry.h"
 #include "modemhst.h"
 #include "_rules.h"
@@ -26,6 +29,7 @@
 #include "netshare.h"
 #include "nulldlg.h"
 #include "nullmgr.h"
+#include "odcombo.h"
 #include "ownrdraw.h"
 #include "rules.h"
 #include "scenario.h"
@@ -41,48 +45,49 @@
 #include <wchar.h>
 #include "stringtable.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
 // SYNTHETIC: GAMEMD 0x005B75D0 SYMBOL
-// _$E54
+// _$E2
 
 char * __fastcall FUN_007350C0(wchar_t const * text);
 wchar_t * __fastcall Narrow_To_Wide(char const * narrow);
-void __fastcall FUN_00694760(char * name, int type, bool a, bool b);
+bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bool show_progress);
 wchar_t * __fastcall wcstrim(wchar_t * buffer);
 extern char ModemRXString[];
-namespace Randomizer { extern Random2Class Global; }
+extern Random2Class NonCriticalRandomNumber;
 void __fastcall FUN_00735060(wchar_t * dest, char const * source, int limit);
 
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 
 // Initialisers of geometry.h constants.
 // SYNTHETIC: GAMEMD 0x005B75F0 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x005B7620 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x005B7640 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7620 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x005B7660 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7640 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x005B7680 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7660 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x005B76A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7680 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x005B76C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B76A0 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x005B7700 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B76C0 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x005B7730 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7700 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x005B7760 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7730 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x005B7790 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7760 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x005B77A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B7790 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x005B77C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x005B77A0 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x005B77C0 SYMBOL
+// _$E41
 
 ModemHost * _ModemHost;
 
@@ -96,7 +101,7 @@ bool ModemHost::Dialog(void)
 	DebugString("ModemHost.Dialog(enter)\n");
 
 	RC = -1;
-	_Dialog = OwnerDraw::Begin_Dialog(IDD_MODEM_HOST, Modem_Host_Dialog_Proc, 0);
+	_Dialog = UI::BeginDialog(IDD_MODEM_HOST, Modem_Host_Dialog_Proc, 0);
 
 	if (_Dialog != NULL) {
 		SetWindowLong(_Dialog, DWL_USER, (LONG)this);
@@ -329,16 +334,16 @@ void ModemHost::InitDialog(void)
 	handle = GetDlgItem(_Dialog, IDC_MODEM_YOURCOLOR);
 	if (handle) {
 		ComboBox_ResetContent(handle);
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_GOLD", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x197));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_RED", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x198));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_BLUE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x199));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_GREEN", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19a));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_ORANGE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19b));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_SKY_BLUE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19c));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_PURPLE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19d));
-		SendMessage(handle, 0x4c1, -1, (LPARAM)StringTable::LoadString("TXT_PINK", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19e));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_GOLD", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x197));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_RED", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x198));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_BLUE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x199));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_GREEN", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19a));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_ORANGE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19b));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_SKY_BLUE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19c));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_PURPLE", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19d));
+		OwnerDraw::Append_Wide_Combo_Item(handle, StringTable::LoadString("TXT_PINK", NULL, "D:\\ra2mdpost\\ModemHst.cpp", 0x19e));
 
-		for (int i = 0; i < ARRAY_SIZE(PlayerColorTable); i++) {
+		for (int i = 0; i < MAX_PLAYERS; i++) {
 			SendMessage(handle, OD_SETCOLOR, i, PlayerColorTable[i]);
 		}
 
@@ -461,7 +466,7 @@ void ModemHost::InitDialog(void)
 
 	VerNum.Init_Clipping();
 
-	srand(Randomizer::Global(1, 0x7fff));
+	srand(NonCriticalRandomNumber(1, 0x7fff));
 	Seed = rand();
 
 	Special.IsCaptureTheFlag = Rule->IsMPCaptureTheFlag;
@@ -530,7 +535,7 @@ bool ModemHost::ReadDialog(void)
 	handle = GetDlgItem(_Dialog, IDC_NAME);
 	if (handle) {
 		SendMessage(handle, 0x4b3, 0x14, (LPARAM)name);
-		OwnerDraw::WideToCharString(Session.Handle, name, -1);
+		::WideToCharString(Session.Handle, name, -1);
 	}
 	DebugString("Name: %ls\n", Session.Handle);
 
@@ -1213,7 +1218,7 @@ void ModemHost::SendGameOptions(void)
 	sendpacket.ScenarioInfo.CheatCheck = CheatCheck;
 	sendpacket.ScenarioInfo.ArtCheatCheck = ArtCheatCheck;
 	sendpacket.ScenarioInfo.AICheatCheck = AICheatCheck;
-	sendpacket.ScenarioInfo.BuildNumber = Build_Number();
+	sendpacket.ScenarioInfo.BuildNumber = Channel_Version();
 	sendpacket.ScenarioInfo.MinVersion = VerNum.Min_Version();
 	sendpacket.ScenarioInfo.MaxVersion = VerNum.Max_Version();
 	sendpacket.ScenarioInfo.Seed = Seed;
@@ -1432,7 +1437,7 @@ bool ModemHost::StartGame(bool load_game)
 
 			if (receivepacket.Command == SERIAL_REQ_SCENARIO) {
 				DebugString("About to call 'Send_Remote_File'.\n");
-				FUN_00694760(Scen->ScenarioName, GAME_MODEM, false, false);
+				Send_Remote_File(Scen->ScenarioName, GAME_MODEM, false, false);
 				break;
 			}
 		}

@@ -4,9 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_map.h"
 #include "geometry.h"
 #include "combat.h"
-#include "_map.h"
 #include "_rtti.h"
 #include "_rules.h"
 #include "_tactica.h"
@@ -45,33 +45,33 @@
 #include <windef.h>
 
 // SYNTHETIC: GAMEMD 0x00488F70 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x00488F90 SYMBOL
 // _$E2
+// SYNTHETIC: GAMEMD 0x00488F90 SYMBOL
+// _$E9
 // SYNTHETIC: GAMEMD 0x00488FC0 SYMBOL
-// _$E5
+// _$E12
 // SYNTHETIC: GAMEMD 0x00488FE0 SYMBOL
-// _$E8
+// _$E15
 // SYNTHETIC: GAMEMD 0x00489000 SYMBOL
-// _$E11
+// _$E18
 // SYNTHETIC: GAMEMD 0x00489020 SYMBOL
-// _$E14
+// _$E21
 // SYNTHETIC: GAMEMD 0x00489040 SYMBOL
-// _$E17
+// _$E24
 // SYNTHETIC: GAMEMD 0x00489060 SYMBOL
-// _$E20
+// _$E27
 // SYNTHETIC: GAMEMD 0x004890A0 SYMBOL
-// _$E23
+// _$E30
 // SYNTHETIC: GAMEMD 0x004890D0 SYMBOL
-// _$E26
+// _$E33
 // SYNTHETIC: GAMEMD 0x00489100 SYMBOL
-// _$E29
+// _$E36
 // SYNTHETIC: GAMEMD 0x00489130 SYMBOL
-// _$E32
+// _$E39
 // SYNTHETIC: GAMEMD 0x00489140 SYMBOL
-// _$E35
+// _$E42
 // SYNTHETIC: GAMEMD 0x00489160 SYMBOL
-// _$E38
+// _$E45
 
 // FUNCTION: GAMEMD 0x00489180
 int Modify_Damage(int damage, WarheadTypeClass const * warhead, ArmorType armor, int distance)
@@ -100,7 +100,6 @@ void Chain_Reaction_Damage(Cell const & cell)
 {
 }
 
-extern int const DAT_007ED3D0[];
 namespace Unsorted { extern Cell CellSpreadTable[]; }
 
 struct DamageGroup {
@@ -133,7 +132,7 @@ int __fastcall Explosion_Damage(
 		crush = true;
 	}
 
-	Cell cell = Cell(coord);
+	Cell cell = coord.As_Cell();
 	CellClass *cptr = &Map[cell];
 	bool isbridge = false;
 	bool hit = false;
@@ -144,8 +143,7 @@ int __fastcall Explosion_Damage(
 		close = false;
 	}
 
-	int cell_height = Map.Get_Height_GL(
-		Coord(cell.X * 256 + 128, cell.Y * 256 + 128, 0));
+	int cell_height = Map.Get_Height_GL(cell);
 
 	if (cell_height < coord.Z) {
 		AircraftTracker.FillCurrentVector(
@@ -184,7 +182,7 @@ int __fastcall Explosion_Damage(
 
 	int rings = (int)(warhead->SpreadFactor + 0.99);
 
-	for (int m = 0; m < DAT_007ED3D0[rings]; m++) {
+	for (int m = 0; m < MapClass::RadiusCount[rings]; m++) {
 		Cell tcell = cell + Unsorted::CellSpreadTable[m];
 		cptr = &Map[tcell];
 
@@ -331,8 +329,7 @@ int __fastcall Explosion_Damage(
 								(float)(scoord.Z - tcoord.Z));
 
 							dir = dir.Normalize() * 10.0f;
-							tcoord += Coord(
-								(int)dir.X, (int)dir.Y, (int)dir.Z);
+							tcoord += Coord(dir.X, dir.Y, dir.Z);
 
 							techno->vt_entry_3D8(
 								tcoord, (float)force, false);
@@ -729,7 +726,6 @@ double Get_Floater_Gravity(void)
 // ?Clear@?$DynamicVectorClass@PAUDamageGroup@@@@UAEXXZ
 // TEMPLATE: GAMEMD 0x0048AD40
 // ?ID@?$DynamicVectorClass@PAUDamageGroup@@@@UAEHPBQAUDamageGroup@@@Z
-template class DynamicVectorClass<DamageGroup *>;
 
 // TEMPLATE: GAMEMD 0x0048AD60
 // ?GetItem@?$VectorClass@PAUDamageGroup@@@@UBEPAUDamageGroup@@H@Z
@@ -754,4 +750,3 @@ template class DynamicVectorClass<DamageGroup *>;
 // ??_G?$DynamicVectorClass@PAUDamageGroup@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x0048B070
 // ??0?$VectorClass@PAUDamageGroup@@@@QAE@HPBQAUDamageGroup@@@Z
-template class VectorClass<DamageGroup *>;

@@ -154,8 +154,12 @@ HWND main_window() { return main_hwnd; }
 // recomputes the mouse's confining rectangle (Windows_Procedure 0x007375A0,
 // WWMouseClass::Calc_Confining_Rect 0x00771C50). Without it the mouse stayed
 // clamped to the 800x600 window the game created (Scout1115, M13).
+// The SDL host's own mode change (platform/sdl/host.cpp): it drops a present still pending from the
+// old surface, whose pixels the change has just freed (Scout1250). Weak: other hosts do not need it.
+extern "C" __attribute__((weak)) void ra2_sdl_host_mode_changed(void) {}
 void display_mode_changed(int width, int height)
 {
+    ra2_sdl_host_mode_changed();
     screen_width = width;
     screen_height = height;
     Window *w = win(main_hwnd);

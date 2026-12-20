@@ -6,6 +6,8 @@
 #define INCLUDE_COM
 #include "always.h"
 #include "geometry.h"
+#include "object.h"
+#include "globals.h"
 #include "animtype.h"
 #include "_mixfile.h"
 #include "_rules.h"
@@ -14,7 +16,6 @@
 #include "data.h"
 #include "dbgprint.h"
 #include "findmake.h"
-#include "globals.h"
 #include "incdec.h"
 #include "mixfile.h"
 #include "overtype.h"
@@ -55,9 +56,6 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x00427510 SYMBOL
 // _$E41
-
-extern char DAT_00889F64[];
-namespace Unsorted { extern bool ArmageddonMode; }
 
 #include "filesystem.h"
 
@@ -208,7 +206,7 @@ void AnimTypeClass::Init_Theater(TheaterType theater)
 {
 	char fullname[_MAX_FNAME+_MAX_EXT];
 
-	if (Unsorted::ArmageddonMode || theater != LastTheater) {
+	if (Debug_Map || theater != LastTheater) {
 		if (IsTheater && !DemandLoad) {
 			if (ImageData != NULL && ImageAllocated) {
 				delete (ShapeSet *)ImageData;
@@ -268,7 +266,7 @@ void AnimTypeClass::Load_Image(TheaterType theater)
 // FUNCTION: GAMEMD 0x00427C90
 char const * AnimTypeClass::Name_From(AnimType anim)
 {
-	if ((unsigned)anim > (unsigned)AnimTypes.Count()) return(DAT_00889F64);
+	if ((unsigned)anim > (unsigned)AnimTypes.Count()) return("");
 
 	return(AnimTypes[anim]->IniName);
 }

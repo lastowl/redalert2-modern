@@ -4,8 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "capmgr.h"
+#include "geometry.h"
 #include "_rules.h"
 #include "anim.h"
 #include "animtype.h"
@@ -22,7 +22,7 @@
 #include "voc.h"
 #include "ccrand.h"
 
-extern SideType FUN_006A46D0(char const * name);
+#include "side.h"
 extern "C" const CLSID CLSID_CaptureManagerClass;
 
 // SYNTHETIC: GAMEMD 0x00471540 SYMBOL
@@ -52,11 +52,11 @@ extern "C" const CLSID CLSID_CaptureManagerClass;
 // SYNTHETIC: GAMEMD 0x00471710 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00471730 SYMBOL
-// _$E47
+// _$E46
 // SYNTHETIC: GAMEMD 0x00471750 SYMBOL
-// _$E92
+// _$E86
 // SYNTHETIC: GAMEMD 0x00471790 SYMBOL
-// _$E90
+// _$E84
 DynamicVectorClass<CaptureManagerClass *> CaptureManagerArray;
 
 #include "swizzle.h"
@@ -102,39 +102,6 @@ CaptureManagerClass::~CaptureManagerClass(void)
 	CaptureManagerArray.Delete(this);
 }
 
-// FUNCTION: GAMEMD 0x00471C90
-bool CaptureManagerClass::CanCapture(TechnoClass * techno)
-{
-	if (techno == NULL) {
-		return false;
-	}
-	if (techno->Owner_HouseClass() == Owner->Owner_HouseClass()) {
-		return false;
-	}
-	if (techno->Techno_Type_Class()->ImmuneToPsionics) {
-		return false;
-	}
-	if (techno->BunkerLinkedItem != NULL && techno->RTTI == RTTI_UNIT) {
-		return false;
-	}
-	if (techno->IsMindControlled()) {
-		return false;
-	}
-	if (techno->MindControlledByHouse != NULL) {
-		return false;
-	}
-	if (techno->IsIronCurtained()) {
-		return false;
-	}
-	if (InfiniteMindControl || ControlNodes.Count() < MaxControlNodes || MaxControlNodes == 1) {
-		if (techno->CurrentMission == MISSION_DECONSTRUCTION || techno->CurrentMission == MISSION_CONSTRUCTION) {
-			return false;
-		}
-		return true;
-	}
-	return false;
-}
-
 // FUNCTION: GAMEMD 0x00471A50
 void CaptureManagerClass::HandleOverload(void)
 {
@@ -173,6 +140,39 @@ void CaptureManagerClass::HandleOverload(void)
 	} else {
 		OverloadDeathSoundPlayed = false;
 	}
+}
+
+// FUNCTION: GAMEMD 0x00471C90
+bool CaptureManagerClass::CanCapture(TechnoClass * techno)
+{
+	if (techno == NULL) {
+		return false;
+	}
+	if (techno->Owner_HouseClass() == Owner->Owner_HouseClass()) {
+		return false;
+	}
+	if (techno->Techno_Type_Class()->ImmuneToPsionics) {
+		return false;
+	}
+	if (techno->BunkerLinkedItem != NULL && techno->RTTI == RTTI_UNIT) {
+		return false;
+	}
+	if (techno->IsMindControlled()) {
+		return false;
+	}
+	if (techno->MindControlledByHouse != NULL) {
+		return false;
+	}
+	if (techno->IsIronCurtained()) {
+		return false;
+	}
+	if (InfiniteMindControl || ControlNodes.Count() < MaxControlNodes || MaxControlNodes == 1) {
+		if (techno->CurrentMission == MISSION_DECONSTRUCTION || techno->CurrentMission == MISSION_CONSTRUCTION) {
+			return false;
+		}
+		return true;
+	}
+	return false;
 }
 
 // FUNCTION: GAMEMD 0x00471D40
@@ -351,7 +351,7 @@ HouseClass * CaptureManagerClass::GetOriginalOwner(TechnoClass * techno) const
 bool CaptureManagerClass::FUN_00472330(TechnoClass * techno)
 {
 	int count = Houses.Count();
-	SideType side = FUN_006A46D0("Civilian");
+	SideType side = SideClass::From_Name("Civilian");
 	HouseClass * civilian = NULL;
 	for (int i = 0; i < count; i++) {
 		if (Houses[i]->Class->Side == side) {
@@ -374,9 +374,14 @@ bool CaptureManagerClass::FUN_00472330(TechnoClass * techno)
 #include "foot.h"
 #include "team.h"
 #include "teamtype.h"
-void __cdecl FUN_004068E0(char const * format, ...);
-extern char const * DAT_0081B528[];
-extern char const * DAT_0081B538[];
+#include "dbgprint.h"
+char const * DAT_0081B528[4] = {
+	"Low on Money", "Low on Power", "Unit is Wounded", "Nothing Special",
+};
+char const * DAT_0081B538[6] = {
+	"<Don't care>", "Add To Team", "Put in Grinder", "Put in Bio Reactor",
+	"Go to Hunt", "Do Nothing",
+};
 
 // FUNCTION: GAMEMD 0x004723B0
 void CaptureManagerClass::DecideUnitFate(TechnoClass * techno)
@@ -433,13 +438,13 @@ void CaptureManagerClass::DecideUnitFate(TechnoClass * techno)
 		decision++;
 		sum += list->GetItem(i++);
 	}
-	FUN_004068E0("AICapture: I think (%s) so I roll a %d and decide (%s) with a %s.\n", DAT_0081B528[reason], roll, DAT_0081B538[decision], techno->Techno_Type_Class()->Full_Name());
+	DebugString("AICapture: I think (%s) so I roll a %d and decide (%s) with a %s.\n", DAT_0081B528[reason], roll, DAT_0081B538[decision], techno->Techno_Type_Class()->Full_Name());
 
 	if (Owner != NULL && (Owner->AbstractFlags & 4) && ((FootClass *)Owner)->Team != NULL) {
 		int forced = ((FootClass *)Owner)->Team->Class->MindControlDecision;
 		if (forced != 0) {
 			decision = forced;
-			FUN_004068E0("AICapture: Capturer's Team overrides with (%s).\n", DAT_0081B538[forced]);
+			DebugString("AICapture: Capturer's Team overrides with (%s).\n", DAT_0081B538[forced]);
 		}
 	}
 
@@ -459,7 +464,7 @@ void CaptureManagerClass::DecideUnitFate(TechnoClass * techno)
 	if (result) {
 		return;
 	}
-	FUN_004068E0("AICapture: Naw, let's put him in hunt.\n");
+	DebugString("AICapture: Naw, let's put him in hunt.\n");
 	techno->QueueMission(MISSION_HUNT, false);
 }
 
@@ -589,7 +594,6 @@ RTTIType CaptureManagerClass::Fetch_RTTI(void) const
 
 // TEMPLATE: GAMEMD 0x00472A80
 // ?Clear@?$DynamicVectorClass@PAUControlNode@@@@UAEXXZ
-template class DynamicVectorClass<ControlNode *>;
 
 // TEMPLATE: GAMEMD 0x00472AB0
 // ?ID@?$DynamicVectorClass@PAUControlNode@@@@UAEHPBQAUControlNode@@@Z
@@ -599,7 +603,6 @@ template class DynamicVectorClass<ControlNode *>;
 
 // TEMPLATE: GAMEMD 0x00472AE0
 // ?Clear@?$DynamicVectorClass@PAVCaptureManagerClass@@@@UAEXXZ
-template class DynamicVectorClass<CaptureManagerClass *>;
 
 // TEMPLATE: GAMEMD 0x00472B10
 // ?ID@?$DynamicVectorClass@PAVCaptureManagerClass@@@@UAEHPBQAVCaptureManagerClass@@@Z
@@ -663,4 +666,3 @@ template class DynamicVectorClass<CaptureManagerClass *>;
 
 // TEMPLATE: GAMEMD 0x00473140
 // ??0?$VectorClass@PAUControlNode@@@@QAE@HPBQAUControlNode@@@Z
-template class VectorClass<ControlNode *>;

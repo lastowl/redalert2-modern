@@ -5,6 +5,8 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
+#include "ftimer.h"
 #include "geometry.h"
 #include "rect.h"
 #include "particle.h"
@@ -22,7 +24,6 @@
 #include "convert.h"
 #include "draw.h"
 #include "dsurface.h"
-#include "globals.h"
 #include "goptions.h"
 #include "house.h"
 #include "houstype.h"
@@ -44,7 +45,7 @@
 #include "zbuffer.h"
 #include "draw.hh"
 
-namespace Unsorted { extern int CurrentFrame; extern bool ArmageddonMode; }
+namespace Unsorted { }
 namespace FPSCounter { extern unsigned CurrentFrameRate; }
 namespace Detail { unsigned GetMinFrameRate(void); }
 
@@ -55,45 +56,33 @@ LEPTON ParticleClass::GasWindY[FACING_COUNT] = { -2, -2, 0, 2, 2, 2, 0, -2 };
 
 // SYNTHETIC: GAMEMD 0x0062B3D0 SYMBOL
 // _$E2
-
 // SYNTHETIC: GAMEMD 0x0062B400 SYMBOL
 // _$E5
-
 // SYNTHETIC: GAMEMD 0x0062B420 SYMBOL
 // _$E8
-
 // SYNTHETIC: GAMEMD 0x0062B440 SYMBOL
 // _$E11
-
 // SYNTHETIC: GAMEMD 0x0062B460 SYMBOL
 // _$E14
-
 // SYNTHETIC: GAMEMD 0x0062B480 SYMBOL
 // _$E17
-
 // SYNTHETIC: GAMEMD 0x0062B4A0 SYMBOL
 // _$E20
-
 // SYNTHETIC: GAMEMD 0x0062B4E0 SYMBOL
 // _$E23
-
 // SYNTHETIC: GAMEMD 0x0062B510 SYMBOL
 // _$E26
-
 // SYNTHETIC: GAMEMD 0x0062B540 SYMBOL
 // _$E29
-
 // SYNTHETIC: GAMEMD 0x0062B570 SYMBOL
 // _$E32
-
 // SYNTHETIC: GAMEMD 0x0062B580 SYMBOL
 // _$E35
-
 // SYNTHETIC: GAMEMD 0x0062B5A0 SYMBOL
 // _$E38
-
 // SYNTHETIC: GAMEMD 0x0062B5C0 SYMBOL
 // _$E41
+extern int const DAT_007EF910 = 50;
 
 // FUNCTION: GAMEMD 0x0062B5E0
 ParticleClass::ParticleClass(ParticleTypeClass const * type, Coord const & origin, Coord const & target, ParticleSystemClass * partsys) :
@@ -213,6 +202,80 @@ ParticleClass::~ParticleClass(void)
 	Particles.Delete(this);
 }
 
+#include "builtype.h"
+#include "_voxel.h"
+
+#include "ballistic.h"
+
+static inline Point2D Particle_Drift_Displacement(void)
+{
+	int dx = 0;
+	int dy = 0;
+	if ((abs(Scen->RandomNumber()) & 1) == 0) {
+		dx = abs(Scen->RandomNumber()) % 3 - 1;
+	} else {
+		dy = abs(Scen->RandomNumber()) % 3 - 1;
+	}
+	return Point2D(dx, dy);
+}
+
+// FUNCTION: GAMEMD 0x0062BD50
+void ParticleClass::Gas_Behavior_AI(void)
+{
+	if ((Frame & 1) == 0) {
+		Coord coord = Get_Coord();
+		if ((abs(Scen->RandomNumber()) & 7) == 0) {
+			GasDrift += Particle_Drift_Displacement();
+			if (GasDrift.X < -2) GasDrift.X = -2;
+			else if (GasDrift.X > 2) GasDrift.X = 2;
+			if (GasDrift.Y < -2) GasDrift.Y = -2;
+			else if (GasDrift.Y > 2) GasDrift.Y = 2;
+		}
+
+		Vector3 position(coord.X, coord.Y, coord.Z);
+		Vector3 &velocity = GasVelocity;
+		velocity = Vector3(0, 0, -2);
+		Ballistic_Move(position, velocity, Rule->Gravity, 1.0, 0.0);
+
+		if (Get_Height_AGL() > 5 && (Frame % 2) == 0) {
+			GasDrift.Z = MAX(-5, GasDrift.Z - 1);
+		} else {
+			GasDrift.Z = MAX(GasDrift.Z, 0);
+		}
+	}
+
+	RemainingDC--;
+
+	if (RemainingDC == 0 && Class->Damage) {
+		RemainingDC = Class->MaxDC;
+		ObjectClass *occupier = Map[Get_Coord()].Cell_Occupier();
+		while (occupier) {
+			Coord delta = Get_Coord() - occupier->Get_Coord();
+			ObjectClass *next = occupier->Next;
+			int distance = abs(delta.X) + abs(delta.Y);
+			if (occupier->IsActive) {
+				if (occupier->Strength > 0) {
+					HouseClass * owner_house = System ? System->OwnerHouse : NULL;
+					int damage = Class->Damage;
+					occupier->Take_Damage(damage, TacticalMap->Z_Lepton_To_Pixel(distance), Class->Warhead, NULL, false, false, owner_house);
+				}
+			}
+			occupier = next;
+		}
+	}
+
+	if ((Fetch_ID() + (Class->MaxEC - RemainingEC)) % ((Fetch_ID() & 1) + Class->StateAIAdvance) == 0) {
+		StateAI++;
+	}
+	if (StateAI == Class->EndStateAI) {
+		if (Class->DeleteOnStateLimit) {
+			IsToDie = true;
+			return;
+		}
+		StateAI = 0;
+	}
+}
+
 // FUNCTION: GAMEMD 0x0062C3A0
 void ParticleClass::Railgun_Behavior_AI(void)
 {
@@ -234,22 +297,10 @@ void ParticleClass::Railgun_Behavior_AI(void)
 	}
 }
 
-static inline Point2D Particle_Drift_Displacement(void)
-{
-	int dx = 0;
-	int dy = 0;
-	if ((abs(Scen->RandomNumber()) & 1) == 0) {
-		dx = abs(Scen->RandomNumber()) % 3 - 1;
-	} else {
-		dy = abs(Scen->RandomNumber()) % 3 - 1;
-	}
-	return Point2D(dx, dy);
-}
-
 // FUNCTION: GAMEMD 0x0062C540
 void ParticleClass::Smoke_Behavior_AI(void)
 {
-	if (Unsorted::CurrentFrame & 1) {
+	if (::Frame & 1) {
 		if ((abs(Scen->RandomNumber()) & 3) == 0) {
 			GasDrift += Particle_Drift_Displacement();
 			if (GasDrift.X < -5) {
@@ -276,6 +327,29 @@ void ParticleClass::Smoke_Behavior_AI(void)
 	}
 	if (Speed > 3.0) {
 		Speed = Speed - Class->Deacc;
+	}
+}
+
+// FUNCTION: GAMEMD 0x0062C6E0
+void ParticleClass::Spark_Behavior_AI(void)
+{
+	Coord coord = PositionCoord;
+	MovementDirection.Z -= Rule->Gravity;
+	Vector3 velocity(MovementDirection.X, MovementDirection.Y, MovementDirection.Z);
+	Vector3 position(coord.X, coord.Y, coord.Z);
+	if (Ballistic_Move(position, velocity, Rule->Gravity, 1.0, 0.0)) {
+		IsToDie = true;
+	}
+
+	Set_Coord(Coord(position.X, position.Y, position.Z));
+	ColorAccum += Class->ColorSpeed + Random_Double(0.0, 0.05);
+	if (ColorAccum > 1.0) {
+		if (ColorIndex < Class->ColorList.Count() - 2) {
+			ColorIndex++;
+			ColorAccum = 0;
+		} else {
+			ColorAccum = 1.0;
+		}
 	}
 }
 
@@ -364,7 +438,7 @@ void ParticleClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 		return;
 	}
 	if (Options.DetailLevel != 0 || Class->BehavesLike != BEHAVIOR_SMOKE && Class->BehavesLike != BEHAVIOR_SPARK) {
-		if (Unsorted::ArmageddonMode || MainWindow == 0 || !Scen->Special.IsFogOfWar || !Map.Is_Fogged((Coord const &)PositionCoord)) {
+		if (Debug_Map || MainWindow == 0 || !Scen->Special.IsFogOfWar || !Map.Is_Fogged((Coord const &)PositionCoord)) {
 
 			if (Class->BehavesLike != BEHAVIOR_SPARK && Class->BehavesLike != BEHAVIOR_RAILGUN) {
 				int height_offset = -15 - TacticalMap->Z_Lepton_To_Pixel(Height);
@@ -422,11 +496,11 @@ void ParticleClass::Smoke_Motion_AI(void)
 {
 	Coord coord = Get_Coord();
 
-	if (Class->WindEffect > 0 && (Unsorted::CurrentFrame % (10 / Class->WindEffect)) == 0) {
+	if (Class->WindEffect > 0 && (::Frame % (10 / Class->WindEffect)) == 0) {
 		coord += Coord(SmokeWindX[Rule->WindDirection], SmokeWindY[Rule->WindDirection]);
 	}
 
-	if ((unsigned)Unsorted::CurrentFrame % 2 != 0) {
+	if ((unsigned)::Frame % 2 != 0) {
 
 		coord.X += GasVelocity.X;
 		coord.Y += GasVelocity.Y;
@@ -450,7 +524,7 @@ void ParticleClass::Smoke_Motion_AI(void)
 // FUNCTION: GAMEMD 0x0062D3F0
 void ParticleClass::Gas_Motion_AI(void)
 {
-	static const double _level_scale = 2.5;
+	const double _level_scale = 2.5;
 
 	Coord coord = PositionCoord;
 	Coord previous_coord = coord;
@@ -533,8 +607,7 @@ Cell const * ParticleClass::Occupy_List(bool placement) const
 }
 
 // SYNTHETIC: GAMEMD 0x0062D760 SYMBOL
-// _$E156
-
+// _$E149
 // FUNCTION: GAMEMD 0x0062D770
 LayerType ParticleClass::In_Which_Layer(void) const
 {
@@ -634,88 +707,3 @@ ObjectTypeClass const * ParticleClass::Class_Of(void) const
 
 // SYNTHETIC: GAMEMD 0x0062D9A0
 // ??_GParticleClass@@UAEPAXI@Z
-
-#include "builtype.h"
-#include "_voxel.h"
-
-#include "ballistic.h"
-
-// FUNCTION: GAMEMD 0x0062BD50
-void ParticleClass::Gas_Behavior_AI(void)
-{
-	if ((Frame & 1) == 0) {
-		Coord coord = Get_Coord();
-		if ((abs(Scen->RandomNumber()) & 7) == 0) {
-			GasDrift += Particle_Drift_Displacement();
-			if (GasDrift.X < -2) GasDrift.X = -2;
-			else if (GasDrift.X > 2) GasDrift.X = 2;
-			if (GasDrift.Y < -2) GasDrift.Y = -2;
-			else if (GasDrift.Y > 2) GasDrift.Y = 2;
-		}
-
-		Vector3 position(coord.X, coord.Y, coord.Z);
-		Vector3 &velocity = GasVelocity;
-		velocity = Vector3(0, 0, -2);
-		Ballistic_Move(position, velocity, Rule->Gravity, 1.0, 0.0);
-
-		if (Get_Height_AGL() > 5 && (Frame % 2) == 0) {
-			GasDrift.Z = (-5 > GasDrift.Z - 1) ? -5 : GasDrift.Z - 1;
-		} else {
-			GasDrift.Z = (GasDrift.Z > 0) ? GasDrift.Z : 0;
-		}
-	}
-
-	RemainingDC--;
-
-	if (RemainingDC == 0 && Class->Damage) {
-		RemainingDC = Class->MaxDC;
-		ObjectClass *occupier = Map[Get_Coord()].Cell_Occupier();
-		while (occupier) {
-			Coord delta = Get_Coord() - occupier->Get_Coord();
-			ObjectClass *next = occupier->Next;
-			int distance = abs(delta.X) + abs(delta.Y);
-			if (occupier->IsActive) {
-				if (occupier->Strength > 0) {
-					HouseClass * owner_house = System ? System->OwnerHouse : NULL;
-					int damage = Class->Damage;
-					occupier->Take_Damage(damage, TacticalMap->Z_Lepton_To_Pixel(distance), Class->Warhead, NULL, false, false, owner_house);
-				}
-			}
-			occupier = next;
-		}
-	}
-
-	if ((Fetch_ID() + (Class->MaxEC - RemainingEC)) % ((Fetch_ID() & 1) + Class->StateAIAdvance) == 0) {
-		StateAI++;
-	}
-	if (StateAI == Class->EndStateAI) {
-		if (Class->DeleteOnStateLimit) {
-			IsToDie = true;
-			return;
-		}
-		StateAI = 0;
-	}
-}
-
-// FUNCTION: GAMEMD 0x0062C6E0
-void ParticleClass::Spark_Behavior_AI(void)
-{
-	Coord coord = PositionCoord;
-	MovementDirection.Z -= Rule->Gravity;
-	Vector3 velocity(MovementDirection.X, MovementDirection.Y, MovementDirection.Z);
-	Vector3 position(coord.X, coord.Y, coord.Z);
-	if (Ballistic_Move(position, velocity, Rule->Gravity, 1.0, 0.0)) {
-		IsToDie = true;
-	}
-
-	Set_Coord(Coord(position.X, position.Y, position.Z));
-	ColorAccum += Class->ColorSpeed + Random_Double(0.0, 0.05);
-	if (ColorAccum > 1.0) {
-		if (ColorIndex < Class->ColorList.Count() - 2) {
-			ColorIndex++;
-			ColorAccum = 0;
-		} else {
-			ColorAccum = 1.0;
-		}
-	}
-}

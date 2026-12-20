@@ -4,11 +4,13 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "session.h"
 #include "geometry.h"
 #include "rect.h"
 #include <math.h>
 #include "dbgprint.h"
 #include "webbrowser.h"
+#include <atlbase.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
@@ -16,54 +18,92 @@
 #include "rcptr.h"
 #include "playerprofile.h"
 #include "wolopt.h"
-#include "session.h"
 
-bool __fastcall FUN_00551630(const char *url);
+class WebBrowser : public IWOLBrowserEvent
+{
+	public:
+		WebBrowser(void);
+		virtual ~WebBrowser(void);
+
+		bool Init(HWND window, RECT *rect);
+		void Show(void);
+		void Hide(void);
+		bool Show_Page(char *page);
+		bool Get_Page_URL(const char *page, char *url, int size);
+		bool Get_HTML_Path(char *path, int size);
+
+		virtual HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject);
+		virtual ULONG STDMETHODCALLTYPE AddRef(void);
+		virtual ULONG STDMETHODCALLTYPE Release(void);
+
+		virtual HRESULT STDMETHODCALLTYPE OnScriptQuit(void);
+		virtual HRESULT STDMETHODCALLTYPE OnBeforeNavigate(const wchar_t *url, const wchar_t *targetFrame);
+		virtual HRESULT STDMETHODCALLTYPE OnDocumentComplete(const wchar_t *url, BOOL isTopFrame);
+		virtual HRESULT STDMETHODCALLTYPE OnDownloadBegin(void);
+		virtual HRESULT STDMETHODCALLTYPE OnProgressChange(LONG progress, LONG progressMax);
+		virtual HRESULT STDMETHODCALLTYPE OnDownloadComplete(void);
+		virtual HRESULT STDMETHODCALLTYPE OnNavigateComplete(const wchar_t *url);
+		virtual HRESULT STDMETHODCALLTYPE OnStatusTextChange(const wchar_t *statusText);
+		virtual HRESULT STDMETHODCALLTYPE OnTitleChange(const wchar_t *title);
+		virtual HRESULT STDMETHODCALLTYPE OnNewWindow(void);
+		virtual HRESULT STDMETHODCALLTYPE OnShowMessage(const wchar_t *text, const wchar_t *caption, ULONG type, LONG *result);
+		virtual HRESULT STDMETHODCALLTYPE OnFailedPageCertification(void);
+		virtual HRESULT STDMETHODCALLTYPE OnErrorMsg(const wchar_t *error);
+		virtual HRESULT STDMETHODCALLTYPE OnRegisterLogin(const wchar_t *nick, const wchar_t *pass);
+
+		ULONG RefCount;
+		ATL::CComPtr<IWOLBrowser> Browser;
+		wchar_t PendingURL[512];
+		bool Visible;
+		HWND Window;
+};
+
+bool __fastcall ViewHTML(const char *url);
 rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name);
 int __fastcall StoreLogin(char const * login, char const * password, bool plain, int locale);
 void __fastcall FUN_00606740(HWND dialog, bool value);
 extern Wstring g_NickName;
 extern Wstring g_LoginPassword;
-extern WebBrowser *DAT_00B72D0C;
+WebBrowser *DAT_00B72D0C;
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
 namespace OwnerDraw { void __fastcall UpdateControlPosition(HWND dialog, LPARAM lparam); }
 
 // SYNTHETIC: GAMEMD 0x00773240 SYMBOL
-// _$E41
+// _$E9
 // SYNTHETIC: GAMEMD 0x00773260 SYMBOL
-// _$E2
+// _$E13
 // SYNTHETIC: GAMEMD 0x00773290 SYMBOL
-// _$E5
+// _$E16
 // SYNTHETIC: GAMEMD 0x007732B0 SYMBOL
-// _$E8
+// _$E19
 // SYNTHETIC: GAMEMD 0x007732D0 SYMBOL
-// _$E11
+// _$E22
 // SYNTHETIC: GAMEMD 0x007732F0 SYMBOL
-// _$E14
+// _$E25
 // SYNTHETIC: GAMEMD 0x00773310 SYMBOL
-// _$E17
+// _$E28
 // SYNTHETIC: GAMEMD 0x00773330 SYMBOL
-// _$E20
+// _$E31
 // SYNTHETIC: GAMEMD 0x00773370 SYMBOL
-// _$E23
+// _$E34
 // SYNTHETIC: GAMEMD 0x007733A0 SYMBOL
-// _$E26
+// _$E37
 // SYNTHETIC: GAMEMD 0x007733D0 SYMBOL
-// _$E29
+// _$E40
 // SYNTHETIC: GAMEMD 0x00773400 SYMBOL
-// _$E32
+// _$E43
 // SYNTHETIC: GAMEMD 0x00773410 SYMBOL
-// _$E35
+// _$E46
 
 
 // SYNTHETIC: GAMEMD 0x00773430 SYMBOL
-// _$E38
+// _$E49
 
 // FUNCTION: GAMEMD 0x00773450
 WebBrowser * __fastcall Create_Web_Browser(HWND window, RECT *rect)
@@ -138,7 +178,7 @@ bool WebBrowser::Show_Page(char *page)
 				}
 			}
 		} else {
-			return FUN_00551630(url);
+			return ViewHTML(url);
 		}
 	}
 	return false;
@@ -249,13 +289,11 @@ HRESULT STDMETHODCALLTYPE WebBrowser::OnBeforeNavigate(const wchar_t *, const wc
 	return S_OK;
 }
 
-extern wchar_t DAT_008496B8[];
-
 // FUNCTION: GAMEMD 0x00773B10
 HRESULT STDMETHODCALLTYPE WebBrowser::OnDocumentComplete(const wchar_t *, BOOL isTopFrame)
 {
 	if (isTopFrame) {
-		Browser->Navigate(PendingURL, 0, DAT_008496B8);
+		Browser->Navigate(PendingURL, 0, L"Main");
 	}
 	return S_OK;
 }
@@ -386,7 +424,7 @@ void __fastcall Do_Web_Page_Dialog(const char *page)
 	int quit = 0;
 	SetWindowLong(dialog, 8, (LONG)&quit);
 	FUN_00606740(dialog, true);
-	UI::FocusOnWindow(dialog);
+	OwnerDraw::Display_Dialog(dialog);
 
 	RECT client;
 	GetClientRect(dialog, &client);

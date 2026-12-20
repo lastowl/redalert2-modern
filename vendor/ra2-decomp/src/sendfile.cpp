@@ -23,34 +23,36 @@
 #include "stringtable.h"
 
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
 // SYNTHETIC: GAMEMD 0x00693940 SYMBOL
 // _$E22
 // SYNTHETIC: GAMEMD 0x00693960 SYMBOL
-// _$E45
+// _$E26
 // SYNTHETIC: GAMEMD 0x00693990 SYMBOL
-// _$E48
+// _$E29
 // SYNTHETIC: GAMEMD 0x006939B0 SYMBOL
-// _$E51
+// _$E32
 // SYNTHETIC: GAMEMD 0x006939D0 SYMBOL
-// _$E54
+// _$E35
 // SYNTHETIC: GAMEMD 0x006939F0 SYMBOL
-// _$E57
+// _$E38
 // SYNTHETIC: GAMEMD 0x00693A10 SYMBOL
-// _$E60
+// _$E41
 // SYNTHETIC: GAMEMD 0x00693A30 SYMBOL
-// _$E63
+// _$E44
 // SYNTHETIC: GAMEMD 0x00693A70 SYMBOL
-// _$E66
+// _$E47
 // SYNTHETIC: GAMEMD 0x00693AA0 SYMBOL
-// _$E69
+// _$E50
 // SYNTHETIC: GAMEMD 0x00693AD0 SYMBOL
-// _$E72
+// _$E53
 // SYNTHETIC: GAMEMD 0x00693B00 SYMBOL
-// _$E75
+// _$E56
 // SYNTHETIC: GAMEMD 0x00693B10 SYMBOL
-// _$E78
+// _$E59
 // SYNTHETIC: GAMEMD 0x00693B30 SYMBOL
-// _$E81
+// _$E62
 
 // FUNCTION: GAMEMD 0x00693B50
 int Send_Timeout_For_Type(int type)
@@ -70,16 +72,13 @@ int Send_Timeout_For_Type(int type)
 	return t;
 }
 
-void __cdecl FUN_004068E0(char const * format, ...);
+#include "dbgprint.h"
 User * Get_Channel_Host(void);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 char * __fastcall FUN_007350C0(wchar_t const * text);
 wchar_t * __fastcall Narrow_To_Wide(char const * text);
 bool Receive_Remote_File(char * file_name, unsigned int file_length, int gametype, bool show_progress);
 
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 
 // FUNCTION: GAMEMD 0x00693B70
 bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
@@ -95,11 +94,11 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 
 	IPXAddressClass sender_address;
 
-	FUN_004068E0("Getting file from host\n");
+	DebugString("Getting file from host\n");
 
 	CDTimerClass<SystemTimerClass> response_timer;
 
-	FUN_004068E0("Requesting file download\n");
+	DebugString("Requesting file download\n");
 
 	response_timer = 0xE10;
 
@@ -113,7 +112,7 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 	} else {
 		memset((void *)&net_send_packet, 0, sizeof(net_send_packet));
 		net_send_packet.Command = NET_REQ_SCENARIO;
-		OwnerDraw::WideToCharString(net_send_packet.Name, Session.Players[0]->Name, -1);
+		::WideToCharString(net_send_packet.Name, Session.Players[0]->Name, -1);
 		if (Session.Type == GAME_IPX) {
 			Ipx.Send_Global_Message(&net_send_packet, sizeof(net_send_packet), 1, &Session.HostAddress);
 		} else {
@@ -128,7 +127,7 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 	}
 
 	if (!response_timer) {
-		FUN_004068E0("Timeout waiting for REQ_SCENARIO packet send\n");
+		DebugString("Timeout waiting for REQ_SCENARIO packet send\n");
 		return(false);
 	}
 
@@ -141,8 +140,8 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 				if (receive_packet.Command == SERIAL_FILE_INFO) {
 					strcpy(return_name, receive_packet.ScenarioInfo.ShortFileName);
 					file_length = receive_packet.ScenarioInfo.FileLength;
-					FUN_004068E0("Host responded with file info\n");
-					FUN_004068E0("File name is %s\n", return_name);
+					DebugString("Host responded with file info\n");
+					DebugString("File name is %s\n", return_name);
 					break;
 				}
 			}
@@ -164,8 +163,8 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 				if (net_receive_packet.Command == NET_FILE_INFO && from_host) {
 					strcpy(return_name, net_receive_packet.ScenarioInfo.ShortFileName);
 					file_length = net_receive_packet.ScenarioInfo.FileLength;
-					FUN_004068E0("Host responded with file info\n");
-					FUN_004068E0("File name is %s\n", return_name);
+					DebugString("Host responded with file info\n");
+					DebugString("File name is %s\n", return_name);
 					break;
 				}
 			}
@@ -173,11 +172,11 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 	}
 
 	if (!response_timer) {
-		FUN_004068E0("Timeout waiting for host to respond to file info request\n");
+		DebugString("Timeout waiting for host to respond to file info request\n");
 		return(false);
 	}
 
-	FUN_004068E0("Sending file info received ack\n");
+	DebugString("Sending file info received ack\n");
 
 	response_timer = 0xE10;
 	if (gametype == GAME_MODEM || gametype == GAME_NULL_MODEM) {
@@ -205,12 +204,12 @@ bool Get_File_From_Host(char * return_name, int gametype, bool show_progress)
 	}
 
 	if (!response_timer) {
-		FUN_004068E0("Timeout waiting for FILE_INFO_ACK send\n");
+		DebugString("Timeout waiting for FILE_INFO_ACK send\n");
 		return(false);
 	}
 
 	bool res = Receive_Remote_File(return_name, file_length, gametype, show_progress);
-	FUN_004068E0("Receive_Remote_File returned %s\n", res != 0 ? "true" : "false");
+	DebugString("Receive_Remote_File returned %s\n", res != 0 ? "true" : "false");
 	return(res);
 }
 
@@ -227,7 +226,7 @@ bool Receive_Remote_File(char * file_name, unsigned int file_length, int gametyp
 
 	RemoteFileTransferType * receive_packet = new RemoteFileTransferType;
 
-	FUN_004068E0("Receiving download of file %s\n", file_name);
+	DebugString("Receiving download of file %s\n", file_name);
 
 	RawFileClass save_file(file_name);
 	if (save_file.Is_Available()) save_file.Delete();
@@ -272,7 +271,7 @@ bool Receive_Remote_File(char * file_name, unsigned int file_length, int gametyp
 						received_count++;
 						progress += 100;
 						response_timer = 1800;
-						FUN_004068E0("Received file chunk %d\n", receive_packet->BlockNumber);
+						DebugString("Received file chunk %d\n", receive_packet->BlockNumber);
 						memcpy(file_buffer + (MAX_SEND_FILE_PACKET_SIZE) * receive_packet->BlockNumber,
 							receive_packet->RawData, receive_packet->BlockLength);
 						if (show_progress) {
@@ -310,7 +309,7 @@ bool Receive_Remote_File(char * file_name, unsigned int file_length, int gametyp
 						progress += 100;
 						response_timer = Send_Timeout_For_Type(gametype) / 2;
 						int time_left = response_timer;
-						FUN_004068E0("Received file chunk %d/%d with %d seconds left\n",
+						DebugString("Received file chunk %d/%d with %d seconds left\n",
 							receive_packet->BlockNumber, total_blocks, time_left);
 						memcpy(file_buffer + (MAX_SEND_FILE_PACKET_SIZE) * receive_packet->BlockNumber,
 							receive_packet->RawData, receive_packet->BlockLength);
@@ -341,16 +340,16 @@ bool Receive_Remote_File(char * file_name, unsigned int file_length, int gametyp
 	delete[] block_received;
 
 	if (return_code) {
-		FUN_004068E0("File download completed OK\n");
+		DebugString("File download completed OK\n");
 	} else {
-		FUN_004068E0("File download failed to complete\n");
+		DebugString("File download failed to complete\n");
 	}
 	save_file.Close();
-	FUN_004068E0("Download file closed\n");
+	DebugString("Download file closed\n");
 
 	if (!return_code && save_file.Is_Available()) {
 		save_file.Delete();
-		FUN_004068E0("Partial file deleted\n");
+		DebugString("Partial file deleted\n");
 	}
 
 	delete receive_packet;
@@ -363,7 +362,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 	CDTimerClass<SystemTimerClass> response_timer;
 	bool return_code = false;
 
-	FUN_004068E0("Send file %s to clients\n", file_name);
+	DebugString("Send file %s to clients\n", file_name);
 
 	int file_length;
 	int block_number;
@@ -389,7 +388,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 
 	response_timer = 0xE10;
 
-	FUN_004068E0("Sending file info to clients\n");
+	DebugString("Sending file info to clients\n");
 
 	if (gametype == GAME_MODEM || gametype == GAME_NULL_MODEM) {
 		file_info.Command = SERIAL_FILE_INFO;
@@ -417,7 +416,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 			for (int i = 0; i < Session.RequestCount; i++) {
 				do {
 					Call_Back();
-					FUN_004068E0("Sending file info packet to player %d\n", Session.Players[Session.ScenarioRequests[i]]->Name);
+					DebugString("Sending file info packet to player %d\n", Session.Players[Session.ScenarioRequests[i]]->Name);
 				} while (Ipx.Send_Global_Message_To_Name(&net_file_info, sizeof(GlobalPacketType),
 					1, Session.Players[Session.ScenarioRequests[i]]->Name) == 0 && response_timer);
 			}
@@ -429,7 +428,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 	}
 
 	if (!response_timer) {
-		FUN_004068E0("File info send timed out\n");
+		DebugString("File info send timed out\n");
 		return(false);
 	}
 
@@ -450,7 +449,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 			Call_Back();
 			if (NullModem.Get_Message(&serial_receive_packet, &packetlen) > 0) {
 				if (serial_receive_packet.Command == SERIAL_FILE_INFO_ACK) {
-					FUN_004068E0("Client responded with file info ack\n");
+					DebugString("Client responded with file info ack\n");
 					break;
 				}
 			}
@@ -510,7 +509,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 					file_length -= packet.BlockLength;
 
 					if (send_file.Read(&packet.RawData[0], packet.BlockLength) == packet.BlockLength) {
-						FUN_004068E0("Sending file chunk %d/%d, %d sec left\n", block_number, total_blocks, (int)response_timer);
+						DebugString("Sending file chunk %d/%d, %d sec left\n", block_number, total_blocks, (int)response_timer);
 						NullModem.Send_Message(&send_packet, sizeof(send_packet), 1);
 					}
 
@@ -547,7 +546,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 					file_length -= packet.BlockLength;
 
 					if (send_file.Read(&packet.RawData[0], packet.BlockLength) == packet.BlockLength) {
-						FUN_004068E0("Sending file chunk %d/%d, %d sec left\n", block_number, total_blocks, (int)response_timer);
+						DebugString("Sending file chunk %d/%d, %d sec left\n", block_number, total_blocks, (int)response_timer);
 
 						if (send_to_all) {
 							for (int i = 1; i < Session.Players.Count(); i++) {
@@ -583,7 +582,7 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 				}
 
 				if (Ipx.Global_Num_Send() == 0) {
-					FUN_004068E0("We sent the file properly with %d seconds left!\n", (int)response_timer);
+					DebugString("We sent the file properly with %d seconds left!\n", (int)response_timer);
 					return_code = true;
 					if (show_progress) {
 						Progress.Set_Progress_Percent(0, 100);
@@ -598,12 +597,11 @@ bool Send_Remote_File(char const * file_name, int gametype, bool send_to_all, bo
 		Ipx.Restore_Timing();
 	}
 
-	FUN_004068E0("File upload completed - %s\n", return_code ? "success" : "failure");
+	DebugString("File upload completed - %s\n", return_code ? "success" : "failure");
 
 	return(return_code);
 }
 
-int __fastcall FUN_004790A0(int timeout);
 
 // FUNCTION: GAMEMD 0x006951F0
 bool Find_Local_Scenario(char * filename, unsigned int length, char * digest, bool official, bool checkcd)
@@ -616,7 +614,7 @@ bool Find_Local_Scenario(char * filename, unsigned int length, char * digest, bo
 
 				if (!file.Is_Available() && checkcd == true) {
 					MultiMission * mm = Session.Scenarios[index];
-					if (!mm->Is_On_CD((DiskID)FUN_004790A0(60))) {
+					if (!mm->Is_On_CD((DiskID)CD::Get_Current_Disk(60))) {
 						CD::Set_Required_Disk(mm->On_Which_CD());
 					}
 					Session.Suspended++;

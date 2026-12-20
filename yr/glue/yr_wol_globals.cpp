@@ -7,7 +7,6 @@
 // the reconnect dialog's ping counters) would fault on a code page. Natively Session.Type is never
 // GAME_INTERNET, so they keep the zero gamemd.exe starts them with. Sizes cover each use; the C++ types
 // do not enter the symbol names. Behaviour code for the native build.
-int IsColorChangePending;                // netshare.cpp DecodePubGameopt (0x005E3D10)
 int g_GameSKU;
 int g_GameStarted;
 int g_MaxPlayers;

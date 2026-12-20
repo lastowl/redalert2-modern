@@ -29,7 +29,6 @@ static inline void Reset_Defaults(BitFont * font)
 	font->State_2C = 1;
 }
 
-
 // SYNTHETIC: GAMEMD 0x00433860 SYMBOL
 // _$E8
 
@@ -250,6 +249,77 @@ bool BitFont::SetFlag40(bool flag)
 	return old;
 }
 
+// FUNCTION: GAMEMD 0x00433CF0
+bool BitFont::GetTextDimension(wchar_t const * text, int * width, int * height, int maxwidth)
+{
+	int break_width = 0;
+	if (!InternalPTR || !text) {
+		if (height) *height = 0;
+		if (width) *width = 0;
+		return false;
+	}
+	int max_line_width = 0;
+	int line_width = 0;
+	int line_height = field_1C;
+	int total_height = line_height;
+	int count = 0;
+	wchar_t const * break_text = 0;
+	unsigned short previous = 0;
+	unsigned short ch = *text++;
+	while (ch) {
+		switch (ch) {
+		case 10:
+		case 13:
+			if (previous != 13) {
+				line_width = 0;
+				count = 0;
+				total_height += line_height;
+			}
+			break;
+		case 9:
+			line_width += Unknown_28;
+			line_width -= line_width % Unknown_28;
+			break;
+		case 32:
+			break_text = text;
+			break_width = max_line_width;
+		default: {
+			unsigned char * bitmap = GetCharacterBitmap(ch);
+			if (!bitmap) bitmap = (unsigned char *)Pointer_8;
+			if (bitmap) {
+				int char_width = *bitmap;
+				++count;
+				line_width += char_width + State_2C;
+				if (maxwidth && line_width > maxwidth) {
+					if (break_text) {
+						if (count > 1) {
+							text = break_text;
+							max_line_width = break_width;
+						}
+					} else {
+						if (count > 1) {
+							line_width -= char_width + State_2C;
+							--text;
+						}
+						if (line_width > max_line_width) max_line_width = line_width;
+					}
+					line_width = 0;
+					count = 0;
+					break_text = 0;
+					total_height += line_height;
+				} else if (line_width > max_line_width) max_line_width = line_width;
+			}
+			break;
+		}
+		}
+		previous = ch;
+		ch = *text++;
+	}
+	if (width) *width = max_line_width;
+	if (height) *height = total_height;
+	return true;
+}
+
 // FUNCTION: GAMEMD 0x00433ED0
 int BitFont::String_Pixel_Width(wchar_t const * text, int maxwidth)
 {
@@ -268,6 +338,52 @@ int BitFont::Bold_String_Pixel_Width(wchar_t const * text, int maxwidth)
 		GetTextDimension(text, &maxwidth, 0, maxwidth);
 	}
 	return maxwidth;
+}
+
+// FUNCTION: GAMEMD 0x00433F50
+int BitFont::Chars_In_Width(wchar_t const * text, int maxwidth, int maxchars, int wrap)
+{
+	int width = 0;
+	int count = 0;
+	if (!InternalPTR || !text) return 0;
+	{
+		unsigned short ch = *text;
+		while (ch) {
+			switch (ch) {
+				case 9:
+					width += Unknown_28;
+					width -= width % Unknown_28;
+					break;
+				case 10:
+				case 13:
+					break;
+				default: {
+					unsigned char * bitmap = GetCharacterBitmap(ch);
+					if (!bitmap) bitmap = (unsigned char *)Pointer_8;
+					if (bitmap) width += *bitmap + State_2C;
+					break;
+				}
+			}
+			++count;
+			if (width > maxwidth) {
+				--count;
+				if (wrap && ch > 32) {
+					--text;
+					int split = count;
+					while (split && *text > 32) {
+						--split;
+						--text;
+					}
+					if (split) count = split;
+				}
+				break;
+			}
+			if (maxchars && count == maxchars) break;
+			if (wrap && (ch == 13 || ch == 10)) break;
+			ch = *++text;
+		}
+	}
+	return count;
 }
 
 // FUNCTION: GAMEMD 0x004340A0
@@ -391,16 +507,10 @@ int BitFont::Blit(unsigned short ch, int x, int y, int unknown)
 	return State_2C + width + x;
 }
 
-struct Drawing {
-	static int RedShiftLeft;
-	static int RedShiftRight;
-	static int BlueShiftLeft;
-	static int BlueShiftRight;
-	static int GreenShiftLeft;
-	static int GreenShiftRight;
-};
 
-extern RGBClass const WhiteColor;
+#include "dsurface.h"
+
+extern RGBClass WhiteColor;
 
 // FUNCTION: GAMEMD 0x00434500
 int BitFont::Draw_String(wchar_t const * text, int x, int y, int w, int h)
@@ -420,14 +530,14 @@ int BitFont::Draw_String(wchar_t const * text, int x, int y, int w, int h)
 					return x + width;
 				}
 				if (t < 8) {
-					unsigned char r = (saved >> Drawing::RedShiftLeft) << Drawing::RedShiftRight;
-					unsigned char b = (saved >> Drawing::BlueShiftLeft) << Drawing::BlueShiftRight;
-					unsigned char g = (saved >> Drawing::GreenShiftLeft) << Drawing::GreenShiftRight;
+					unsigned char r = (saved >> DSurface::RedRight) << DSurface::RedLeft;
+					unsigned char b = (saved >> DSurface::BlueRight) << DSurface::BlueLeft;
+					unsigned char g = (saved >> DSurface::GreenRight) << DSurface::GreenLeft;
 					RGBClass c = RGBClass(r, g, b);
 					c.Adjust(ratio, WhiteColor);
-					Color = (unsigned short)(((c.Get_Green() >> Drawing::GreenShiftRight) << Drawing::GreenShiftLeft)
-						| ((c.Get_Blue() >> Drawing::BlueShiftRight) << Drawing::BlueShiftLeft)
-						| ((c.Get_Red() >> Drawing::RedShiftRight) << Drawing::RedShiftLeft));
+					Color = (unsigned short)(((c.Get_Green() >> DSurface::GreenLeft) << DSurface::GreenRight)
+						| ((c.Get_Blue() >> DSurface::BlueLeft) << DSurface::BlueRight)
+						| ((c.Get_Red() >> DSurface::RedLeft) << DSurface::RedRight));
 				}
 				count++;
 				ratio += 31;
@@ -456,52 +566,6 @@ unsigned char * BitFont::GetCharacterBitmap(wchar_t ch)
 		}
 	}
 	return result;
-}
-
-// FUNCTION: GAMEMD 0x00433F50
-int BitFont::Chars_In_Width(wchar_t const * text, int maxwidth, int maxchars, int wrap)
-{
-	int width = 0;
-	int count = 0;
-	if (!InternalPTR || !text) return 0;
-	{
-		unsigned short ch = *text;
-		while (ch) {
-			switch (ch) {
-				case 9:
-					width += Unknown_28;
-					width -= width % Unknown_28;
-					break;
-				case 10:
-				case 13:
-					break;
-				default: {
-					unsigned char * bitmap = GetCharacterBitmap(ch);
-					if (!bitmap) bitmap = (unsigned char *)Pointer_8;
-					if (bitmap) width += *bitmap + State_2C;
-					break;
-				}
-			}
-			++count;
-			if (width > maxwidth) {
-				--count;
-				if (wrap && ch > 32) {
-					--text;
-					int split = count;
-					while (split && *text > 32) {
-						--split;
-						--text;
-					}
-					if (split) count = split;
-				}
-				break;
-			}
-			if (maxchars && count == maxchars) break;
-			if (wrap && (ch == 13 || ch == 10)) break;
-			ch = *++text;
-		}
-	}
-	return count;
 }
 
 // FUNCTION: GAMEMD 0x00434700
@@ -637,76 +701,7 @@ void BitFont::Init(void)
 	State_2C = 1;
 }
 
+BitText * BitText::Instance;
+
 // SYNTHETIC: GAMEMD 0x00434A40
 // ??_GBitFont@@UAEPAXI@Z
-
-// FUNCTION: GAMEMD 0x00433CF0
-bool BitFont::GetTextDimension(wchar_t const * text, int * width, int * height, int maxwidth)
-{
-	int break_width = 0;
-	if (!InternalPTR || !text) {
-		if (height) *height = 0;
-		if (width) *width = 0;
-		return false;
-	}
-	int max_line_width = 0;
-	int line_width = 0;
-	int line_height = field_1C;
-	int total_height = line_height;
-	int count = 0;
-	wchar_t const * break_text = 0;
-	unsigned short previous = 0;
-	unsigned short ch = *text++;
-	while (ch) {
-		switch (ch) {
-		case 10:
-		case 13:
-			if (previous != 13) {
-				line_width = 0;
-				count = 0;
-				total_height += line_height;
-			}
-			break;
-		case 9:
-			line_width += Unknown_28;
-			line_width -= line_width % Unknown_28;
-			break;
-		case 32:
-			break_text = text;
-			break_width = max_line_width;
-		default: {
-			unsigned char * bitmap = GetCharacterBitmap(ch);
-			if (!bitmap) bitmap = (unsigned char *)Pointer_8;
-			if (bitmap) {
-				int char_width = *bitmap;
-				++count;
-				line_width += char_width + State_2C;
-				if (maxwidth && line_width > maxwidth) {
-					if (break_text) {
-						if (count > 1) {
-							text = break_text;
-							max_line_width = break_width;
-						}
-					} else {
-						if (count > 1) {
-							line_width -= char_width + State_2C;
-							--text;
-						}
-						if (line_width > max_line_width) max_line_width = line_width;
-					}
-					line_width = 0;
-					count = 0;
-					break_text = 0;
-					total_height += line_height;
-				} else if (line_width > max_line_width) max_line_width = line_width;
-			}
-			break;
-		}
-		}
-		previous = ch;
-		ch = *text++;
-	}
-	if (width) *width = max_line_width;
-	if (height) *height = total_height;
-	return true;
-}

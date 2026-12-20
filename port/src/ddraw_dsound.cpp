@@ -24,6 +24,8 @@ using namespace ra2port;
 namespace {
 
 const HRESULT DD_OK = 0, E_NOTIMPL = (HRESULT)0x80004001u, DDERR_INVALIDPARAMS = (HRESULT)0x80070057u;
+// A surface with no pixel buffer: its Lock fails as a lost surface does, rather than handing out a pointer.
+const HRESULT DDERR_SURFACELOST = (HRESULT)0x887601C2u;
 
 struct DDCOLORKEY { DWORD lo, hi; };
 struct DDPIXELFORMAT { DWORD dwSize, dwFlags, dwFourCC, dwRGBBitCount, dwRBitMask, dwGBitMask, dwBBitMask, dwRGBAlphaBitMask; };
@@ -113,6 +115,16 @@ struct Surface {
     virtual HRESULT Lock(RECT *r, DDSURFACEDESC *d, DWORD, void *)
     {
         describe(d);
+        // NATIVE (lane P106): a surface with no pixel buffer fails the lock as a lost surface, as DirectDraw would,
+        // rather than answering DD_OK. describe() sets lpSurface from pixels.data(), which is null for an empty
+        // buffer, so this used to return DD_OK with a null base and DSurface::Lock then handed the caller
+        // null + a pixel offset -- a small non-null address that every blit accepted as valid. The game already
+        // handles a failed lock: DSurface::Lock returns NULL and XSurface::Prep_For_Blit gives up.
+        if (pixels.empty()) {
+            if (getenv("RA2_NATIVE_LOCK_LOG")) fprintf(stderr, "ddraw: lock on an empty %dx%d surface refused\n", (int)width, (int)height);
+            d->lpSurface = nullptr;
+            return DDERR_SURFACELOST;
+        }
         if (r) d->lpSurface = pixels.data() + (size_t)r->top * pitch + (size_t)r->left * bytes;
         return DD_OK;
     }

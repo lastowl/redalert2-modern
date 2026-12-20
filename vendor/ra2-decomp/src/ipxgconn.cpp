@@ -20,36 +20,35 @@
 
 // SYNTHETIC: GAMEMD 0x0053F880 SYMBOL
 // _$E13
-
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 extern int DAT_00841F3C;
 #include "ownertalk.h"
 // SYNTHETIC: GAMEMD 0x0053F8A0 SYMBOL
-// _$E40
+// _$E23
 // SYNTHETIC: GAMEMD 0x0053F8D0 SYMBOL
-// _$E43
+// _$E26
 // SYNTHETIC: GAMEMD 0x0053F8F0 SYMBOL
-// _$E46
+// _$E29
 // SYNTHETIC: GAMEMD 0x0053F910 SYMBOL
-// _$E49
+// _$E32
 // SYNTHETIC: GAMEMD 0x0053F930 SYMBOL
-// _$E52
+// _$E35
 // SYNTHETIC: GAMEMD 0x0053F950 SYMBOL
-// _$E55
+// _$E38
 // SYNTHETIC: GAMEMD 0x0053F970 SYMBOL
-// _$E58
+// _$E41
 // SYNTHETIC: GAMEMD 0x0053F9B0 SYMBOL
-// _$E61
+// _$E44
 // SYNTHETIC: GAMEMD 0x0053F9E0 SYMBOL
-// _$E64
+// _$E47
 // SYNTHETIC: GAMEMD 0x0053FA10 SYMBOL
-// _$E67
+// _$E50
 // SYNTHETIC: GAMEMD 0x0053FA40 SYMBOL
-// _$E70
+// _$E53
 // SYNTHETIC: GAMEMD 0x0053FA50 SYMBOL
-// _$E73
+// _$E56
 // SYNTHETIC: GAMEMD 0x0053FA70 SYMBOL
-// _$E76
+// _$E59
 
 // FUNCTION: GAMEMD 0x0053FA90
 IPXGlobalConnClass::IPXGlobalConnClass (int numsend, int numreceive, int maxlen,
@@ -157,7 +156,7 @@ int IPXGlobalConnClass::Receive_Packet(void * buf, int buflen, IPXAddressClass *
 				if (LastRXIndex >= MaxRXIndex)
 					LastRXIndex = 0;
 			} else {
-				FUN_004068E0("Failed to queue incoming packet. Ack not sent\n");
+				DebugString("Failed to queue incoming packet. Ack not sent\n");
 				break;
 			}
 		}
@@ -167,11 +166,11 @@ int IPXGlobalConnClass::Receive_Packet(void * buf, int buflen, IPXAddressClass *
 		ackpacket.PacketID = packet->PacketID;
 		ackpacket.ProductID = ProductID;
 		ackpacket.Field3 = 0;
-		FUN_004068E0("Sending global ack packet to port %d\n", port);
+		DebugString("Sending global ack packet to port %d\n", port);
 		ConnectionClass * global_channel = Ipx.LobbyChannel;
 		if (!Send((char *)&ackpacket, sizeof(GlobalHeaderType), address, sizeof(IPXAddressClass),
 				  this == global_channel, port)) {
-			FUN_004068E0("Failed to ack global packet\n");
+			DebugString("Failed to ack global packet\n");
 		}
 		break;
 	}
@@ -305,17 +304,17 @@ int IPXGlobalConnClass::Service_Receive_Queue (void)
 // FUNCTION: GAMEMD 0x00540110
 void IPXGlobalConnClass::vt_entry_44(unsigned age)
 {
-	FUN_004068E0("Stripping queue entries older than %d seconds. Num receive = %d\n", age / 60, Queue->Num_Receive());
+	DebugString("Stripping queue entries older than %d seconds. Num receive = %d\n", age / 60, Queue->Num_Receive());
 
 	for (int i = 0; i < Queue->Num_Receive(); i++) {
 		ReceiveQueueType *entry = Queue->Get_Receive(i);
 
-		FUN_004068E0("i = %d\n", i);
+		DebugString("i = %d\n", i);
 		if (entry != NULL) {
-			FUN_004068E0("Checking packet %d\n", i);
+			DebugString("Checking packet %d\n", i);
 
 			if ((int)(entry->ReceiveTime + age) < (int)TickCount) {
-				FUN_004068E0("Stripping global packet due to age of %d seconds\n",
+				DebugString("Stripping global packet due to age of %d seconds\n",
 					((int)TickCount - (int)entry->ReceiveTime) / 60);
 
 				unsigned int id = ((GlobalHeaderType *)entry->Buffer)->PacketID;
@@ -329,13 +328,13 @@ void IPXGlobalConnClass::vt_entry_44(unsigned age)
 				i--;
 			}
 			else {
-				FUN_004068E0("Leaving global packet due to age of %d seconds\n",
+				DebugString("Leaving global packet due to age of %d seconds\n",
 					((int)TickCount - (int)entry->ReceiveTime) / 60);
 			}
 		}
 	}
 
-	FUN_004068E0("Done stripping. Num receive = %d\n", Queue->Num_Receive());
+	DebugString("Done stripping. Num receive = %d\n", Queue->Num_Receive());
 }
 
 // FUNCTION: GAMEMD 0x005402B0

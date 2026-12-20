@@ -4,12 +4,12 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_map.h"
 #include "geometry.h"
 #include "rect.h"
 
 #include "gamedlg.h"
 
-#include "_map.h"
 #include "_tooltip.h"
 #include "cctooltip.h"
 #include "data.h"
@@ -29,7 +29,6 @@
 #include <math.h>
 
 namespace fastmath { double __cdecl sqrt(double x); double __cdecl tan(double x); double __cdecl atan(double x); }
-namespace Unsorted { extern int MuteSWLaunches; }
 extern char const * DAT_00822730[];
 extern char const * DAT_0082274C[];
 extern char const * DAT_00822768[];
@@ -41,51 +40,51 @@ namespace UI {
 }
 
 extern CCToolTip * ToolTips;
-extern unsigned char DAT_00A8EDDC;
+extern bool DAT_00A8EDDC;
 extern int FUN_00407000(void);
 extern BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 // SYNTHETIC: GAMEMD 0x004E1AF0 SYMBOL
-// _$E41
-
-// SYNTHETIC: GAMEMD 0x004E1B10 SYMBOL
 // _$E2
 
+// SYNTHETIC: GAMEMD 0x004E1B10 SYMBOL
+// _$E9
+
 // SYNTHETIC: GAMEMD 0x004E1B40 SYMBOL
-// _$E5
+// _$E12
 
 // SYNTHETIC: GAMEMD 0x004E1B60 SYMBOL
-// _$E8
+// _$E15
 
 // SYNTHETIC: GAMEMD 0x004E1B80 SYMBOL
-// _$E11
+// _$E18
 
 // SYNTHETIC: GAMEMD 0x004E1BA0 SYMBOL
-// _$E14
+// _$E21
 
 // SYNTHETIC: GAMEMD 0x004E1BC0 SYMBOL
-// _$E17
+// _$E24
 
 // SYNTHETIC: GAMEMD 0x004E1BE0 SYMBOL
-// _$E20
+// _$E27
 
 // SYNTHETIC: GAMEMD 0x004E1C20 SYMBOL
-// _$E23
+// _$E30
 
 // SYNTHETIC: GAMEMD 0x004E1C50 SYMBOL
-// _$E26
+// _$E33
 
 // SYNTHETIC: GAMEMD 0x004E1C80 SYMBOL
-// _$E29
+// _$E36
 
 // SYNTHETIC: GAMEMD 0x004E1CB0 SYMBOL
-// _$E32
+// _$E39
 
 // SYNTHETIC: GAMEMD 0x004E1CC0 SYMBOL
-// _$E35
+// _$E42
 
 // SYNTHETIC: GAMEMD 0x004E1CE0 SYMBOL
-// _$E38
+// _$E45
 
 // FUNCTION: GAMEMD 0x004E1D00
 void GameControlsClass::Dialog(void)
@@ -206,7 +205,7 @@ BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam
 				SendMessage(handle, TBM_SETPOS, TRUE, 6 - Options.GameSpeed);
 			}
 
-			if (Unsorted::MuteSWLaunches) {
+			if (Session.MultiplayerObserver) {
 				Tmp = GetDlgItem(window, 0x529);
 				ShowWindow(Tmp, SW_HIDE);
 				Tmp = GetDlgItem(window, 0x714);
@@ -214,7 +213,7 @@ BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam
 				Tmp = GetDlgItem(window, 0x671);
 				ShowWindow(Tmp, SW_HIDE);
 			}
-			if (Unsorted::MuteSWLaunches) {
+			if (Session.MultiplayerObserver) {
 				Tmp = GetDlgItem(window, 0x529);
 				ShowWindow(Tmp, SW_HIDE);
 				Tmp = GetDlgItem(window, 0x714);
@@ -346,3 +345,19 @@ void __fastcall Game_Controls_Dialog_On_COMMAND(HWND window, int id, int unused,
 			break;
 	}
 }
+
+char const * DAT_00822730[7] = {
+	"TXT_SLOWEST", "TXT_SLOWER", "TXT_SLOW", "TXT_MEDIUM", "TXT_FAST", "TXT_FASTER", "TXT_FASTEST"
+};
+
+char const * DAT_0082274C[7] = {
+	"TXT_SLOWEST", "TXT_SLOWER", "TXT_SLOW", "TXT_MEDIUM", "TXT_FAST", "TXT_FASTER", "TXT_FASTEST"
+};
+
+char const * DAT_00822768[3] = {
+	"TXT_LOW", "TXT_MEDIUM", "TXT_HIGH"
+};
+
+char const * DAT_00822774[3] = {
+	"TXT_EASY", "TXT_NORMAL", "TXT_HARD"
+};

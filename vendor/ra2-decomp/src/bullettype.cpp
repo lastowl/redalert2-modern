@@ -5,6 +5,8 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "swizzle.h"
+#include "rect.h"
 #include "bullettype.h"
 #include "_map.h"
 #include "_rules.h"
@@ -16,45 +18,42 @@
 #include "rules.h"
 #include "scheme.h"
 #include "sun.h"
-#include "swizzle.h"
 #include "tracker.h"
 #include "vector.h"
 #include "weapon.h"
 
 #include <math.h>
 
-extern char DAT_00889F64[];
-
 
 // SYNTHETIC: GAMEMD 0x0046B9B0 SYMBOL
 // _$E2
 
 // SYNTHETIC: GAMEMD 0x0046B9D0 SYMBOL
-// _$E57
+// _$E14
 // SYNTHETIC: GAMEMD 0x0046BA00 SYMBOL
-// _$E60
+// _$E17
 // SYNTHETIC: GAMEMD 0x0046BA20 SYMBOL
-// _$E63
+// _$E20
 // SYNTHETIC: GAMEMD 0x0046BA40 SYMBOL
-// _$E66
+// _$E23
 // SYNTHETIC: GAMEMD 0x0046BA60 SYMBOL
-// _$E69
+// _$E26
 // SYNTHETIC: GAMEMD 0x0046BA80 SYMBOL
-// _$E72
+// _$E29
 // SYNTHETIC: GAMEMD 0x0046BAA0 SYMBOL
-// _$E75
+// _$E32
 // SYNTHETIC: GAMEMD 0x0046BAE0 SYMBOL
-// _$E78
+// _$E35
 // SYNTHETIC: GAMEMD 0x0046BB10 SYMBOL
-// _$E81
+// _$E38
 // SYNTHETIC: GAMEMD 0x0046BB40 SYMBOL
-// _$E84
+// _$E41
 // SYNTHETIC: GAMEMD 0x0046BB70 SYMBOL
-// _$E87
+// _$E44
 // SYNTHETIC: GAMEMD 0x0046BB80 SYMBOL
-// _$E90
+// _$E47
 // SYNTHETIC: GAMEMD 0x0046BBA0 SYMBOL
-// _$E93
+// _$E50
 
 // FUNCTION: GAMEMD 0x0046BBC0
 BulletTypeClass::BulletTypeClass(char const * name) :
@@ -165,7 +164,7 @@ bool BulletTypeClass::Read_INI(CCINIClass & ini)
 		Cluster = ini.Get_Int(Name(), "Cluster", Cluster);
 		Scalable = ini.Get_Bool(Name(), "Scalable", Scalable);
 
-		if (ini.Get_String(Name(), "Image", DAT_00889F64, GraphicName, GraphicName.Size()) > 0) {
+		if (ini.Get_String(Name(), "Image", "", GraphicName, GraphicName.Size()) > 0) {
 			Trailer = TGet_Class(ArtINI, Graphic_Name(), "Trailer", Trailer);
 			SpawnDelay = ArtINI.Get_Int(Graphic_Name(), "SpawnDelay", SpawnDelay);
 			NoRotate = !ArtINI.Get_Bool(Graphic_Name(), "Rotates", !NoRotate);

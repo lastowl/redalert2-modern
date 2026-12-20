@@ -18,13 +18,12 @@
 // _$E2
 
 
-void __cdecl FUN_004068E0(char const * format, ...);
-extern bool DAT_00B0B800;
+#include "dbgprint.h"
+bool DAT_00B0B800 = false;
 extern int FUN_00407000(void);
 
 namespace UI {
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
 	bool Updated(void);
 }
@@ -33,7 +32,7 @@ namespace UI {
 void SoundControlsClass::Dialog(void)
 {
 	int rc = -1;
-	FUN_004068E0("SoundControls: GameSpeed = %d, ScrollRate = %d, Detail = %d\n", Options.GameSpeed, Options.ScrollRate, Options.DetailLevel);
+	DebugString("SoundControls: GameSpeed = %d, ScrollRate = %d, Detail = %d\n", Options.GameSpeed, Options.ScrollRate, Options.DetailLevel);
 	DAT_00B0B800 = false;
 
 	HWND dialog;
@@ -45,7 +44,7 @@ void SoundControlsClass::Dialog(void)
 
 	if (dialog) {
 		SetWindowLong(dialog, DWL_USER, (LONG)&rc);
-		UI::FocusOnWindow(dialog);
+		OwnerDraw::Display_Dialog(dialog);
 		while (rc == -1) {
 			if (UI::Updated() == true) {
 				rc = 2;
@@ -57,7 +56,7 @@ void SoundControlsClass::Dialog(void)
 		UI::EndDialog(dialog);
 	}
 
-	FUN_004068E0("SoundControls: GameSpeed = %d, ScrollRate = %d, Detail = %d\n", Options.GameSpeed, Options.ScrollRate, Options.DetailLevel);
+	DebugString("SoundControls: GameSpeed = %d, ScrollRate = %d, Detail = %d\n", Options.GameSpeed, Options.ScrollRate, Options.DetailLevel);
 }
 
 // FUNCTION: GAMEMD 0x006B6300

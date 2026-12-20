@@ -4,15 +4,21 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "conquer.h"
+#include "_rect.h"
 #include "rect.h"
+#include "coord.h"
 #include "geometry.h"
+#include "zone.hh"
 #include "astar.h"
+#include "hashtable.h"
+#include "cell.h"
 #include "houstype.h"
 #include "map.h"
 #include "_alpha.h"
 #include "_map.h"
-#include "_rect.h"
 #include "_rtti.h"
+#include "house.h"
 #include "_rules.h"
 #include "_tactica.h"
 #include "_zbuffer.h"
@@ -20,13 +26,9 @@
 #include "building.h"
 #include "builtype.h"
 #include "ccrand.h"
-#include "cell.h"
-#include "conquer.h"
 #include "dbgprint.h"
 #include "foot.h"
 #include "globals.h"
-#include "hashtable.h"
-#include "house.h"
 #include "incdec.h"
 #include "inline.h"
 #include "isotype.h"
@@ -58,17 +60,11 @@
 #include "cast.h"
 
 int SubzoneHash(unsigned int const & key);
-extern int DAT_00ABDE88;
 extern const char * _mzones[MZONE_COUNT];
 
 #define IS_TILE_IN_SET(setname, setsize) (tile >= IsometricTileTypeClass::setname && tile < IsometricTileTypeClass::setname + setsize)
 
-void __cdecl FUN_004068E0(char const * format, ...);
-
-unsigned int Pick_Random_UInt(unsigned int minval, unsigned int maxval);
-
-extern int DAT_007ED3CC[];
-extern int DAT_007ED3D0[];
+void __cdecl DebugString(char const * format, ...);
 
 // SYNTHETIC: GAMEMD 0x005616F0 SYMBOL
 // _$E2
@@ -98,11 +94,10 @@ extern int DAT_007ED3D0[];
 // _$E38
 // SYNTHETIC: GAMEMD 0x005618E0 SYMBOL
 // _$E41
-
 // SYNTHETIC: GAMEMD 0x00561900 SYMBOL
-// _$E222
+// _$E215
 // SYNTHETIC: GAMEMD 0x00561910 SYMBOL
-// _$E221
+// _$E214
 namespace Unsorted {
 Cell CellSpreadTable[] = {
 	Cell(0,0),
@@ -121,9 +116,9 @@ Cell CellSpreadTable[] = {
 }
 
 // SYNTHETIC: GAMEMD 0x005638C0 SYMBOL
-// _$E225
+// _$E218
 // SYNTHETIC: GAMEMD 0x005638D0 SYMBOL
-// _$E224
+// _$E217
 Cell const MapClass::OcclusionOffset[] = {
 	Cell(0,0),
 	Cell(-1,1),Cell(0,1),Cell(1,1),Cell(1,0),Cell(-1,0),Cell(1,-1),Cell(0,-1),Cell(-1,-1),
@@ -139,9 +134,9 @@ Cell const MapClass::OcclusionOffset[] = {
 };
 
 // SYNTHETIC: GAMEMD 0x00565060 SYMBOL
-// _$E230
+// _$E223
 // SYNTHETIC: GAMEMD 0x00565080 SYMBOL
-// _$E228
+// _$E221
 CellClass InvalidCell;
 
 // FUNCTION: GAMEMD 0x00565090
@@ -566,8 +561,8 @@ void MapClass::Set_Map_Dimensions(Rect const & rect, bool reset_cells, int cell_
 			Houses[i]->FUN_0050D250(offset);
 		}
 
-		for (i = 0; i < AnimClass::Array.Count(); i++) {
-			AnimClass *anim = AnimClass::Array[i];
+		for (i = 0; i < Anims.Count(); i++) {
+			AnimClass *anim = Anims[i];
 			if (anim->OwnerObject == NULL) {
 				anim->Set_Coord(coord + anim->Get_Coord());
 			}
@@ -705,7 +700,7 @@ void MapClass::RevealArea0(int, int, Coord * coord, int sightrange, HouseClass *
 // FUNCTION: GAMEMD 0x005673A0
 void MapClass::RevealArea1(Coord * xcoord, int sightrange, HouseClass * house, bool incremental, bool dont_map, bool unfog, bool byheight, bool increase)
 {
-	int cell_height = xcoord->Z / DAT_00ABDE88;
+	int cell_height = xcoord->Z / LEVEL_LEPTON_H;
 
 	Coord coord = *xcoord;
 	coord.X = coord.X + (Tactical::Z_Lepton_To_Pixel(coord.Z) / -30) * CELL_LEPTON;
@@ -721,14 +716,14 @@ void MapClass::RevealArea1(Coord * xcoord, int sightrange, HouseClass * house, b
 	}
 
 	int xx = cell.X;
-	int count = DAT_007ED3D0[sightrange];
+	int count = MapClass::RadiusCount[sightrange];
 	Cell const * ptr = &Unsorted::CellSpreadTable[0];
 	Cell const * ptr2 = &OcclusionOffset[0];
 	if (!Rule->IsRevealByHeight && incremental) {
 		if (sightrange > 2) {
-			ptr += DAT_007ED3D0[sightrange - 3];
-			ptr2 += DAT_007ED3D0[sightrange - 3];
-			count -= DAT_007ED3D0[sightrange - 3];
+			ptr += MapClass::RadiusCount[sightrange - 3];
+			ptr2 += MapClass::RadiusCount[sightrange - 3];
+			count -= MapClass::RadiusCount[sightrange - 3];
 		}
 	}
 	ptr2--;
@@ -802,7 +797,7 @@ void MapClass::RevealArea1(Coord * xcoord, int sightrange, HouseClass * house, b
 // FUNCTION: GAMEMD 0x005678E0
 void MapClass::RevealArea2(Coord * xcoord, int sightrange, HouseClass * house, bool incremental, bool dont_map, bool unfog, bool byheight, bool increase)
 {
-	int cell_height = xcoord->Z / DAT_00ABDE88;
+	int cell_height = xcoord->Z / LEVEL_LEPTON_H;
 
 	Coord coord = *xcoord;
 	coord.X = coord.X + (Tactical::Z_Lepton_To_Pixel(coord.Z) / -30) * CELL_LEPTON;
@@ -820,7 +815,7 @@ void MapClass::RevealArea2(Coord * xcoord, int sightrange, HouseClass * house, b
 	}
 
 	int count = RadiusCount[sightrange];
-	Cell const * ptr = &RadiusOffset[0];
+	Cell const * ptr = &Unsorted::CellSpreadTable[0];
 	Cell const * ptr2 = &OcclusionOffset[0];
 	if (!Rule->IsRevealByHeight && incremental) {
 		if (sightrange > 2) {
@@ -888,7 +883,9 @@ void MapClass::RevealArea2(Coord * xcoord, int sightrange, HouseClass * house, b
 	}
 }
 
-static inline void Reveal_Radius(int & height, int & radius)
+
+// FUNCTION: GAMEMD 0x00567DA0
+void MapClass::RevealArea3(Coord const & coord, int height, int radius, int skipreveal)
 {
 	if (radius > 11) {
 		radius = 11;
@@ -898,23 +895,10 @@ static inline void Reveal_Radius(int & height, int & radius)
 
 	if (height < 0) {
 		height = 0;
-		goto base;
-	}
-	if (height > 8) {
+	} else if (height > 8) {
 		height = 8;
 	}
-	if (height == 0) {
-base:
-		radius = DAT_007ED3D0[radius];
-	} else {
-		radius = DAT_007ED3D0[radius] - DAT_007ED3CC[height];
-	}
-}
-
-// FUNCTION: GAMEMD 0x00567DA0
-void MapClass::RevealArea3(Coord const & coord, int height, int radius, int skipreveal)
-{
-	Reveal_Radius(height, radius);
+	int count = height == 0 ? RadiusCount[radius] : RadiusCount[radius] - RadiusCount[height - 1];
 
 	if (!skipreveal) {
 		Coord c = coord;
@@ -923,9 +907,9 @@ void MapClass::RevealArea3(Coord const & coord, int height, int radius, int skip
 		Cell center = c.As_Cell();
 		Cell const * ptr = Unsorted::CellSpreadTable;
 		if (height != 0) {
-			ptr = &Unsorted::CellSpreadTable[DAT_007ED3CC[height]];
+			ptr += RadiusCount[height - 1];
 		}
-		while (radius--) {
+		while (count--) {
 			Cell cell = *ptr++ + center;
 			CellClass * cptr = &(*this)[cell];
 			char occ = TacticalMap->Cell_Shadow(cell, false);
@@ -1000,8 +984,6 @@ bool MapClass::In_Radar(Coord const & coord) const
 {
 	return(In_Radar(coord.As_Cell()));
 }
-
-#define Cell_In_Range(c, len) ((c).X + (c).Y * 512 >= 0 && (c).X + (c).Y * 512 < (len) && Array[(c).X + (c).Y * 512] != NULL)
 
 // FUNCTION: GAMEMD 0x005683C0
 void MapClass::AddContentAt(Cell const * coords, TechnoClass * content)
@@ -1097,7 +1079,8 @@ void MapClass::RemoveContentAt(Cell const * coords, TechnoClass * content)
 		List_Copy(content->Occupy_List(), ARRAY_SIZE(xlist), xlist);
 		for (list = xlist; *list != REFRESH_EOL; list++) {
 			Cell newcell = *coords + *list;
-			if (Cell_In_Range(newcell, length)) {
+			int cellnum = newcell.X + newcell.Y * MAP_CELL_H;
+			if (cellnum >= 0 && cellnum < length && Is_Valid(newcell)) {
 				(*this)[newcell].Occupy_Up(content, content->IsOnBridge);
 				(*this)[newcell].Recalc_Attributes();
 			}
@@ -1121,7 +1104,8 @@ void MapClass::RemoveContentAt(Cell const * coords, TechnoClass * content)
 						if (ry < 0) ry += 16;
 						if (!seen[ry * 16 + rx]) {
 							seen[ry * 16 + rx] = 1;
-							if (Cell_In_Range(newcell, length)) {
+							int cellnum = newcell.X + newcell.Y * MAP_CELL_H;
+							if (cellnum >= 0 && cellnum < length && Is_Valid(newcell)) {
 								CellClass & cell = (*this)[newcell];
 								if (cell.OccupyHeightsCoveringMe) cell.OccupyHeightsCoveringMe--;
 							}
@@ -1138,7 +1122,8 @@ void MapClass::RemoveContentAt(Cell const * coords, TechnoClass * content)
 						Cell newcell = *coords;
 						newcell.X += building->Class->RemoveOccupy[i].X;
 						newcell.Y += building->Class->RemoveOccupy[i].Y;
-						if (Cell_In_Range(newcell, length)) {
+						int cellnum = newcell.X + newcell.Y * MAP_CELL_H;
+						if (cellnum >= 0 && cellnum < length && Is_Valid(newcell)) {
 							CellClass & cell = (*this)[newcell];
 							if (cell.OccupyHeightsCoveringMe) cell.OccupyHeightsCoveringMe--;
 						}
@@ -1155,9 +1140,9 @@ int MapClass::Overpass(bool flag)
 	int i;
 	int value = 0;
 
-	for (i = 0; i < AnimClass::Array.Count(); i++) {
-		if (AnimClass::Array[i]->DeleteOnMapCleanup) {
-			delete AnimClass::Array[i];
+	for (i = 0; i < Anims.Count(); i++) {
+		if (Anims[i]->DeleteOnMapCleanup) {
+			delete Anims[i];
 			i--;
 		}
 	}
@@ -2161,8 +2146,7 @@ ObjectClass * MapClass::Close_Object(Coord const & coord) const
 }
 
 // SYNTHETIC: GAMEMD 0x0056C500 SYMBOL
-// _$E240
-
+// _$E233
 extern int LastAdjacentZone;
 
 // Packs a pair of zone numbers into one key.
@@ -2352,58 +2336,6 @@ int SubzoneHash(unsigned int const & key)
 	return(key & 0xF | ((key >> 12) & 0xF));
 }
 
-// FUNCTION: GAMEMD 0x0056D100
-bool MapClass::Is_Same_Cell_Zone(Cell const & from, Cell const & to, MZoneType mzone, bool from_bridge, bool to_bridge, bool leavemap)
-{
-	if (mzone == MZONE_NONE) {
-		return(true);
-	}
-
-	bool flocal = Map.In_Local_Radar(from);
-	bool finradar = Map.In_Radar(from);
-
-	if (!flocal && finradar) {
-		return(true);
-	}
-
-	bool tlocal = Map.In_Local_Radar(to);
-	bool tinradar = Map.In_Radar(to);
-
-	if (leavemap && flocal && !tlocal && tinradar) {
-		return(true);
-	}
-
-	return(Get_Cell_Zone(&from, mzone, from_bridge) == Get_Cell_Zone(&to, mzone, to_bridge));
-}
-
-// FUNCTION: GAMEMD 0x0056D230
-int MapClass::Get_Cell_Zone(Cell const * cell, MZoneType mzone, bool bridge)
-{
-	if (bridge && Map[*cell].IsUnderBridge) {
-		int index = Zone_Connection_Index(*cell, 1, 0);
-		if (index != -1) {
-			ZoneConnectionClass & connection = ZoneConnections[index];
-			if (connection.IsPassable) {
-				cell = &connection.From;
-			} else {
-				CellClass * cptr = &Map[*cell];
-				FacingType facing = connection.From.X == connection.To.X ? FACING_S : FACING_E;
-				while (cptr->IsUnderBridge) {
-					cptr = &cptr->Adjacent_Cell(facing);
-				}
-				if ((cptr->Is_Tile_Bridge() || cptr->Is_Tile_Train_Bridge()) && cptr->Land_Type() != LAND_ROCK) {
-					cell = &connection.To;
-				} else {
-					cell = &connection.From;
-				}
-			}
-		} else {
-			return(-1);
-		}
-	}
-	return(Zones[mzone][Get_Cell_Zone_ID(*cell)]);
-}
-
 // FUNCTION: GAMEMD 0x0056CB90
 int MapClass::Zone_Span(CellZoneStruct * data, int zone, int & skip)
 {
@@ -2516,6 +2448,58 @@ int MapClass::Zone_Span(CellZoneStruct * data, int zone, int & skip)
 	}
 
 	return(filled);
+}
+
+// FUNCTION: GAMEMD 0x0056D100
+bool MapClass::Is_Same_Cell_Zone(Cell const & from, Cell const & to, MZoneType mzone, bool from_bridge, bool to_bridge, bool leavemap)
+{
+	if (mzone == MZONE_NONE) {
+		return(true);
+	}
+
+	bool flocal = Map.In_Local_Radar(from);
+	bool finradar = Map.In_Radar(from);
+
+	if (!flocal && finradar) {
+		return(true);
+	}
+
+	bool tlocal = Map.In_Local_Radar(to);
+	bool tinradar = Map.In_Radar(to);
+
+	if (leavemap && flocal && !tlocal && tinradar) {
+		return(true);
+	}
+
+	return(Get_Cell_Zone(&from, mzone, from_bridge) == Get_Cell_Zone(&to, mzone, to_bridge));
+}
+
+// FUNCTION: GAMEMD 0x0056D230
+int MapClass::Get_Cell_Zone(Cell const * cell, MZoneType mzone, bool bridge)
+{
+	if (bridge && Map[*cell].IsUnderBridge) {
+		int index = Zone_Connection_Index(*cell, 1, 0);
+		if (index != -1) {
+			ZoneConnectionClass & connection = ZoneConnections[index];
+			if (connection.IsPassable) {
+				cell = &connection.From;
+			} else {
+				CellClass * cptr = &Map[*cell];
+				FacingType facing = connection.From.X == connection.To.X ? FACING_S : FACING_E;
+				while (cptr->IsUnderBridge) {
+					cptr = &cptr->Adjacent_Cell(facing);
+				}
+				if ((cptr->Is_Tile_Bridge() || cptr->Is_Tile_Train_Bridge()) && cptr->Land_Type() != LAND_ROCK) {
+					cell = &connection.To;
+				} else {
+					cell = &connection.From;
+				}
+			}
+		} else {
+			return(-1);
+		}
+	}
+	return(Zones[mzone][Get_Cell_Zone_ID(*cell)]);
 }
 
 
@@ -2647,6 +2631,22 @@ void MapClass::Update_Cell_Zone_Constructively(Cell const & cell)
 		Map.Zone_Reset();
 	}
 }
+
+int MZonePassability[MZONE_COUNT][PASSABLE_COUNT] = {
+	{TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+	{TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_PASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_IMPASSABLE, TRAVERSAL_ILLEGAL},
+};
 
 // FUNCTION: GAMEMD 0x0056D6E0
 void MapClass::Compute_Zone_Connections(void)
@@ -3033,7 +3033,7 @@ bool MapClass::Base_Region(Cell const & cell, HousesType & house, ZoneType & zon
 		for (int index = HOUSE_FIRST; index < Houses.Count(); index++) {
 			HouseClass * h = Houses[index];
 
-			if (h && !h->IsDefeated && h->Get_Base_Coord() != COORD_NONE) {
+			if (h && !h->IsDefeated && h->FUN_0050DF30() != COORD_NONE) {
 				zone = h->Which_Zone(cell);
 				if (zone != ZONE_NONE) {
 					house = h->Class->House;
@@ -3616,17 +3616,10 @@ bool MapClass::Destroy_Train_Bridge_Span(Cell const &cell, FacingType dir, Rect 
 
 		if (dirty != 0) {
 			Point2D startpix;
-			Coord coord;
-			coord.X = cell.X * 256 + 128;
-			coord.Y = cell.Y * 256 + 128;
-			coord.Z = LEVEL_LEPTON_H * startptr->Height;
-			TacticalMap->Coord_To_Pixel(coord, startpix);
+			TacticalMap->Coord_To_Pixel(Coord(cell, LEVEL_LEPTON_H * startptr->Height), startpix);
 
 			Point2D endpix;
-			coord.X = lastcell.X * 256 + 128;
-			coord.Y = lastcell.Y * 256 + 128;
-			coord.Z = LEVEL_LEPTON_H * startptr->Height;
-			TacticalMap->Coord_To_Pixel(coord, endpix);
+			TacticalMap->Coord_To_Pixel(Coord(lastcell, LEVEL_LEPTON_H * startptr->Height), endpix);
 
 			Rect bounds;
 			bounds.X = min(startpix.X, endpix.X) - 64;
@@ -3665,8 +3658,7 @@ bool MapClass::Destroy_Train_Bridge_Span(Cell const &cell, FacingType dir, Rect 
 				Spring_Bridge_Destruction_Triggers(spanstart, lastcell);
 			}
 
-			Cell const &origin = startptr->Fetch_CellID();
-			Cell next = origin + AdjacentCell[dir & 7];
+			Cell next = Adjacent_Cell(startptr->Fetch_CellID(), dir);
 			startptr = &Map[next];
 		}
 	}
@@ -3677,7 +3669,7 @@ bool MapClass::Destroy_Train_Bridge_Span(Cell const &cell, FacingType dir, Rect 
 // FUNCTION: GAMEMD 0x00571050
 void MapClass::Destroy_Train_Bridge_Connections(Cell const & cell)
 {
-	CellClass * cellptr = &BlubCell;
+	CellClass * cellptr = &InvalidCell;
 	int facing = FACING_N;
 	for (int index = 0; index < 8; index++) {
 		Cell adjacent = Adjacent_Cell(cell, FacingType(facing));
@@ -4694,7 +4686,7 @@ destroy_span:
 	}
 
 finished:
-	Update_Pathfinding_1();
+	Zone_Reset();
 }
 
 // FUNCTION: GAMEMD 0x00574600
@@ -4910,7 +4902,7 @@ destroy_span:
 	}
 
 finished:
-	Update_Pathfinding_1();
+	Zone_Reset();
 }
 
 // FUNCTION: GAMEMD 0x00575220
@@ -4953,7 +4945,7 @@ void MapClass::FUN_00575220(Cell const & cell)
 			}
 		}
 		for (int j = 0; j < 3; j++) {
-			if (FUN_0057BAA0(c)) {
+			if (Damage_Low_Bridge(c)) {
 				break;
 			}
 		}
@@ -4964,7 +4956,7 @@ void MapClass::FUN_00575220(Cell const & cell)
 			break;
 		}
 	}
-	Update_Pathfinding_1();
+	Zone_Reset();
 	TacticalMap->IsFirstRender = true;
 }
 
@@ -5008,7 +5000,7 @@ void MapClass::FUN_00575540(Cell const & cell)
 			}
 		}
 		for (int j = 0; j < 3; j++) {
-			if (FUN_0057BAA0(c)) {
+			if (Damage_Low_Bridge(c)) {
 				break;
 			}
 		}
@@ -5019,7 +5011,7 @@ void MapClass::FUN_00575540(Cell const & cell)
 			break;
 		}
 	}
-	Update_Pathfinding_1();
+	Zone_Reset();
 	TacticalMap->IsFirstRender = true;
 }
 
@@ -5074,7 +5066,7 @@ void MapClass::FUN_00575870(Cell const & cell)
 			break;
 		}
 	}
-	Update_Pathfinding_1();
+	Zone_Reset();
 	TacticalMap->IsFirstRender = true;
 }
 
@@ -5129,7 +5121,7 @@ void MapClass::FUN_00575BA0(Cell const & cell)
 			break;
 		}
 	}
-	Update_Pathfinding_1();
+	Zone_Reset();
 	TacticalMap->IsFirstRender = true;
 }
 
@@ -5238,17 +5230,10 @@ bool MapClass::Destroy_High_Bridge_Span(Cell const &cell, FacingType dir, Rect *
 
 		if (dirty != 0) {
 			Point2D startpix;
-			Coord coord;
-			coord.X = cell.X * 256 + 128;
-			coord.Y = cell.Y * 256 + 128;
-			coord.Z = LEVEL_LEPTON_H * startptr->Height;
-			TacticalMap->Coord_To_Pixel(coord, startpix);
+			TacticalMap->Coord_To_Pixel(Coord(cell, LEVEL_LEPTON_H * startptr->Height), startpix);
 
 			Point2D endpix;
-			coord.X = lastcell.X * 256 + 128;
-			coord.Y = lastcell.Y * 256 + 128;
-			coord.Z = LEVEL_LEPTON_H * startptr->Height;
-			TacticalMap->Coord_To_Pixel(coord, endpix);
+			TacticalMap->Coord_To_Pixel(Coord(lastcell, LEVEL_LEPTON_H * startptr->Height), endpix);
 
 			Rect bounds;
 			bounds.X = min(startpix.X, endpix.X) - 64;
@@ -5289,8 +5274,7 @@ bool MapClass::Destroy_High_Bridge_Span(Cell const &cell, FacingType dir, Rect *
 				Spring_Bridge_Destruction_Triggers(spanstart, lastcell);
 			}
 
-			Cell const &origin = startptr->Fetch_CellID();
-			Cell next = origin + AdjacentCell[dir & 7];
+			Cell next = Adjacent_Cell(startptr->Fetch_CellID(), dir);
 			startptr = &Map[next];
 		}
 	}
@@ -5301,7 +5285,7 @@ bool MapClass::Destroy_High_Bridge_Span(Cell const &cell, FacingType dir, Rect *
 // FUNCTION: GAMEMD 0x00576770
 void MapClass::Destroy_High_Bridge_Connections(Cell const & cell)
 {
-	CellClass * cellptr = &BlubCell;
+	CellClass * cellptr = &InvalidCell;
 	int facing = FACING_N;
 	for (int index = 0; index < 8; index++) {
 		Cell adjacent = Adjacent_Cell(cell, FacingType(facing));
@@ -5409,7 +5393,7 @@ static inline void Update_Bridge_Zones(MapClass & map, Cell const & cell)
 	if (!map.Unregister_Subzone_Connections(cell)) {
 		return;
 	}
-	map.Update_Pathfinding_1();
+	map.Zone_Reset();
 }
 
 // FUNCTION: GAMEMD 0x00576BA0
@@ -5497,7 +5481,9 @@ bool MapClass::Damage_High_Bridge(Cell const & cell)
 				Destroy_High_Bridge_Connections(
 					Adjacent_Cell(middle_cellptr->Fetch_CellID(), FACING_E));
 
-				Update_Bridge_Zones(*this, zone_cell);
+				if (Unregister_Subzone_Connections(zone_cell)) {
+					Zone_Reset();
+				}
 
 				DynamicVectorClass<Cell> cells;
 				for (int x = 0; x < 2; x++) {
@@ -5586,7 +5572,9 @@ bool MapClass::Damage_High_Bridge(Cell const & cell)
 					Destroy_High_Bridge_Connections(
 						middle_cellptr->Fetch_CellID() + AdjacentCell[FACING_S]);
 
-					Update_Bridge_Zones(*this, zone_cell);
+					if (Unregister_Subzone_Connections(zone_cell)) {
+						Zone_Reset();
+					}
 
 					DynamicVectorClass<Cell> cells;
 					for (int y = 0; y < 2; y++) {
@@ -5762,7 +5750,7 @@ void MapClass::Reshroud(HouseClass * house)
 
 	if (house == PlayerPtr || house == NULL) {
 		if (house == NULL) {
-			FUN_004068E0("We tried to reset the shroud without an owner");
+			DebugString("We tried to reset the shroud without an owner");
 		}
 		Map.Update_Technos_Visibility(false, false);
 		Reset_Iterator();
@@ -5778,7 +5766,7 @@ void MapClass::Reshroud(HouseClass * house)
 		}
 		Map.Reveal_Technos(false, false);
 		PlayerPtr->IsVisionary = false;
-		Map.sub_657CE0();
+		Map.Complete_Radar_Refresh();
 		Flag_To_Redraw(GS_REDRAW_ALL);
 	}
 }
@@ -5792,7 +5780,7 @@ void MapClass::Shroud_The_Map(HouseClass * house)
 
 	if (house == PlayerPtr || house == NULL) {
 		if (house == NULL) {
-			FUN_004068E0("We tried to reset the shroud without an owner");
+			DebugString("We tried to reset the shroud without an owner");
 		}
 		Reset_Iterator();
 		CellClass * cellptr = Iterate();
@@ -5805,7 +5793,7 @@ void MapClass::Shroud_The_Map(HouseClass * house)
 		}
 		Map.All_To_Look(false, false);
 		PlayerPtr->IsVisionary = false;
-		Map.sub_657CE0();
+		Map.Complete_Radar_Refresh();
 		Flag_To_Redraw(GS_REDRAW_ALL);
 	}
 }
@@ -5819,7 +5807,7 @@ void MapClass::FUN_00577C90(HouseClass * house)
 
 	if (house == PlayerPtr || house == NULL) {
 		if (house == NULL) {
-			FUN_004068E0("We tried to reset the shroud without an owner");
+			DebugString("We tried to reset the shroud without an owner");
 		}
 		Map.Update_Technos_Visibility(false, false);
 		Reset_Iterator();
@@ -5836,7 +5824,7 @@ void MapClass::FUN_00577C90(HouseClass * house)
 		}
 		Map.Reveal_Technos(false, false);
 		PlayerPtr->IsVisionary = false;
-		Map.sub_657CE0();
+		Map.Complete_Radar_Refresh();
 		Flag_To_Redraw(GS_REDRAW_ALL);
 	}
 }
@@ -5850,7 +5838,7 @@ void MapClass::Reveal(HouseClass * house)
 
 	if (house == PlayerPtr || house == NULL) {
 		if (house == NULL) {
-			FUN_004068E0("We tried to clear the shroud without an owner");
+			DebugString("We tried to clear the shroud without an owner");
 		}
 		bool edge = (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.MPGameMode != NULL && !Session.MPGameMode->vt_entry_04();
 		if (!PlayerPtr->IsVisionary) {
@@ -5885,7 +5873,7 @@ void MapClass::Reveal(HouseClass * house)
 				}
 			}
 			Map.Reveal_Technos(false, false);
-			Map.sub_657CE0();
+			Map.Complete_Radar_Refresh();
 			Map.Flag_To_Redraw(GS_REDRAW_ALL);
 		}
 	}
@@ -5900,7 +5888,7 @@ void MapClass::Reveal_The_Map(HouseClass * house)
 
 	if (house == PlayerPtr || house == NULL) {
 		if (house == NULL) {
-			FUN_004068E0("We tried to clear the shroud without an owner");
+			DebugString("We tried to clear the shroud without an owner");
 		}
 		bool edge = (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.MPGameMode != NULL && !Session.MPGameMode->vt_entry_04();
 		if (!PlayerPtr->IsVisionary) {
@@ -5917,7 +5905,7 @@ void MapClass::Reveal_The_Map(HouseClass * house)
 				}
 				cellptr = Map.Iterate();
 			}
-			Map.sub_657CE0();
+			Map.Complete_Radar_Refresh();
 			Map.Flag_To_Redraw(GS_REDRAW_TACTICAL);
 		}
 	}
@@ -6441,13 +6429,15 @@ bool MapClass::Expand_High_Ground(CellClass * cellptr, int region_id)
 }
 
 // SYNTHETIC: GAMEMD 0x00579320 SYMBOL
-// _$E245
+// _$E236
 const Cell CliffVariantOffsets[] = {
 	Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0),
 	Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0),
 	Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0),
 	Cell(0, 0), Cell(1, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0), Cell(0, 0),
 };
+
+unsigned int Pick_Random_UInt(unsigned int minval, unsigned int maxval);
 
 // FUNCTION: GAMEMD 0x00579620
 bool MapClass::Place_Cliff(CellClass * cellptr, int region_id)
@@ -6841,8 +6831,37 @@ int ShorePieceFacings[] = {
 	4, 4
 };
 
+FacingType BridgeSideFacings[] = {
+	FACING_N,
+	FACING_N,
+	FACING_NONE,
+	FACING_E,
+	FACING_E,
+	FACING_NONE,
+	FACING_N,
+	FACING_N,
+	FACING_N,
+	FACING_N,
+	FACING_N,
+	FACING_E,
+	FACING_E,
+	FACING_E,
+	FACING_E,
+	FACING_E
+};
+
+// GLOBAL: GAMEMD 0x0082A984
+int FromRegionQuadrants[FACING_COUNT][2] = {
+	{ 0, 1 }, { 1, 1 }, { 1, 3 }, { 3, 3 }, { 2, 3 }, { 2, 2 }, { 0, 2 }, { 0, 0 },
+};
+
+// GLOBAL: GAMEMD 0x0082A9C4
+int ToRegionQuadrants[FACING_COUNT][2] = {
+	{ 2, 3 }, { 2, 2 }, { 0, 2 }, { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 3 }, { 3, 3 },
+};
+
 // SYNTHETIC: GAMEMD 0x0057A9C0 SYMBOL
-// _$E249
+// _$E240
 Cell ShorePieceOffsets[] = {
 	Cell(0, -1),
 	Cell(0, -1),
@@ -8288,7 +8307,7 @@ void MapClass::Repair_Low_Bridge_EW(Cell const & cell)
 	} while (Is_Low_Bridge(cellnum));
 
 	if (changed) {
-		Update_Pathfinding_1();
+		Zone_Reset();
 	}
 
 	if (recalc_rect.Is_Valid() != 0) {
@@ -8372,7 +8391,7 @@ void MapClass::Repair_Low_Bridge_NS(Cell const & cell)
 	} while (Is_Low_Bridge(cellnum));
 
 	if (changed) {
-		Update_Pathfinding_1();
+		Zone_Reset();
 	}
 
 	if (recalc_rect.Is_Valid() != 0) {
@@ -8457,7 +8476,7 @@ void MapClass::FUN_005800D0(Cell const & cell)
 	} while (Is_Low_Bridge2(cellnum));
 
 	if (changed) {
-		Update_Pathfinding_1();
+		Zone_Reset();
 	}
 
 	if (recalc_rect.Is_Valid() != 0) {
@@ -8541,7 +8560,7 @@ void MapClass::FUN_00580600(Cell const & cell)
 	} while (Is_Low_Bridge2(cellnum));
 
 	if (changed) {
-		Update_Pathfinding_1();
+		Zone_Reset();
 	}
 
 	if (recalc_rect.Is_Valid() != 0) {
@@ -8697,7 +8716,7 @@ void MapClass::Collapse_Cliff(CellClass *cptr)
 		slope1->Unlimbo(Coord(point), DIR_N);
 		ObjectClass *slope2 = IsometricTileTypes[IsometricTileTypeClass::SlopeSetPieces + 1]->Create_One_Of(NULL);
 		slope2->Unlimbo(Coord(point + Cell(3, 0)), DIR_N);
-		Update_Pathfinding_1();
+		Zone_Reset();
 		IsometricTileTypeClass *ittype = IsometricTileTypes[IsometricTileTypeClass::DestroyableCliffs];
 		IsoTileSet const *image = (IsoTileSet const *)ittype->Get_Image_Data();
 		int x;
@@ -8785,7 +8804,7 @@ void MapClass::Collapse_Cliff(CellClass *cptr)
 		slope1->Unlimbo(Coord(point), DIR_N);
 		ObjectClass *slope2 = IsometricTileTypes[IsometricTileTypeClass::SlopeSetPieces + 2]->Create_One_Of(NULL);
 		slope2->Unlimbo(Coord(point + Cell(0, 3)), DIR_N);
-		Update_Pathfinding_1();
+		Zone_Reset();
 		IsometricTileTypeClass *ittype =
 		    IsometricTileTypes[IsometricTileTypeClass::DestroyableCliffs + DESTROYABLE_CLIFFS_COUNT - 1];
 		IsoTileSet const *image = (IsoTileSet const *)ittype->Get_Image_Data();
@@ -9182,8 +9201,6 @@ void MapClass::Register_Subzone_Zone_Connections(int subzone)
 		}
 	}
 }
-
-extern FacingType BridgeSideFacings[];
 
 static inline void Set_Zone_Record(SUBZONE_CONNECTION_HASH_SET::ObjectType & record, unsigned int key)
 {
@@ -10118,18 +10135,9 @@ bool MapClass::Rebuild_Cliffs_At(Cell const & cell)
 }
 
 // SYNTHETIC: GAMEMD 0x00585EE0 SYMBOL
-// _$E254
+// _$E245
 Cell RegionQuadrantOffsets[4] = {
 	Cell(0, 0), Cell(REGION_WIDTH, 0), Cell(0, REGION_HEIGHT), Cell(REGION_WIDTH, REGION_HEIGHT),
-};
-
-// GLOBAL: GAMEMD 0x0082A984
-int FromRegionQuadrants[FACING_COUNT][2] = {
-	{ 0, 1 }, { 1, 1 }, { 1, 3 }, { 3, 3 }, { 2, 3 }, { 2, 2 }, { 0, 2 }, { 0, 0 },
-};
-// GLOBAL: GAMEMD 0x0082A9C4
-int ToRegionQuadrants[FACING_COUNT][2] = {
-	{ 2, 3 }, { 2, 2 }, { 0, 2 }, { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 3 }, { 3, 3 },
 };
 
 // FUNCTION: GAMEMD 0x00585F40
@@ -10231,7 +10239,7 @@ bool MapClass::Is_Something_Nearby(Cell const & cell, int radius)
 // FUNCTION: GAMEMD 0x00586360
 bool MapClass::Is_Shrouded(Coord const & coord)
 {
-	int level_height = coord.Z / DAT_00ABDE88;
+	int level_height = coord.Z / LEVEL_LEPTON_H;
 	if ((level_height & 1) != 0) {
 		int offset = level_height / 2 + 1;
 		Cell cell = coord.As_Cell();
@@ -10258,7 +10266,7 @@ bool MapClass::Is_Shrouded(Coord const & coord)
 bool MapClass::Is_Under_Fog(Coord const & coord)
 {
 	CellClass * cptr;
-	int level_height = coord.Z / DAT_00ABDE88;
+	int level_height = coord.Z / LEVEL_LEPTON_H;
 	if ((level_height & 1) != 0) {
 		int offset = level_height / 2 + 1;
 		Cell cell = coord.As_Cell();
@@ -11059,7 +11067,6 @@ void __fastcall FUN_00588AC0(MapClass * map)
 
 // TEMPLATE: GAMEMD 0x00588C40
 // ??Y?$TPoint2D@F@@QAEABV0@ABV0@@Z
-template class TPoint2D<short>;
 
 // TEMPLATE: GAMEMD 0x00588C60
 // ??G?$TPoint2D@F@@QBE?BV0@ABV0@@Z
@@ -11067,18 +11074,6 @@ template class TPoint2D<short>;
 // TEMPLATE: GAMEMD 0x00588C90
 // ?Clear@?$DynamicVectorClass@USubzoneConnectionStruct@@@@UAEXXZ
 
-template class VectorClass<ZoneConnectionClass>;
-template class DynamicVectorClass<ZoneConnectionClass>;
-template class VectorClass<SubzoneTrackingStruct>;
-template class DynamicVectorClass<SubzoneTrackingStruct>;
-template class VectorClass<SubzoneConnectionStruct>;
-template class DynamicVectorClass<SubzoneConnectionStruct>;
-template class VectorClass<CellClass *>;
-template class VectorClass<PassabilityType>;
-template class DynamicVectorClass<PassabilityType>;
-template class DynamicVectorClass<HashObject<unsigned int, unsigned int> >;
-template class VectorClass<HashObject<unsigned int, SubzoneConnectionStruct> >;
-template class DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct> >;
 
 // TEMPLATE: GAMEMD 0x00588CC0
 // ?ID@?$DynamicVectorClass@USubzoneConnectionStruct@@@@UAEHPBUSubzoneConnectionStruct@@@Z
@@ -11217,20 +11212,6 @@ template class DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStru
 
 // TEMPLATE: GAMEMD 0x00589E20
 // ?Add_Object@?$HashTableClass@IUSubzoneConnectionStruct@@@@QAE_NHABU?$HashObject@IUSubzoneConnectionStruct@@@@@Z
-bool HashTableClass<unsigned int, SubzoneConnectionStruct>::Add_Object(int bucket_index, ObjectType const & object)
-{
-	BucketType & bucket = Buckets[bucket_index];
-
-	ObjectType * obj = &bucket[0];
-	for (int index = bucket.Count() - 1; index >= 0; index--) {
-		if ((unsigned int &)object == (unsigned int &)*obj) {
-			return(false);
-		}
-		obj++;
-	}
-	bucket.Add(object);
-	return(true);
-}
 
 // TEMPLATE: GAMEMD 0x00589EB0
 // ??8?$VectorClass@W4PassabilityType@@@@UBE_NABV0@@Z
@@ -11247,7 +11228,6 @@ bool HashTableClass<unsigned int, SubzoneConnectionStruct>::Add_Object(int bucke
 // TEMPLATE: GAMEMD 0x0058A010
 // ?ID@?$VectorClass@W4PassabilityType@@@@UAEHPBW4PassabilityType@@@Z
 
-template class DynamicVectorClass<int>;
 
 // TEMPLATE: GAMEMD 0x0058A030
 // ?Resize@?$DynamicVectorClass@W4PassabilityType@@@@UAE_NHPBW4PassabilityType@@@Z
@@ -11255,7 +11235,6 @@ template class DynamicVectorClass<int>;
 // TEMPLATE: GAMEMD 0x0058A0E0
 // ?ID@?$DynamicVectorClass@W4PassabilityType@@@@UAEHABW4PassabilityType@@@Z
 
-template class VectorClass<HashObject<unsigned int, unsigned int> >;
 
 // TEMPLATE: GAMEMD 0x0058A110
 // ??8?$VectorClass@U?$HashObject@II@@@@UBE_NABV0@@Z
@@ -11284,15 +11263,8 @@ template class VectorClass<HashObject<unsigned int, unsigned int> >;
 // SYNTHETIC: GAMEMD 0x0058A470
 // ??_G?$VectorClass@USubzoneTrackingStruct@@@@UAEPAXI@Z
 
-// FUNCTION: GAMEMD 0x0058A500
-SubzoneTrackingStruct & SubzoneTrackingStruct::operator=(const SubzoneTrackingStruct & that)
-{
-	Connections = that.Connections;
-	ParentSubzoneID = that.ParentSubzoneID;
-	Passability = that.Passability;
-	ThreatRegion = that.ThreatRegion;
-	return(*this);
-}
+// SYNTHETIC: GAMEMD 0x0058A500
+// SubzoneTrackingStruct::operator=
 
 // SYNTHETIC: GAMEMD 0x0058A5B0
 // ??_G?$DynamicVectorClass@USubzoneTrackingStruct@@@@UAEPAXI@Z
@@ -11366,3 +11338,20 @@ SubzoneTrackingStruct & SubzoneTrackingStruct::operator=(const SubzoneTrackingSt
 
 // SYNTHETIC: GAMEMD 0x00588C10
 // ??4AbstractClass@@QAEAAV0@ABV0@@Z
+
+int LastAdjacentZone;
+
+int const MapClass::RadiusCount[] = {
+	/* 0  */	1,
+	/* 1  */	1 + 8,
+	/* 2  */	1 + 8 + 12,
+	/* 3  */	1 + 8 + 12 + 16,
+	/* 4  */	1 + 8 + 12 + 16 + 24,
+	/* 5  */	1 + 8 + 12 + 16 + 24 + 28,
+	/* 6  */	1 + 8 + 12 + 16 + 24 + 28 + 32,
+	/* 7  */	1 + 8 + 12 + 16 + 24 + 28 + 32 + 40,
+	/* 8  */	1 + 8 + 12 + 16 + 24 + 28 + 32 + 40 + 44,
+	/* 9  */	1 + 8 + 12 + 16 + 24 + 28 + 32 + 40 + 44 + 48,
+	/* 10 */	1 + 8 + 12 + 16 + 24 + 28 + 32 + 40 + 44 + 48 + 56,
+	/* 11 */	369,
+};

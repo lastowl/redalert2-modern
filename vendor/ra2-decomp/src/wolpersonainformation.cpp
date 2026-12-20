@@ -7,8 +7,8 @@
 #include <math.h>
 #include "cdfile.h"
 #include "ini.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 #include "playerprofile.h"
 #include "wolapi/wolapi.h"
 #include "rcptr.h"
@@ -19,44 +19,41 @@
 #include <stdlib.h>
 
 // SYNTHETIC: GAMEMD 0x007784D0 SYMBOL
-// _$E46
+// _$E7
 
 namespace fastmath { double __cdecl sqrt(double x); double __cdecl tan(double x); double __cdecl atan(double x); }
 wchar_t * __fastcall Narrow_To_Wide(char const * text);
 char * __fastcall FUN_007350C0(wchar_t const * text);
 extern "C" wchar_t * __cdecl wcsstr(wchar_t const *, wchar_t const *);
 void __fastcall FUN_00778F30(Wstring * from, WideWstring * to);
+char __fastcall FUN_00779650(Wstring const * from, WideWstring * to);
 
-static inline int WOL_Int(INIClass & ini, Wstring const & section, char const * key, int def)
-{
-	return ini.Get_Int(section, key, def);
-}
 // SYNTHETIC: GAMEMD 0x007784F0 SYMBOL
-// _$E7
-// SYNTHETIC: GAMEMD 0x00778520 SYMBOL
 // _$E10
-// SYNTHETIC: GAMEMD 0x00778540 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778520 SYMBOL
 // _$E13
-// SYNTHETIC: GAMEMD 0x00778560 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778540 SYMBOL
 // _$E16
-// SYNTHETIC: GAMEMD 0x00778580 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778560 SYMBOL
 // _$E19
-// SYNTHETIC: GAMEMD 0x007785A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778580 SYMBOL
 // _$E22
-// SYNTHETIC: GAMEMD 0x007785C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007785A0 SYMBOL
 // _$E25
-// SYNTHETIC: GAMEMD 0x00778600 SYMBOL
+// SYNTHETIC: GAMEMD 0x007785C0 SYMBOL
 // _$E28
-// SYNTHETIC: GAMEMD 0x00778630 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778600 SYMBOL
 // _$E31
-// SYNTHETIC: GAMEMD 0x00778660 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778630 SYMBOL
 // _$E34
-// SYNTHETIC: GAMEMD 0x00778690 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778660 SYMBOL
 // _$E37
-// SYNTHETIC: GAMEMD 0x007786A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00778690 SYMBOL
 // _$E40
-// SYNTHETIC: GAMEMD 0x007786C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x007786A0 SYMBOL
 // _$E43
+// SYNTHETIC: GAMEMD 0x007786C0 SYMBOL
+// _$E46
 
 // SYNTHETIC: GAMEMD 0x007786E0 SYMBOL
 // _$E51
@@ -84,16 +81,16 @@ rc_ptr<PlayerProfile> __fastcall FUN_00778710(void)
 		INIClass ini;
 		ini.Load(file, false);
 		file.Close();
-		if (ini.GetSection(DAT_00B73590.text())) {
+		if (ini.Find_Section(DAT_00B73590.text())) {
 			ini.Get_String(DAT_00B73590, "Server", server, server);
-			locale = WOL_Int(ini, DAT_00B73590, "Locale", 0);
+			locale = ini.Get_Int(DAT_00B73590, "Locale", 0);
 			country = ini.Get_Int(DAT_00B73590, "Country", -2);
 			color = ini.Get_Int(DAT_00B73590, "Color", -2);
 			ini.Get_String(DAT_00B73590, "UpdateTime", text, text);
 			FUN_00778F30(&text, &timeText);
 			text.clear();
 			ini.Get_String(DAT_00B73590, "UpdateDate", text, text);
-			dateText.set(Narrow_To_Wide(text.text()));
+			FUN_00779650(&text, &dateText);
 		}
 	}
 	PlayerProfile * profile = new PlayerProfile(server, locale, 0, 0, country, color, -1, -1, -1, -1, -1, 1, dateText, timeText);
@@ -117,12 +114,12 @@ rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name)
 	file.Close();
 	Wstring section(name);
 	section.toLower();
-	if (!ini.GetSection(section.text())) {
+	if (!ini.Find_Section(section.text())) {
 		return FUN_00778710();
 	}
 	Wstring server;
 	ini.Get_String(section, "Server", server, server);
-	int locale = WOL_Int(ini, section, "Locale", 0);
+	int locale = ini.Get_Int(section, "Locale", 0);
 	bool localeVerified = ini.Get_Bool(section.get(), "LocaleVerified", false);
 	int country = ini.Get_Int(section, "Country", -2);
 	int color = ini.Get_Int(section, "Color", -2);
@@ -139,7 +136,7 @@ rc_ptr<PlayerProfile> __fastcall FUN_00778A20(Wstring const & name)
 	text.clear();
 	WideWstring dateText;
 	ini.Get_String(section, "UpdateDate", text, text);
-	dateText.set(Narrow_To_Wide(text.text()));
+	FUN_00779650(&text, &dateText);
 	PlayerProfile * profile = new PlayerProfile(server, locale, localeVerified, localeVerified ? 1 : 3, country, color, rank, points, wins, losses, disconnects, matchByRes, dateText, timeText);
 	return rc_ptr<PlayerProfile>(profile);
 }
@@ -419,12 +416,6 @@ PlayerProfile::~PlayerProfile(void)
 {
 }
 
-static inline void WOL_PutInt(INIClass & ini, Wstring const & section, char const * key, int value)
-{
-	Wstring k(key);
-	ini.Put_Int(section, k, value, 0);
-}
-
 // FUNCTION: GAMEMD 0x0077A080
 void PlayerProfile::Save(Wstring const * name)
 {
@@ -663,20 +654,17 @@ void PlayerProfile::AddDisconnects(int delta)
 	}
 }
 
-extern char DAT_00889F64[];
-extern wchar_t DAT_00887734[];
-
 // FUNCTION: GAMEMD 0x0077A8D0
 void __fastcall FUN_0077A8D0(HWND dialog, bool clearBadge)
 {
 	HWND item;
 	if (clearBadge) {
 		HWND badge = GetDlgItem(dialog, 0x628);
-		SendMessageA(badge, 0x4b4, 0, (LPARAM)DAT_00889F64);
+		SendMessageA(badge, 0x4b4, 0, (LPARAM)"");
 		InvalidateRect(badge, NULL, 0);
 	}
 	item = GetDlgItem(dialog, 0x6ef);
-	SendMessageA(item, 0x4b2, 0, (LPARAM)DAT_00887734);
+	SendMessageA(item, 0x4b2, 0, (LPARAM)L"");
 	WideWstring unknown(StringTable::LoadString("GUI:UnknownStats", NULL, "D:\\ra2mdpost\\WOLPersonaInformation.cpp", 0x37c));
 	item = GetDlgItem(dialog, 0x6f0);
 	SendMessageA(item, 0x4b2, 0, (LPARAM)unknown.text());
@@ -804,7 +792,7 @@ void PlayerProfile::FUN_0077A9F0(HWND dialog, Wstring const * name, bool update)
 		Profile_Text(dialog, 0x6EF, title);
 		delete [] title;
 	} else {
-		Profile_Text(dialog, 0x6EF, DAT_00887734);
+		Profile_Text(dialog, 0x6EF, L"");
 	}
 
 	wchar_t * text = new wchar_t[

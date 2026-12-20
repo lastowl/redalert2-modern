@@ -5,9 +5,9 @@
 
 #include "always.h"
 #include "rect.h"
+#include "_map.h"
 #include "geometry.h"
 #include "bounce.h"
-#include "_map.h"
 #include "_tactica.h"
 #include "building.h"
 #include "builtype.h"
@@ -22,43 +22,43 @@
 // _$E2
 
 // SYNTHETIC: GAMEMD 0x004394A0 SYMBOL
-// _$E5
+// _$E9
 
 // SYNTHETIC: GAMEMD 0x004394D0 SYMBOL
-// _$E8
+// _$E12
 
 // SYNTHETIC: GAMEMD 0x004394F0 SYMBOL
-// _$E11
+// _$E15
 
 // SYNTHETIC: GAMEMD 0x00439510 SYMBOL
-// _$E14
+// _$E18
 
 // SYNTHETIC: GAMEMD 0x00439530 SYMBOL
-// _$E17
+// _$E21
 
 // SYNTHETIC: GAMEMD 0x00439550 SYMBOL
-// _$E20
+// _$E24
 
 // SYNTHETIC: GAMEMD 0x00439570 SYMBOL
-// _$E23
+// _$E27
 
 // SYNTHETIC: GAMEMD 0x004395B0 SYMBOL
-// _$E26
+// _$E30
 
 // SYNTHETIC: GAMEMD 0x004395E0 SYMBOL
-// _$E29
+// _$E33
 
 // SYNTHETIC: GAMEMD 0x00439610 SYMBOL
-// _$E32
+// _$E36
 
 // SYNTHETIC: GAMEMD 0x00439640 SYMBOL
-// _$E35
+// _$E39
 
 // SYNTHETIC: GAMEMD 0x00439650 SYMBOL
-// _$E38
+// _$E42
 
 // SYNTHETIC: GAMEMD 0x00439670 SYMBOL
-// _$E41
+// _$E45
 
 static inline Vector3 Normalize_Axis(const Vector3 & vec)
 {
@@ -100,9 +100,9 @@ void BounceClass::Init(Coord const & coord, double elasticity, double gravity, d
 	Velocity = velocity;
 
 	Vector3 rotation_axis(
-		Random_Pick(-65535, 65535) * (1.0f / 65535.0f),
-		Random_Pick(-65535, 65535) * (1.0f / 65535.0f),
-		Random_Pick(-65535, 65535) * (1.0f / 65535.0f)
+		Random_Pick(-65535, 65535) / 65535.0f,
+		Random_Pick(-65535, 65535) / 65535.0f,
+		Random_Pick(-65535, 65535) / 65535.0f
 	);
 
 	rotation_axis = Normalize_Axis(rotation_axis);
@@ -141,6 +141,8 @@ double BounceClass::Get_Remaining_Motion(void) const
 // FUNCTION: GAMEMD 0x00439B00
 BounceResultType BounceClass::AI(void)
 {
+	static const double _min_motion = 2.5;
+
 	BounceResultType bounce_result = BOUNCE_MOVING;
 
 	Vector3 & position = MyCoord;
@@ -179,11 +181,14 @@ BounceResultType BounceClass::AI(void)
 	Rotation = Rotation * AngularVelocity;
 
 	double remaining_motion = Get_Remaining_Motion();
-	if (remaining_motion < 2.5) {
+	if (remaining_motion < _min_motion) {
 		bounce_result = BOUNCE_SETTLED;
 	}
 	return(bounce_result);
 }
+
+// FUNCTION: GAMEMD 0x0043A0B0
+// ??0Vector3@@QAE@MMM@Z
 
 // FUNCTION: GAMEMD 0x0043A0D0
 // ??XVector3@@QAEAAV0@M@Z

@@ -4,23 +4,24 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "ccfile.h"
+#include <math.h>
 #include "ccini.h"
-#include "coopcamp.h"
+#include "ccfile.h"
+#include "geometry.h"
 #include "house.h"
+#include "session.h"
+#include "coopcamp.h"
 #include "houstype.h"
 #include "mplayerscore.h"
 #include <cstring>
 #include <cctype>
-#include <math.h>
-#include "geometry.h"
 
-extern char DAT_0089ED18[];
-extern char DAT_0089F118[];
+char DAT_0089ED18[1024];
+char DAT_0089F118[1024];
 char * __fastcall FUN_007350C0(wchar_t const * text);
-void __cdecl FUN_004068E0(char const * format, ...);
-void __fastcall FUN_005E3720(char const * text);
-extern char DAT_0089F5D8[];
+#include "dbgprint.h"
+void __fastcall SendPublicGameopts(char const * text);
+char DAT_0089F5D8[128];
 
 char __fastcall Hex_Digit(int nibble);
 void __fastcall FUN_0049B7E0(MPlayerScoreType * stats, bool second);
@@ -39,45 +40,43 @@ static inline int HexValue(char c)
 	return 0;
 }
 // SYNTHETIC: GAMEMD 0x0049B180 SYMBOL
-// _$E21
+// _$E14
 // SYNTHETIC: GAMEMD 0x0049B1B0 SYMBOL
-// _$E24
+// _$E17
 // SYNTHETIC: GAMEMD 0x0049B1D0 SYMBOL
-// _$E27
+// _$E20
 // SYNTHETIC: GAMEMD 0x0049B1F0 SYMBOL
-// _$E30
+// _$E23
 // SYNTHETIC: GAMEMD 0x0049B210 SYMBOL
-// _$E33
+// _$E26
 // SYNTHETIC: GAMEMD 0x0049B230 SYMBOL
-// _$E36
+// _$E29
 // SYNTHETIC: GAMEMD 0x0049B250 SYMBOL
-// _$E39
+// _$E32
 // SYNTHETIC: GAMEMD 0x0049B290 SYMBOL
-// _$E42
+// _$E35
 // SYNTHETIC: GAMEMD 0x0049B2C0 SYMBOL
-// _$E45
+// _$E38
 // SYNTHETIC: GAMEMD 0x0049B2F0 SYMBOL
-// _$E48
+// _$E41
 // SYNTHETIC: GAMEMD 0x0049B320 SYMBOL
-// _$E51
+// _$E44
 // SYNTHETIC: GAMEMD 0x0049B330 SYMBOL
-// _$E54
+// _$E47
 // SYNTHETIC: GAMEMD 0x0049B350 SYMBOL
-// _$E57
+// _$E50
 // SYNTHETIC: GAMEMD 0x0049B370 SYMBOL
-// _$E60
-const Rect RECT_NONE_2(0, 0, 0, 0);
+// _$E53
 
 // SYNTHETIC: GAMEMD 0x0049B390 SYMBOL
-// _$E65
+// _$E71
 // SYNTHETIC: GAMEMD 0x0049B420 SYMBOL
-// _$E63
+// _$E69
 CoopCampSource_0049E4F0 DAT_0089F518;
 
 #include "stringtable.h"
 #include "scenario.h"
 #include "ccrand.h"
-#include "session.h"
 
 // FUNCTION: GAMEMD 0x0049B430
 char __fastcall Hex_Digit(int nibble)
@@ -260,7 +259,7 @@ void __fastcall FUN_0049B7E0(MPlayerScoreType * stats, bool second)
 					result = "Loser";
 				}
 				char * name = FUN_007350C0(stats->Name);
-				FUN_004068E0("@@@@ %s: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
+				DebugString("@@@@ %s: %s\n Scheme: %d\n Lost = %d\n Kills = %d\n Built = %d\n Score = %d\n",
 					name, result, stats->Scheme, stats->Lost[0], stats->Kills[0], stats->Built[0], stats->Score[0]);
 				return;
 			}
@@ -269,7 +268,7 @@ void __fastcall FUN_0049B7E0(MPlayerScoreType * stats, bool second)
 	}
 }
 
-static inline void Coop_Format_Time(char * buffer, int time)
+inline void Format_Time(char * buffer, int time)
 {
 	if (buffer != NULL) {
 		if (time / 3600 > 99) time = 100 * 3600 - 1;
@@ -289,11 +288,11 @@ bool CoopCampaignClass::Next_Map(void)
 	MPlayerScoreType second;
 	char gameTime[256];
 	char totalTime[256];
-	FUN_004068E0("@@@@ NextMap\n");
+	DebugString("@@@@ NextMap\n");
 	FUN_0049B7E0(&first, false);
 	FUN_0049B7E0(&second, true);
 	if (!strcmp(Name, FUN_007350C0(first.Name))) {
-		FUN_004068E0("@@@@ %s is local\n", FUN_007350C0(first.Name));
+		DebugString("@@@@ %s is local\n", FUN_007350C0(first.Name));
 		Kills1 += first.Kills[0];
 		Kills2 += second.Kills[0];
 		Built1 += first.Built[0];
@@ -303,7 +302,7 @@ bool CoopCampaignClass::Next_Map(void)
 		Score1 += first.Score[0];
 		Score2 += second.Score[0];
 	} else {
-		FUN_004068E0("@@@@ Assuming %s is local\n", FUN_007350C0(second.Name));
+		DebugString("@@@@ Assuming %s is local\n", FUN_007350C0(second.Name));
 		Kills2 += first.Kills[0];
 		Kills1 += second.Kills[0];
 		Built2 += first.Built[0];
@@ -313,10 +312,10 @@ bool CoopCampaignClass::Next_Map(void)
 		Score2 += first.Score[0];
 		Score1 += second.Score[0];
 	}
-	Coop_Format_Time(gameTime, Scen->ElapsedTimer / 60);
+	Format_Time(gameTime, Scen->ElapsedTimer / 60);
 	Time += Scen->ElapsedTimer;
-	Coop_Format_Time(totalTime, Time);
-	FUN_004068E0("@@@@ Game Time: %s, Total Time: %s\n", gameTime, totalTime);
+	Format_Time(totalTime, Time);
+	DebugString("@@@@ Game Time: %s, Total Time: %s\n", gameTime, totalTime);
 	CurrentMap++;
 	return true;
 }
@@ -637,7 +636,7 @@ bool CoopCampaignClass::Set_Campaign_Info(int index, DynamicVectorClass<int> pic
 			strcpy(Map, DAT_0089F118);
 		}
 		else Map[0] = 0;
-		FUN_004068E0("@@@@ SetCampaignInfo saw campaign_type %d\n", CampaignType);
+		DebugString("@@@@ SetCampaignInfo saw campaign_type %d\n", CampaignType);
 	}
 	return Field6C;
 }
@@ -758,9 +757,9 @@ bool CoopCampaignClass::Send_Campaign_Options(void)
 	strcat(line, Quoted_Printable_Encode(Name));
 	strcat(line, ",");
 	strcat(line, Quoted_Printable_Encode(Map));
-	FUN_004068E0("@@@@ Sending campaign game option string: %s\n", line);
-	FUN_005E3720(line);
-	FUN_004068E0("@@@@ Sent\n");
+	DebugString("@@@@ Sending campaign game option string: %s\n", line);
+	SendPublicGameopts(line);
+	DebugString("@@@@ Sent\n");
 	return true;
 }
 
@@ -992,10 +991,6 @@ bool CoopCampSource_0049E4F0::Copy_Description_Names(DynamicVectorClass<wchar_t 
 
 // TEMPLATE: GAMEMD 0x0049E8E0
 // ??0?$List@PAUINISection@INIClass@@@@QAE@XZ
-
-template class DynamicVectorClass<char *>;
-template class DynamicVectorClass<CoopCampNameList *>;
-template class VectorClass<CoopCampNameList *>;
 
 // TEMPLATE: GAMEMD 0x0049E950
 // ?Clear@?$DynamicVectorClass@PAD@@UAEXXZ

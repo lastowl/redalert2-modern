@@ -24,7 +24,6 @@ namespace OwnerDraw {
 
 	struct CellData {
 		CellData(void);
-		CellData(CellData const & that) : type(that.type), string(that.string), hint(that.hint), color(that.color), surf(that.surf), pingtime(that.pingtime)  {}
 		CellData const & operator=(CellData & that)
 		{
 			type = that.type;
@@ -59,7 +58,6 @@ namespace OwnerDraw {
 
 	struct ColumnData {
 		ColumnData(void) : xPos(0), width(0), cells() {}
-		ColumnData(ColumnData & that);
 
 		int xPos;
 
@@ -144,7 +142,7 @@ namespace OwnerDraw {
 	bool Subclass_Dialog(HWND window, LPARAM lParam);
 
 	void Draw_Item(LPDRAWITEMSTRUCT drawit);
-	void Draw_Dialog_Back(HWND window);
+	void Paint(HWND window);
 
 	int Capture_Mouse(void);
 	int Release_Mouse(void);

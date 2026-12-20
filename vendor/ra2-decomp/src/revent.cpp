@@ -45,6 +45,28 @@
 // SYNTHETIC: GAMEMD 0x0065F990 SYMBOL
 // _$E42
 
+const char * RadarEventNames[RADAREVENT_COUNT] = {
+	"Combat Event",
+	"Noncombat Event",
+	"DropZone Event",
+	"Base Attacked Event",
+	"Harvester Attacked Event",
+	"Enemy Sensed Event",
+	"Unit Produced Event",
+	"Unit Lost Event",
+	"Unit Repaired Event",
+	"Building Infiltrated Event",
+	"Building Captured Event",
+	"Beacon Placed Event",
+	"Superweapon Detected Event",
+	"Superweapon Activated Event",
+	"Bridge Repaired Event",
+	"Garrison Abandoned Event",
+	"Ally Base Attacked Event",
+};
+
+extern int const DAT_007F0990 = 8;
+
 const RadarEventInfo RadarEventTable[RADAREVENT_COUNT] = {
 	{8, 200, 400, true},
 	{8, 200, 400, false},
@@ -65,23 +87,23 @@ const RadarEventInfo RadarEventTable[RADAREVENT_COUNT] = {
 	{8, 200, 600, true},
 };
 
-// SYNTHETIC: GAMEMD 0x0065FA60 SYMBOL
-// _$E49
-Cell DAT_00B04D48[8];
 int DAT_00B04D88;
-extern Cell DAT_00B04D68;
 int DAT_00B04DD8;
 void Remember_Radar_Event_Cell(Cell const & cell);
 
 // SYNTHETIC: GAMEMD 0x0065F9B0 SYMBOL
-// _$E122
+// _$E113
 // SYNTHETIC: GAMEMD 0x0065F9F0 SYMBOL
-// _$E119
+// _$E110
 DynamicVectorClass<RadarEventClass *> RadarEventClass::RadarEvents;
 
 // SYNTHETIC: GAMEMD 0x0065FA50 SYMBOL
-// _$E125
+// _$E116
 Cell LastRadarEventCell(0,0);
+
+// SYNTHETIC: GAMEMD 0x0065FA60 SYMBOL
+// _$E119
+Cell DAT_00B04D48[8];
 
 // FUNCTION: GAMEMD 0x0065FA70
 bool RadarEventClass::Create(RadarEventType event, Cell cell)
@@ -173,7 +195,7 @@ void RadarEventClass::Process(void)
 					DurationTimer = Get_Duration();
 				} else {
 					RotationAngle += RotationSpeed;
-					RotationSpeed = MAX(Rule->RadarEventRotationSpeed * (1.0f / 3.0f), RotationSpeed - Rule->RadarEventRotationSpeed * 0.02f);
+					RotationSpeed = MAX(Rule->RadarEventRotationSpeed * (1.0f / 3.0f), RotationSpeed - Rule->RadarEventRotationSpeed / 50.0f);
 				}
 			} else {
 				RotationAngle = RotationSpeed + RotationAngle;
@@ -202,6 +224,46 @@ void RadarEventClass::Draw_Events(void)
 		RadarEventClass * event = RadarEvents[index];
 		if (event->VisibilityTimer > 0 || event->IsRotating) {
 			event->Draw();
+		}
+	}
+}
+
+// FUNCTION: GAMEMD 0x00660050
+void RadarEventClass::Draw(void)
+{
+	Point2D event_rect[4];
+	int i;
+
+	RGBClass color1 = Get_Max_Color();
+	RGBClass color2 = Get_Min_Color();
+	if (color1 == RGBClass(0, 0, 0)) return;
+
+	Get_Event_Rect(event_rect);
+
+	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
+		event_rect[i] += Offset;
+	}
+
+	float color_factor = ColorFactor;
+
+	int dy = abs(event_rect[0].Y - event_rect[1].Y);
+	int dx = abs(event_rect[0].X - event_rect[1].X);
+	int maxdist = MAX(dx, dy);
+
+	float rate = (Radius * 2) * 0.7071067811865475 / (float)maxdist * ColorSpeed;
+
+
+	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
+		Map.RadarSurface->Draw_Ping_Pong_Gradient_Line(Map.RadarSurface->Get_Rect(), event_rect[i], event_rect[(i + 1) % 4], color1, color2, rate, color_factor);
+	}
+
+	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
+		Clip_Line_To_Rect(event_rect[i], event_rect[(i + 1) % 4], Map.RadarSurface->Get_Rect());
+	}
+
+	if (Map.RadarMode == RadarClass::RMODE_TACTICAL && Map.RadarState == RadarClass::RSTATE_ACTIVE) {
+		for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
+			Map.LastDrawRect = Intersect(Union(Map.LastDrawRect, Rect(event_rect[i].X, event_rect[i].Y, 1, 1) + Map.RadarRect.TopLeft), Map.RadarRect);
 		}
 	}
 }
@@ -421,20 +483,10 @@ void Remember_Radar_Event_Cell(Cell const & cell)
 Cell Recall_Radar_Event_Cell(void)
 {
 	if (DAT_00B04D88 == -1) {
-		return(DAT_00B04D68);
+		return(CELL_NONE);
 	}
 	DAT_00B04DD8 = DAT_00B04D88;
 	return(DAT_00B04D48[DAT_00B04D88]);
-}
-
-// FUNCTION: GAMEMD 0x00660C50
-void Reset_Radar_Event_Cells(void)
-{
-	DAT_00B04D88 = -1;
-	DAT_00B04DD8 = -1;
-	for (int i = 0; i < 8; i++) {
-		DAT_00B04D48[i] = DAT_00B04D68;
-	}
 }
 
 // TEMPLATE: GAMEMD 0x00660C80
@@ -476,15 +528,14 @@ void Reset_Radar_Event_Cells(void)
 // SYNTHETIC: GAMEMD 0x00660FD0
 // ??_G?$DynamicVectorClass@PAVRadarEventClass@@@@UAEPAXI@Z
 
-template class DynamicVectorClass<RadarEventClass *>;
 
 // FUNCTION: GAMEMD 0x00660BE0
 Cell Recall_Previous_Radar_Event_Cell(void)
 {
-	if (DAT_00B04D88 == -1) return DAT_00B04D68;
+	if (DAT_00B04D88 == -1) return CELL_NONE;
 	int previous = DAT_00B04DD8 - 1;
 	if (previous < 0) previous += 8;
-	if (DAT_00B04D48[previous] == DAT_00B04D68) {
+	if (DAT_00B04D48[previous] == CELL_NONE) {
 		Cell result = DAT_00B04D48[DAT_00B04D88];
 		DAT_00B04DD8 = DAT_00B04D88;
 		return result;
@@ -494,42 +545,12 @@ Cell Recall_Previous_Radar_Event_Cell(void)
 	return result;
 }
 
-// FUNCTION: GAMEMD 0x00660050
-void RadarEventClass::Draw(void)
+// FUNCTION: GAMEMD 0x00660C50
+void Reset_Radar_Event_Cells(void)
 {
-	Point2D event_rect[4];
-	int i;
-
-	RGBClass color1 = Get_Max_Color();
-	RGBClass color2 = Get_Min_Color();
-	if (color1 == RGBClass(0, 0, 0)) return;
-
-	Get_Event_Rect(event_rect);
-
-	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
-		event_rect[i] += Offset;
-	}
-
-	float color_factor = ColorFactor;
-
-	int dy = abs(event_rect[0].Y - event_rect[1].Y);
-	int dx = abs(event_rect[0].X - event_rect[1].X);
-	int maxdist = MAX(dx, dy);
-
-	float rate = (Radius * 2) * 0.7071067811865475 / (float)maxdist * ColorSpeed;
-
-
-	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
-		Map.RadarSurface->Draw_Ping_Pong_Gradient_Line(Map.RadarSurface->Get_Rect(), event_rect[i], event_rect[(i + 1) % 4], color1, color2, rate, color_factor);
-	}
-
-	for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
-		Clip_Line_To_Rect(event_rect[i], event_rect[(i + 1) % 4], Map.RadarSurface->Get_Rect());
-	}
-
-	if (Map.RadarMode == RadarClass::RMODE_TACTICAL && Map.RadarState == RadarClass::RSTATE_ACTIVE) {
-		for (i = 0; i < ARRAY_SIZE(event_rect); i++) {
-			Map.LastDrawRect = Intersect(Union(Map.LastDrawRect, Rect(event_rect[i].X, event_rect[i].Y, 1, 1) + Map.RadarRect.TopLeft), Map.RadarRect);
-		}
+	DAT_00B04D88 = -1;
+	DAT_00B04DD8 = -1;
+	for (int i = 0; i < 8; i++) {
+		DAT_00B04D48[i] = CELL_NONE;
 	}
 }

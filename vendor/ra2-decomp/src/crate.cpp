@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "rect.h"
 #include "geometry.h"
 #include "crate.h"
 #include "_map.h"
@@ -18,33 +19,33 @@
 #include "dsurface.h"
 
 // SYNTHETIC: GAMEMD 0x004A1540 SYMBOL
-// _$E47
-// SYNTHETIC: GAMEMD 0x004A1560 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x004A1590 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1560 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x004A15B0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1590 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x004A15D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A15B0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x004A15F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A15D0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x004A1610 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A15F0 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x004A1630 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1610 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x004A1670 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1630 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x004A16A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1670 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x004A16D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A16A0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x004A1700 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A16D0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x004A1710 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1700 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x004A1730 SYMBOL
+// SYNTHETIC: GAMEMD 0x004A1710 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x004A1730 SYMBOL
+// _$E41
 
 // FUNCTION: GAMEMD 0x004A1750
 bool CrateClass::Remove_It(void)
@@ -90,7 +91,7 @@ bool CrateClass::Put_Crate(Cell & cell)
 			}
 
 			Rect rect = Union(cellptr->Overlay_Render_Rect(), cellptr->Overlay_Shadow_Render_Rect());
-			Point2D pt = DSurface::ViewBounds.Top_Left();
+			Point2D pt = TacticalRect.Top_Left();
 			TacticalMap->Register_Dirty_Area(Rect(rect.X - pt.X, rect.Y - pt.Y, rect.Width, rect.Height));
 
 			ScenarioInit = old;
@@ -117,7 +118,7 @@ bool CrateClass::Get_Crate(Cell const & cell)
 				OverlayTypes[cellptr->Overlay] == Rule->WaterCrateImg) {
 
 				Rect dirty = Union(cellptr->Overlay_Render_Rect(), cellptr->Overlay_Shadow_Render_Rect());
-				dirty.Y -= DSurface::ViewBounds.Y;
+				dirty.Y -= TacticalRect.Y;
 				TacticalMap->Register_Dirty_Area(dirty);
 
 				cellptr->Overlay = OVERLAY_NONE;

@@ -5,6 +5,7 @@
 
 #include "always.h"
 #include "geometry.h"
+#include "rect.h"
 #include "_voxel.h"
 #include "globals.h"
 #include "inline.h"
@@ -42,9 +43,9 @@
 // SYNTHETIC: GAMEMD 0x00754B00 SYMBOL
 // _$E41
 
-int SomeNumbers[17] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 5, 6, 7, 8, 9, 10, 11, 12 };
-
 float ExtraLightTiltAngles[6] = { 0.0, 0.08726389, 0.17452778, 0.26179168, 0.17452778, 0.08726389 };
+
+int SomeNumbers[17] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 5, 6, 7, 8, 9, 10, 11, 12 };
 
 #pragma warning(disable : 4305)
 
@@ -65,21 +66,27 @@ Vector3 LightDirectionVectors[256];
 Vector3 LightTiltVectors[256];
 
 // SYNTHETIC: GAMEMD 0x00754B20 SYMBOL
-// _$E44
+// _$E52
 // SYNTHETIC: GAMEMD 0x00754B30 SYMBOL
-// _$E47
+// _$E55
 // SYNTHETIC: GAMEMD 0x00754B40 SYMBOL
-// _$E64
-// SYNTHETIC: GAMEMD 0x00754B70 SYMBOL
-// _$E67
-// SYNTHETIC: GAMEMD 0x00754BA0 SYMBOL
 // _$E58
-// SYNTHETIC: GAMEMD 0x00754BB0 SYMBOL
+// SYNTHETIC: GAMEMD 0x00754B70 SYMBOL
 // _$E61
+// SYNTHETIC: GAMEMD 0x00754BA0 SYMBOL
+// _$E64
+// SYNTHETIC: GAMEMD 0x00754BB0 SYMBOL
+// _$E67
 // SYNTHETIC: GAMEMD 0x00754BC0 SYMBOL
 // _$E70
 // SYNTHETIC: GAMEMD 0x00754BD0 SYMBOL
 // _$E73
+
+// FUNCTION: GAMEMD 0x00754BE0
+Matrix3D Get_Isometric_View_Matrix(void)
+{
+	return(IsometricViewMatrix);
+}
 
 // FUNCTION: GAMEMD 0x00754C00
 void Set_Voxel_Light_Angle(float angle)
@@ -89,12 +96,6 @@ void Set_Voxel_Light_Angle(float angle)
 	mtx.Rotate_Y(angle);
 	VoxelLightSource = mtx * Vector3(-0.707106f, -0.707106f, 0);
 	VoxelShadowLightVector = Vector3(-6 * VoxelLightSource.X, 0, 0);
-}
-
-// FUNCTION: GAMEMD 0x00754BE0
-Matrix3D Get_Isometric_View_Matrix(void)
-{
-	return(IsometricViewMatrix);
 }
 
 // FUNCTION: GAMEMD 0x00754CB0

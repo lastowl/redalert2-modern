@@ -9,9 +9,9 @@
 #include "logic.h"
 
 // SYNTHETIC: GAMEMD 0x0040CB80 SYMBOL
-// _$E7
+// _$E4
 // SYNTHETIC: GAMEMD 0x0040CBC0 SYMBOL
-// _$E5
+// _$E2
 LogicClass Logic;
 
 // FUNCTION: GAMEMD 0x0040CC00
@@ -29,7 +29,6 @@ LogicClass Logic;
 // ?ID@?$DynamicVectorClass@PAVObjectClass@@@@UAEHPBQAVObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x0040CCC0
 // ?GetItem@?$VectorClass@PAVObjectClass@@@@UBEPAVObjectClass@@H@Z
-template class DynamicVectorClass<ObjectClass *>;
 
 // TEMPLATE: GAMEMD 0x0040CCD0
 // ??8?$VectorClass@PAVObjectClass@@@@UBE_NABV0@@Z
@@ -41,7 +40,6 @@ template class DynamicVectorClass<ObjectClass *>;
 // ?ID@?$VectorClass@PAVObjectClass@@@@UAEHABQAVObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x0040CE30
 // ?ID@?$VectorClass@PAVObjectClass@@@@UAEHPBQAVObjectClass@@@Z
-template class VectorClass<ObjectClass *>;
 
 // TEMPLATE: GAMEMD 0x0040CE50
 // ?Resize@?$DynamicVectorClass@PAVObjectClass@@@@UAE_NHPBQAVObjectClass@@@Z

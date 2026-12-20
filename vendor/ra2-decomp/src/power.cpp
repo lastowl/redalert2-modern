@@ -4,39 +4,39 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 #include <math.h>
 
 // SYNTHETIC: GAMEMD 0x0063F4A0 SYMBOL
-// _$E41
+// _$E2
 
 // SYNTHETIC: GAMEMD 0x0063F4C0 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x0063F4F0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x0063F510 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F4F0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x0063F530 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F510 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x0063F550 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F530 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x0063F570 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F550 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x0063F590 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F570 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x0063F5D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F590 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x0063F600 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F5D0 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x0063F630 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F600 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x0063F660 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F630 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x0063F670 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F660 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x0063F690 SYMBOL
+// SYNTHETIC: GAMEMD 0x0063F670 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x0063F690 SYMBOL
+// _$E41
 
 #include "power.h"
 #include "_convert.h"
@@ -60,12 +60,10 @@
 #include "stringtable.h"
 
 extern int DAT_00B0B504;
-extern bool DAT_00AC4E78;
-extern bool DAT_00884B8D;
+bool DAT_00AC4E78;
 #include "_tooltip.h"
 #include "cctooltip.h"
 
-void * __fastcall FileSystem_LoadWholeFileEx(char const * name, bool & loaded);
 
 void const * PowerClass::PowerPipShape;
 
@@ -106,11 +104,13 @@ void PowerClass::One_Time(void)
 	BASECLASS::One_Time();
 }
 
+#include "filesystem.h"
+
 // FUNCTION: GAMEMD 0x0063F7C0
 void PowerClass::Init_For_House(void)
 {
 	BASECLASS::Init_For_House();
-	PowerPipShape = FileSystem_LoadWholeFileEx("POWERP.SHP", DAT_00AC4E78);
+	PowerPipShape = FileSystem::LoadWholeFileEx("POWERP.SHP", DAT_00AC4E78);
 }
 
 // FUNCTION: GAMEMD 0x0063F7E0
@@ -218,7 +218,7 @@ int PowerClass::Desired_Levels(int & green, int & yellow, int & red)
 void PowerClass::Draw_It(bool complete)
 {
 	if (complete || IsToRedraw) {
-		if (DAT_00884B8D) {
+		if (Map.IsSidebarActive) {
 			IsToRedraw = false;
 			SidebarClass::IsToBlitSidebar = true;
 

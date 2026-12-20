@@ -5,13 +5,15 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "rect.h"
+#include "terrtype.h"
 #include "vein.h"
+#include "_tactica.h"
 #include "_map.h"
 #include "_mixfile.h"
 #include "_rect.h"
 #include "_rules.h"
 #include "_surface.h"
-#include "_tactica.h"
 #include "_theater.h"
 #include "astar.h"
 #include "ccrand.h"
@@ -47,10 +49,8 @@
 
 // SYNTHETIC: GAMEMD 0x0074C170 SYMBOL
 // _$E2
-
 static bool * GlobalGrowthState = NULL;
 
-#include "filesystem.h"
 void const * VeinholeMonsterClass::MonsterShape = NULL;
 
 inline VeinholeLogic::VeinholeLogic(bool) :
@@ -64,38 +64,43 @@ inline VeinholeLogic::VeinholeLogic(bool) :
 
 
 // SYNTHETIC: GAMEMD 0x0074C190 SYMBOL
-// _$E159
+// _$E10
 // SYNTHETIC: GAMEMD 0x0074C1C0 SYMBOL
-// _$E162
+// _$E13
 // SYNTHETIC: GAMEMD 0x0074C1E0 SYMBOL
-// _$E165
+// _$E16
 // SYNTHETIC: GAMEMD 0x0074C200 SYMBOL
-// _$E168
+// _$E19
 // SYNTHETIC: GAMEMD 0x0074C220 SYMBOL
-// _$E171
+// _$E22
 // SYNTHETIC: GAMEMD 0x0074C240 SYMBOL
-// _$E174
+// _$E25
 // SYNTHETIC: GAMEMD 0x0074C260 SYMBOL
-// _$E177
+// _$E28
 // SYNTHETIC: GAMEMD 0x0074C2A0 SYMBOL
-// _$E180
+// _$E31
 // SYNTHETIC: GAMEMD 0x0074C2D0 SYMBOL
-// _$E183
+// _$E34
 // SYNTHETIC: GAMEMD 0x0074C300 SYMBOL
-// _$E186
+// _$E37
 // SYNTHETIC: GAMEMD 0x0074C330 SYMBOL
-// _$E189
+// _$E40
 // SYNTHETIC: GAMEMD 0x0074C340 SYMBOL
-// _$E192
+// _$E43
 // SYNTHETIC: GAMEMD 0x0074C360 SYMBOL
-// _$E195
+// _$E46
 
 // SYNTHETIC: GAMEMD 0x0074C3C0 SYMBOL
-// _$E198
+// _$E197
 // SYNTHETIC: GAMEMD 0x0074C380 SYMBOL
-// _$E201
+// _$E200
 DynamicVectorClass<VeinholeMonsterClass *> VeinholeMonsterClass::VeinholeMonsters;
 
+
+extern double const DAT_007F6620 = 0.004;
+extern double const DAT_007F6628 = 0.1;
+extern int const DAT_007F6630 = 5;
+extern int const DAT_007F6634 = 4;
 
 // FUNCTION: GAMEMD 0x0074C420
 VeinholeMonsterClass::VeinholeMonsterClass(NoInitClass const & x) :
@@ -176,27 +181,7 @@ VeinholeMonsterClass::VeinholeMonsterClass(Cell const & cell) :
 	}
 }
 
-// FUNCTION: GAMEMD 0x0074E8A0
-static inline void Clear_Growth_Data(VeinholeMonsterClass * monster)
-{
-	if (monster->GrowthLogic.GrowthQueue) {
-		monster->GrowthLogic.GrowthQueue->Clear();
-		delete monster->GrowthLogic.GrowthQueue;
-		monster->GrowthLogic.GrowthQueue = NULL;
-	}
-
-	if (monster->GrowthLogic.GrowthNodes) {
-		delete monster->GrowthLogic.GrowthNodes;
-		monster->GrowthLogic.GrowthNodes = NULL;
-	}
-
-	if (monster->GrowthLogic.GrowthState) {
-		delete monster->GrowthLogic.GrowthState;
-		monster->GrowthLogic.GrowthState = NULL;
-	}
-
-	monster->GrowthLogic.GrowthCount = 0;
-}
+static void Clear_Growth_Data(VeinholeMonsterClass * monster);
 
 // FUNCTION: GAMEMD 0x0074C9F0
 VeinholeMonsterClass::~VeinholeMonsterClass(void)
@@ -214,7 +199,7 @@ VeinholeMonsterClass::~VeinholeMonsterClass(void)
 			CellClass * cellptr = &Map[cell];
 			if (cellptr->Overlay == OVERLAY_VEINS || (cellptr->Overlay != OVERLAY_NONE && OverlayTypes[cellptr->Overlay]->IsVeins)) {
 				Map.Radar_Background(cellptr->CellID);
-				Point2D point(DSurface::ViewBounds.Top_Left());
+				Point2D point(TacticalRect.Top_Left());
 				TacticalMap->Register_Dirty_Area(Union(cellptr->Overlay_Render_Rect(), cellptr->Overlay_Shadow_Render_Rect()) - point);
 				cellptr->Overlay = OVERLAY_NONE;
 				cellptr->OverlayData = 0;
@@ -276,24 +261,6 @@ static inline void Halt_Stage(StageClass & stage)
 	stage.Set_Step(0);
 }
 
-// FUNCTION: GAMEMD 0x0074DC00
-void VeinholeMonsterClass::Shrink(void)
-{
-	if (GrowthLogic.GrowthQueue != NULL) {
-		int index = 0;
-		int count = abs(Scen->RandomNumber()) % 4 + 1;
-		CellNode * node = GrowthLogic.GrowthQueue->Extract_Min();
-
-		while (index < count && node != NULL) {
-			Reduce_Veins_At(&Map[Map[node->Element].CellID]);
-			index++;
-			if (index < count) {
-				node = GrowthLogic.GrowthQueue->Extract_Min();
-			}
-		}
-	}
-}
-
 // FUNCTION: GAMEMD 0x0074CE50
 void VeinholeMonsterClass::AI(void)
 {
@@ -317,7 +284,7 @@ void VeinholeMonsterClass::AI(void)
 				if (Map.Is_Something_Nearby(CellID, 2)) {
 					DesiredState = ALERT;
 				} else if (Control.Fetch_Stage() == _state_transition_stage[CurrentState]) {
-					if ((abs(Scen->RandomNumber()) % 10000) * 0.0001 < 0.004) {
+					if ((abs(Scen->RandomNumber()) % 10000) * 0.0001 < DAT_007F6620) {
 						Control.Set_Stage(_state_loop_stage[CurrentState] - 1);
 						Control.Set_Step(-1);
 					}
@@ -360,7 +327,7 @@ void VeinholeMonsterClass::AI(void)
 		}
 		if (LogicTimer != 0 || IsToPuffGas) {
 			if (Control.Fetch_Stage() == _state_transition_stage[CurrentState]) {
-				if (Random_Double(0.0, 1.0) < 0.1) {
+				if (Random_Double(0.0, 1.0) < DAT_007F6628) {
 					Control.Set_Stage(_state_loop_stage[CurrentState] - 1);
 					Control.Set_Step(-1);
 				}
@@ -415,6 +382,8 @@ void VeinholeMonsterClass::Draw_All(void)
 	}
 }
 
+#include "filesystem.h"
+
 // FUNCTION: GAMEMD 0x0074D450
 void VeinholeMonsterClass::Init(TheaterType theater)
 {
@@ -439,9 +408,9 @@ void VeinholeMonsterClass::Draw_It(void)
 		TacticalMap->Coord_To_Pixel(coord, drawpoint);
 		int height = 15 * Map[CellID].Height;
 		drawpoint.Y += -58 - height;
-		TacticalMap->Add_To_Selectables(this, Point2D(drawpoint.X, DSurface::ViewBounds.Y + drawpoint.Y + 58));
+		TacticalMap->Add_To_Selectables(this, Point2D(drawpoint.X, TacticalRect.Y + drawpoint.Y + 58));
 		ConvertClass * drawer = ColorSchemes[PlayerPtr->Scheme]->Converter;
-		Draw_Shape(*LogicalSurface, *drawer, shape, frame, drawpoint, DSurface::ViewBounds, ShapeFlags_Type(SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_ALPHA|SHAPE_ZGRAD), 0, -17 - height, ZGRAD_GROUND, Map[coord].TileBrightness);
+		Draw_Shape(*LogicalSurface, *drawer, shape, frame, drawpoint, TacticalRect, ShapeFlags_Type(SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_ALPHA|SHAPE_ZGRAD), 0, -17 - height, ZGRAD_GROUND, Map[coord].TileBrightness);
 	}
 }
 
@@ -554,6 +523,24 @@ void VeinholeMonsterClass::Grow(void)
 				}
 			}
 
+			index++;
+			if (index < count) {
+				node = GrowthLogic.GrowthQueue->Extract_Min();
+			}
+		}
+	}
+}
+
+// FUNCTION: GAMEMD 0x0074DC00
+void VeinholeMonsterClass::Shrink(void)
+{
+	if (GrowthLogic.GrowthQueue != NULL) {
+		int index = 0;
+		int count = abs(Scen->RandomNumber()) % 4 + 1;
+		CellNode * node = GrowthLogic.GrowthQueue->Extract_Min();
+
+		while (index < count && node != NULL) {
+			Reduce_Veins_At(&Map[Map[node->Element].CellID]);
 			index++;
 			if (index < count) {
 				node = GrowthLogic.GrowthQueue->Extract_Min();
@@ -726,9 +713,31 @@ void VeinholeMonsterClass::Clear_Global_Data(void)
 	}
 }
 
-void VeinholeMonsterClass::Clear_Growth(void)
+inline void VeinholeMonsterClass::Clear_Growth(void)
 {
 	Clear_Growth_Data(this);
+}
+
+// FUNCTION: GAMEMD 0x0074E8A0
+static void Clear_Growth_Data(VeinholeMonsterClass * monster)
+{
+	if (monster->GrowthLogic.GrowthQueue) {
+		monster->GrowthLogic.GrowthQueue->Clear();
+		delete monster->GrowthLogic.GrowthQueue;
+		monster->GrowthLogic.GrowthQueue = NULL;
+	}
+
+	if (monster->GrowthLogic.GrowthNodes) {
+		delete monster->GrowthLogic.GrowthNodes;
+		monster->GrowthLogic.GrowthNodes = NULL;
+	}
+
+	if (monster->GrowthLogic.GrowthState) {
+		delete monster->GrowthLogic.GrowthState;
+		monster->GrowthLogic.GrowthState = NULL;
+	}
+
+	monster->GrowthLogic.GrowthCount = 0;
 }
 
 // FUNCTION: GAMEMD 0x0074E930
@@ -879,7 +888,7 @@ HRESULT STDMETHODCALLTYPE VeinholeMonsterClass::Save(IStream * stream, BOOL clea
 }
 
 // FUNCTION: GAMEMD 0x0074EF00
-TerrainTypeClass const * VeinholeMonsterClass::GetTerrainType(void)
+ObjectTypeClass const * VeinholeMonsterClass::Class_Of(void) const
 {
 	return(Rule->VeinholeTypeClass);
 }
@@ -956,7 +965,6 @@ HRESULT STDMETHODCALLTYPE VeinholeMonsterClass::GetClassID(CLSID * retval)
 
 // TEMPLATE: GAMEMD 0x0074F360
 // ?Clear@?$DynamicVectorClass@PAVVeinholeMonsterClass@@@@UAEXXZ
-template class DynamicVectorClass<VeinholeMonsterClass *>;
 
 // TEMPLATE: GAMEMD 0x0074F390
 // ?ID@?$DynamicVectorClass@PAVVeinholeMonsterClass@@@@UAEHPBQAVVeinholeMonsterClass@@@Z
@@ -987,7 +995,6 @@ template class DynamicVectorClass<VeinholeMonsterClass *>;
 
 // TEMPLATE: GAMEMD 0x0074F620
 // ?Clear@?$PriorityQueueClass@UCellNode@@@@QAEXXZ
-template class PriorityQueueClass<CellNode>;
 
 // SYNTHETIC: GAMEMD 0x0074F650
 // ??_G?$VectorClass@PAVVeinholeMonsterClass@@@@UAEPAXI@Z

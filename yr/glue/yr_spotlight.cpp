@@ -47,15 +47,15 @@ void Spot_Brighten(unsigned char * mul_buffer, unsigned short * color_buffer, in
 extern "C" {
 
 // 5:6:5 (0x007DEEFA), 6:5:5 (0x007DEFD7), 5:5:6 (0x007DF0B4), 5:5:5 (0x007DF191)
-void FUN_007DEEFA(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 11, 6, 5, 5, 0>(m, c, mw, cw, w, h); }
-void FUN_007DEFD7(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<6, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
-void FUN_007DF0B4(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 11, 5, 6, 6, 0>(m, c, mw, cw, w, h); }
-void FUN_007DF191(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
+void Brighten_Color_565(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 11, 6, 5, 5, 0>(m, c, mw, cw, w, h); }
+void Brighten_Color_655(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<6, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
+void Brighten_Color_556(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 11, 5, 6, 6, 0>(m, c, mw, cw, w, h); }
+void Brighten_Color_555(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h) { Spot_Brighten<5, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
 
 // The MMX variants: 5:6:5 (0x007DF280), 5:5:5 (0x007DF3C2), 5:5:6 (0x007DF500), 6:5:5 (0x007DF640).
-void FUN_007DF280(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 11, 6, 5, 5, 0>(m, c, mw, cw, w, h); }
-void FUN_007DF3C2(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
-void FUN_007DF500(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 11, 5, 6, 6, 0>(m, c, mw, cw, w, h); }
-void FUN_007DF640(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<6, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
+void MMX_Brighten_Color_565(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 11, 6, 5, 5, 0>(m, c, mw, cw, w, h); }
+void MMX_Brighten_Color_555(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
+void MMX_Brighten_Color_556(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<5, 11, 5, 6, 6, 0>(m, c, mw, cw, w, h); }
+void MMX_Brighten_Color_655(unsigned char * m, unsigned short * c, int mw, int cw, int w, int h, int *) { Spot_Brighten<6, 10, 5, 5, 5, 0>(m, c, mw, cw, w, h); }
 
 }

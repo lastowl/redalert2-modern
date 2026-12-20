@@ -49,12 +49,12 @@
 // SYNTHETIC: GAMEMD 0x007B2D90 SYMBOL
 // _$E41
 
-namespace Randomizer { extern Random2Class Global; }
+extern Random2Class NonCriticalRandomNumber;
 extern int __cdecl FUN_007B2730(void);
 extern int DAT_00841F34;
 extern int DAT_00841F38;
 extern int DAT_00841F3C;
-extern bool DAT_00B78124;
+bool DAT_00B78124;
 
 // FUNCTION: GAMEMD 0x007B2DB0
 UDPInterfaceClass::UDPInterfaceClass (void) : BASECLASS()
@@ -474,7 +474,7 @@ int UDPInterfaceClass::Message_Handler(HWND, UINT message, UINT wParam, LONG lPa
 
 				int loss = FUN_007B2730();
 				if (loss > 0) {
-					if (Randomizer::Global(0, 99) <= loss) {
+					if (NonCriticalRandomNumber(0, 99) <= loss) {
 						return(0);
 					}
 				}
@@ -650,7 +650,6 @@ unsigned short UDPInterfaceClass::Get_Port (void)
 // ?ID@?$DynamicVectorClass@PAE@@UAEHPBQAE@Z
 // TEMPLATE: GAMEMD 0x007B4310
 // ?GetItem@?$VectorClass@PAE@@UBEPAEH@Z
-template class DynamicVectorClass<unsigned char *>;
 
 // TEMPLATE: GAMEMD 0x007B4320
 // ??8?$VectorClass@PAE@@UBE_NABV0@@Z
@@ -658,7 +657,6 @@ template class DynamicVectorClass<unsigned char *>;
 // ?Resize@?$VectorClass@PAE@@UAE_NHPBQAE@Z
 // TEMPLATE: GAMEMD 0x007B4410
 // ?Clear@?$VectorClass@PAE@@UAEXXZ
-template class VectorClass<unsigned char *>;
 
 // TEMPLATE: GAMEMD 0x007B4440
 // ?ID@?$VectorClass@PAE@@UAEHABQAE@Z

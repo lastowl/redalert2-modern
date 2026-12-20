@@ -4,6 +4,10 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
+
+#include "swizzle.h"
+#include "vector.h"
 #include "geometry.h"
 
 #include "base.h"
@@ -13,14 +17,14 @@
 #include "builtype.h"
 #include "cell.h"
 #include "ccini.h"
-#include "globals.h"
 #include "house.h"
 #include "session.h"
 #include "overtype.h"
-#include "swizzle.h"
-#include "vector.h"
 
 #include <cstdio>
+
+char const * const BaseClass::INI_NAME = "Base";
+HouseClass *UnusedHouse = NULL;
 
 // SYNTHETIC: GAMEMD 0x0042E430 SYMBOL
 // _$E2
@@ -468,7 +472,6 @@ int BaseClass::FailedToPlaceNode(BaseNodeClass * node)
 
 // TEMPLATE: GAMEMD 0x0042F3A0
 // ?Clear@?$DynamicVectorClass@VBaseNodeClass@@@@UAEXXZ
-template class DynamicVectorClass<BaseNodeClass>;
 
 // TEMPLATE: GAMEMD 0x0042F3D0
 // ?ID@?$DynamicVectorClass@VBaseNodeClass@@@@UAEHPBVBaseNodeClass@@@Z
@@ -478,7 +481,6 @@ template class DynamicVectorClass<BaseNodeClass>;
 
 // TEMPLATE: GAMEMD 0x0042F420
 // ?Clear@?$DynamicVectorClass@VCell@@@@UAEXXZ
-template class DynamicVectorClass<Cell>;
 
 // TEMPLATE: GAMEMD 0x0042F450
 // ?ID@?$DynamicVectorClass@VCell@@@@UAEHPBVCell@@@Z

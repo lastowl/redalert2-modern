@@ -75,7 +75,6 @@ class ScoreClass {
 		void Timing(void);
 		void DoSound(const char * name, int volume);
 		bool Score_Object_Not_Present(ScoreAnimClass * obj);
-		__forceinline void Wait_For_Print(ScoreAnimClass * obj);
 
 		unsigned int Do_Calc(HouseClass * house);
 		void Do_Graphs(void);
@@ -101,7 +100,14 @@ class ScoreClass {
 
 class ScoreAnimClass {
 	public:
-		ScoreAnimClass(int x, int y, void const * data);
+		ScoreAnimClass(int x, int y, void const * data) :
+			XPos(x),
+			YPos(y),
+			Timer(0),
+			DataPtr(data)
+		{
+		}
+
 		int XPos;
 		int YPos;
 		CDTimerClass<SystemTimerClass> Timer;

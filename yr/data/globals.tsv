@@ -2897,7 +2897,7 @@ DialogStack	0x00B72D28	?DialogStack@@3PAUDialogStackEntry@@A
 DialogStackCount	0x00B72F50	?DialogStackCount@@3HA
 IMEResultString	0x00B730EC	?IMEResultString@@3PAGA
 IPXProtocol	0x00828140	?IPXProtocol@@3HA
-MouseThread	0x00B78154	?MouseThread@@3PAXA
+MouseThread	0x00B78138	?MouseThread@@3UMouseThreadInfo@@A
 MouseThreadActive	0x00B7816C	?MouseThreadActive@@3HA
 SkirmishDialog	0x00B0B59C	?SkirmishDialog@@3PAUHWND__@@A
 _Mouse	0x00B78164	?_Mouse@@3PAVWWMouseClass@@A
@@ -2918,3 +2918,14 @@ PlanningMouseDown	0x00AC4C68	?PlanningMouseDown@@3VPoint2D@@A
 RMGRandomScale	0x007ED898	?RMGRandomScale@@3NB
 SavedUnitCounts	0x00AC50FC	?SavedUnitCounts@@3PAHA
 TypeSelectKeyTime	0x00B0FE68	?TypeSelectKeyTime@@3IA
+CPUModel	0x0084E864	_CPUModel
+IID_IDirectDraw2	0x007F7D50	_IID_IDirectDraw2
+IID_IDirect3D2	0x007F8070	_IID_IDirect3D2
+IID_IDirect3DHALDevice	0x007F80B0	_IID_IDirect3DHALDevice
+IID_IDirect3DTexture2	0x007F8130	_IID_IDirect3DTexture2
+MouseMutex	0x00B78168	?MouseMutex@@3PAXA
+BeaconCommandIndex	0x00B0CB3C	?BeaconCommandIndex@@3HA
+PlanningModeCommandIndex	0x00B0CC1C	?PlanningModeCommandIndex@@3HA
+Team01CommandIndex	0x00B0CC20	?Team01CommandIndex@@3HA
+Team03CommandIndex	0x00B0CD28	?Team03CommandIndex@@3HA
+TypeSelectCommandIndex	0x00B0CB38	?TypeSelectCommandIndex@@3HA

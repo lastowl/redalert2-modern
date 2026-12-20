@@ -76,8 +76,7 @@
 #include "suprtype.h"
 #include <wchar.h>
 
-// FUNCTION: GAMEMD 0x0043A0B0
-// ??0Vector3@@QAE@MMM@Z
+extern Tactical * TacticalMap;
 
 // SYNTHETIC: GAMEMD 0x006D1830 SYMBOL
 // _$E2
@@ -106,10 +105,9 @@
 // SYNTHETIC: GAMEMD 0x006D1A00 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006D1A20 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x006D1A40 SYMBOL
-// _$E272
-
+// _$E235
 extern BeaconManagerClass BeaconManager;
 bool __fastcall Building_Player_Detector_Covers_Target(TechnoClass * techno);
 bool __fastcall Planning_Active(void);
@@ -119,27 +117,11 @@ void __fastcall Planning_Draw_Remembered(void);
 
 static inline int Draw_Super_Weapon_Timers(int index);
 
-extern Rect TacticalDimensions;
+Rect TacticalDimensions(0,0,0,0);
 void __fastcall SetNavCycleMode(int mode);
-extern ObjectClass const * DAT_00880978;
-extern int DAT_0088097C;
-extern int DAT_00880980;
-namespace Unsorted { extern bool ArmageddonMode; }
-struct FileSystem {
-	static void const * LoadFile(char const * name, bool as_shape);
-	static ShapeSet * GRFXTXT_SHP;
-	static ConvertClass * GRFXTXT_Convert;
-};
+#include "filesystem.h"
+#include "msanim.h"
 Point2D Lerp(Point2D const & a, Point2D const & b, float t);
-
-static inline bool Is_Foot_Object(ObjectClass const * object)
-{
-	if (object == NULL) {
-		return(false);
-	}
-	unsigned char flag = (object->AbstractFlags >> 2) & 1;
-	return(flag != 0);
-}
 
 
 DynamicVectorClass<DirtyAreaStruct> Tactical::DirtyAreas;
@@ -153,26 +135,19 @@ static double ZPixelsPerLepton = fastmath::sin(RAD_60) * (PixelsPerLepton = 60.0
 static double ZLeptonsPerPixel = CELL_LEPTON_DIAG / (fastmath::sin(RAD_60) * 60.0);
 
 // SYNTHETIC: GAMEMD 0x006D1A60 SYMBOL
-// _$E247
-
-// SYNTHETIC: GAMEMD 0x006D1AA0 SYMBOL
 // _$E244
-
+// SYNTHETIC: GAMEMD 0x006D1AA0 SYMBOL
+// _$E241
 // SYNTHETIC: GAMEMD 0x006D1B00 SYMBOL
-// _$E41
-
+// _$E247
 // SYNTHETIC: GAMEMD 0x006D1B10 SYMBOL
-// _$E256
-
-// SYNTHETIC: GAMEMD 0x006D1B50 SYMBOL
 // _$E253
-
+// SYNTHETIC: GAMEMD 0x006D1B50 SYMBOL
+// _$E250
 // SYNTHETIC: GAMEMD 0x006D1BB0 SYMBOL
-// _$E259
-
+// _$E256
 // SYNTHETIC: GAMEMD 0x006D1BF0 SYMBOL
-// _$E262
-
+// _$E259
 // FUNCTION: GAMEMD 0x006D1C20
 Tactical::Tactical(void) :
 	LastAIFrame(-1),
@@ -522,6 +497,55 @@ void Tactical::Render_Tiles(Rect const & xpanrect, Rect const & ypanrect, bool f
 	}
 }
 
+// FUNCTION: GAMEMD 0x006D3040
+void Tactical::Render_Tile_Shadows(Rect const & xpanrect, Rect const & ypanrect, bool fullredraw)
+{
+	// Redraw the view or the strips exposed by panning.
+	if (fullredraw) {
+		Draw_Tile_Shadows(TacticalRect, TacticalRect);
+	} else {
+		if (xpanrect.Is_Valid()) {
+			Draw_Tile_Shadows(xpanrect, xpanrect);
+		}
+		if (ypanrect.Is_Valid()) {
+			Draw_Tile_Shadows(ypanrect, ypanrect);
+		}
+	}
+
+	// Refresh cells flagged for redraw.
+	if (CellRedrawCount > 0 && !fullredraw) {
+		for (int i = 0; i < CellRedrawCount; i++) {
+			Coord coord = Coord_Whole(Coord(CellRedraw[i]->Fetch_CellID()));
+			Point2D pixel;
+			Coord_To_Pixel(coord, pixel);
+
+			Rect rect;
+			(Point2D &)rect = Point2D(pixel.X - ISO_TILE_PIXEL_W / 2, pixel.Y);
+			((Point2D *)&rect)[1] = Point2D(ISO_TILE_PIXEL_W, ISO_TILE_PIXEL_H);
+			rect.Y += TacticalRect.Y;
+
+			Rect inter = Intersect(TacticalRect, rect);
+
+			if (inter.Is_Valid()) {
+				Draw_Tile_Shadows(inter, inter);
+			}
+		}
+	}
+
+	// Refresh registered dirty areas.
+	if (DirtyAreas.Count()) {
+		for (int j = DirtyAreas.Count() - 1; j >= 0; j--) {
+			Rect redraw = DirtyAreas[j].Area;
+			redraw.Y += TacticalRect.Y;
+			redraw = Intersect(TacticalRect, redraw);
+
+			if (redraw.Is_Valid()) {
+				Draw_Tile_Shadows(redraw, redraw);
+			}
+		}
+	}
+}
+
 // FUNCTION: GAMEMD 0x006D3290
 void Tactical::Render_Overlays(Rect const & xpanrect, Rect const & ypanrect, bool fullredraw)
 {
@@ -812,7 +836,7 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 				}
 				if (drawpass == DRAW_PASS_PAN || drawpass == DRAW_PASS_FULL) {
 					Surface * oldcomp = CompositeSurface;
-					CompositeSurface = TileSurface;
+					CompositeSurface = static_cast<DSurface *>(TileSurface);
 					TileSurface = oldcomp;
 					surface = CompositeSurface;
 					LogicalSurface = surface;
@@ -953,7 +977,7 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 					techno->Draw_Action_Line(false, 0);
 				}
 			} else {
-				if (Building_Player_Detector_Covers_Target(techno) && Is_Foot_Object(techno) && !techno->IsInLimbo) {
+				if (Building_Player_Detector_Covers_Target(techno) && techno->Is_Foot() && !techno->IsInLimbo) {
 					((FootClass *)techno)->FUN_004DC340();
 				}
 				if (planning) continue;
@@ -1013,7 +1037,6 @@ void Tactical::Render(Surface * surface, bool fullredraw, int drawpass)
 	}
 }
 
-BitFont * __fastcall FUN_004A60D0(int flags);
 #include "audtimer.h"
 
 // FUNCTION: GAMEMD 0x006D4B50
@@ -1022,7 +1045,7 @@ void Tactical::DrawTimer(int index, ColorScheme * scheme, int time, wchar_t cons
 	wchar_t buf1[256];
 	wchar_t buf2[256];
 	wchar_t buf3[256];
-	BitFont * font = FUN_004A60D0(0x4618);
+	BitFont * font = Font_From_TPF((TextPrintType)0x4618);
 
 	int total_minutes = time / 60;
 	int hours = total_minutes / 60;
@@ -1054,10 +1077,10 @@ void Tactical::DrawTimer(int index, ColorScheme * scheme, int time, wchar_t cons
 	}
 
 	Point2D pt1(TacticalRect.Width - width - 3, TacticalRect.Height - (font->field_1C + 2) * (index + 1));
-	Fancy_Text_Print_Wide(buf2, DSurface::Composite, &DSurface::Composite->Get_Rect(), &pt1, scheme, 0, TextPrintType(0x4618));
+	Fancy_Text_Print_Wide(buf2, CompositeSurface, &CompositeSurface->Get_Rect(), &pt1, scheme, 0, TextPrintType(0x4618));
 
 	Point2D pt2(TacticalRect.Width - 3, TacticalRect.Height - (font->field_1C + 2) * (index + 1));
-	Fancy_Text_Print_Wide(buf3, DSurface::Composite, &DSurface::Composite->Get_Rect(), &pt2, flash, 0, TextPrintType(0x4618));
+	Fancy_Text_Print_Wide(buf3, CompositeSurface, &CompositeSurface->Get_Rect(), &pt2, flash, 0, TextPrintType(0x4618));
 }
 
 // FUNCTION: GAMEMD 0x006D4DB0
@@ -1081,7 +1104,7 @@ void Tactical::Clear_Caption_Text(void)
 // FUNCTION: GAMEMD 0x006D4E20
 void Tactical::Draw_Screen_Text(wchar_t const * text)
 {
-	if (Unsorted::ArmageddonMode) {
+	if (Debug_Map) {
 		return;
 	}
 	if (text == NULL || wcslen(text) == 0) {
@@ -1089,14 +1112,14 @@ void Tactical::Draw_Screen_Text(wchar_t const * text)
 			return;
 		}
 	}
-	if (!DSurface::Composite->Is_Direct_Draw()) {
+	if (!CompositeSurface->Is_Direct_Draw()) {
 		return;
 	}
 
 	int frame = EndGameGraphicsFrame;
 	if (frame != -1 && FileSystem::GRFXTXT_Convert && FileSystem::GRFXTXT_SHP && FileSystem::GRFXTXT_SHP->Get_Count() > frame) {
 		Point2D point((TacticalRect.Width - FileSystem::GRFXTXT_SHP->Get_Width()) / 2, (TacticalRect.Height - FileSystem::GRFXTXT_SHP->Get_Height()) / 2);
-		Draw_Shape(*DSurface::Composite, *FileSystem::GRFXTXT_Convert, FileSystem::GRFXTXT_SHP, frame, point, TacticalRect);
+		Draw_Shape(*CompositeSurface, *FileSystem::GRFXTXT_Convert, (ShapeSet const *)FileSystem::GRFXTXT_SHP, frame, point, TacticalRect);
 		return;
 	}
 
@@ -1114,7 +1137,7 @@ void Tactical::Draw_Screen_Text(wchar_t const * text)
 		font->SetClipMode(true);
 		font->SetBounds(&bounds);
 		font->SetColor(color);
-		BitText::Instance->Print(font, DSurface::Composite, text, x, y, 0, 0);
+		BitText::Instance->Print(font, CompositeSurface, text, x, y, 0, 0);
 	}
 }
 
@@ -1153,7 +1176,7 @@ void Tactical::Draw_Placement(bool drawtrans)
 
 		RTTIType rtti = Map.PendingObject->Fetch_RTTI();
 
-		if (Unsorted::ArmageddonMode && Map.PendingObjectPtr != NULL) {
+		if (Debug_Map && Map.PendingObjectPtr != NULL) {
 			Coord coord = Coord(start + Map.ZoneCell + Map.ZoneOffset, 0);
 			if (rtti == RTTI_BUILDINGTYPE) {
 				coord = Coord_Whole(coord);
@@ -1179,7 +1202,7 @@ void Tactical::Draw_Placement(bool drawtrans)
 		}
 	}
 
-	if (!Unsorted::ArmageddonMode && Map.CurrentBuildingTypeCopy) {
+	if (!Debug_Map && Map.CurrentBuildingTypeCopy) {
 		if (Map.CurrentBuildingTypeCopy->Fetch_RTTI() == RTTI_BUILDINGTYPE && ((BuildingTypeClass const *)Map.CurrentBuildingTypeCopy)->IsGate) {
 			dims = Cell(3, 3);
 			start = Cell(-1, -1);
@@ -1369,7 +1392,7 @@ void Tactical::Set_Tactical_Position(Point2D const & point)
 {
 	Point2D clamped = point;
 	Point2D result;
-	if (Clamp_To_Tactical_Rect(clamped) && !Unsorted::ArmageddonMode) {
+	if (Clamp_To_Tactical_Rect(clamped) && !Debug_Map) {
 		result = clamped;
 	} else {
 		result = point;
@@ -1458,6 +1481,49 @@ void Tactical::Cell_To_Rectangular_Centered(int xin, int yin, int & xout, int & 
 
 	xout = x;
 	yout = y;
+}
+
+static inline void Set_Ground_Position(Coord & coord, Point2D const & point)
+{
+	coord.X = point.X;
+	coord.Y = point.Y;
+	coord.Z = 0;
+}
+
+extern int const scan_cells = 6;
+
+// FUNCTION: GAMEMD 0x006D6410
+Cell Tactical::Coord_To_Cell(Coord const & coord)
+{
+	Cell cell = coord.As_Cell();
+	Coord center(cell);
+
+	bool isbridge = Map[cell].IsBridgeSurface;
+	int baseheight = Map[cell].Height;
+
+	Coord origin;
+	Set_Ground_Position(origin, Point2D(center.X + CELL_LEPTON_W * 6, center.Y + CELL_LEPTON_H * 6));
+	Coord scan = origin;
+
+	Cell scancell = cell;
+	while (true) {
+		scan -= Coord(8, 8, 0);
+		scancell = scan;
+
+		CellClass *cellptr = &Map[scancell];
+		int heightdiff = cellptr->Height - baseheight;
+		if (isbridge) {
+			heightdiff += BRIDGE_CELL_HEIGHT * cellptr->IsUnderBridge;
+		}
+
+		Cell projected = Coord(scan - Coord(heightdiff * (CELL_LEPTON_H / 2), heightdiff * (CELL_LEPTON_H / 2)));
+		if (projected.X <= cell.X && projected.Y <= cell.Y) {
+			return(scancell);
+		}
+		if (scancell == cell) {
+			return(cell);
+		}
+	}
 }
 
 // FUNCTION: GAMEMD 0x006D6590
@@ -1744,12 +1810,6 @@ static inline Point2D Pixel_To_Ground_Point(Matrix3D const & matrix, Point2D con
 	return(Point2D(ground.X, ground.Y));
 }
 
-static inline void Project_Tile_Left(Tactical & view, Coord const & coord, Point2D & pixel)
-{
-	view.Coord_To_Pixel(coord, pixel);
-	pixel.X -= ISO_TILE_PIXEL_W / 2;
-}
-
 // FUNCTION: GAMEMD 0x006D7560
 void Tactical::Draw_Tiles(Rect const & area, Rect const & cliprect)
 {
@@ -1767,18 +1827,18 @@ void Tactical::Draw_Tiles(Rect const & area, Rect const & cliprect)
 		Cell step(iy / 2, (iy + 1) / 2);
 		Cell cell = base + step;
 
-		for (ix = xcount; ix > 0; ix--) {
+		for (ix = xcount; ix > 0; ix--, cell += Cell(1, -1)) {
 			if (Map.In_Radar(cell)) {
 				CellClass * cellptr = &Map[cell];
 				Rect render = cellptr->Cell_Render_Rect();
 				Rect inter = Intersect(area, render);
 				Point2D pixel;
-				Project_Tile_Left(*this, Coord_Whole(Coord(cell)), pixel);
+				Coord_To_Pixel(Coord_Whole(Coord(cell)), pixel);
+				pixel.X -= ISO_TILE_PIXEL_W / 2;
 				if (render.Is_Valid() && inter.Is_Valid()) {
 					cellptr->Draw_It(pixel, cliprect, 0);
 				}
 			}
-			cell += Cell(1, -1);
 		}
 	}
 }
@@ -1896,13 +1956,6 @@ void Tactical::Draw_Tile_Shadows(Rect const & area, Rect const & cliprect)
 			--cell.Y;
 		}
 	}
-}
-
-static inline void Set_Ground_Position(Coord & coord, Point2D const & point)
-{
-	coord.X = point.X;
-	coord.Y = point.Y;
-	coord.Z = 0;
 }
 
 // FUNCTION: GAMEMD 0x006D7F20
@@ -2080,8 +2133,7 @@ void Tactical::Scroll_Map(FacingType facing, int distance)
 }
 
 // SYNTHETIC: GAMEMD 0x006D8630 SYMBOL
-// _$E265
-
+// _$E262
 // FUNCTION: GAMEMD 0x006D8640
 bool Tactical::Clamp_To_Tactical_Rect(Point2D & pixel)
 {
@@ -2271,7 +2323,7 @@ void Tactical::Draw_Objects(bool forced)
 			ObjectClass * obj = DisplayClass::Layer[layer][index];
 			obj->IsVisible = false;
 
-			if (Is_Foot_Object(obj)) {
+			if (obj->Is_Foot()) {
 				position = obj->PositionCoord;
 				if (view.Is_Point_Within(Point2D(position.X, position.Y))) {
 					obj->Destination_Coord();
@@ -2350,9 +2402,9 @@ void Tactical::Draw_Objects(bool forced)
 		for (int index2 = 0; index2 < count; index2++) {
 			ObjectClass * obj2 = DisplayClass::Layer[layer2][index2];
 			if (obj2->IsVisible && obj2 != NULL && obj2->Is_Techno()) {
-				if (Is_Foot_Object(obj2)) {
+				if (obj2->Is_Foot()) {
 					obj2->Destination_Coord();
-					if (MainWindow && !Unsorted::ArmageddonMode && Scen->Special.IsFogOfWar && Map.Is_Fogged(obj2->PositionCoord)) {
+					if (MainWindow && !Debug_Map && Scen->Special.IsFogOfWar && Map.Is_Fogged(obj2->PositionCoord)) {
 						continue;
 					}
 				}
@@ -2394,7 +2446,7 @@ void Tactical::Draw_Buildings(bool forced, Rect const & area, Rect const & clipr
 	Rect inter = Intersect(area, cliprect);
 	for (int i = 0; i < DisplayClass::Layer[LAYER_GROUND].Count(); i++) {
 		ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][i];
-		if (obj->RTTI == RTTI_BUILDING && (!((BuildingClass*)obj)->IsFogged || Unsorted::ArmageddonMode)) {
+		if (obj->RTTI == RTTI_BUILDING && (!((BuildingClass*)obj)->IsFogged || Debug_Map)) {
 			Rect render = obj->Get_Render_Rect() + Point2D(TacticalRect.X, TacticalRect.Y);
 			if (render.Is_Overlapping(inter)) {
 				Rect clip = cliprect;
@@ -2602,8 +2654,7 @@ FacingType Tactical::Scroll_Dir(FacingType dir)
 }
 
 // SYNTHETIC: GAMEMD 0x006DA350 SYMBOL
-// _$E267
-
+// _$E264
 // FUNCTION: GAMEMD 0x006DA360
 Cell Tactical::Clamp_Cursor_To_Tactical(Cell const & cell, Cell const * list)
 {
@@ -2677,11 +2728,11 @@ void Tactical::Detach(AbstractClass const * target, bool all)
 		}
 	}
 
-	if (target == DAT_00880978) {
+	if (target == Map.CurrentBuildingCopy) {
 		Map.FUN_004A8D50(NULL);
-		DAT_00880978 = NULL;
-		DAT_0088097C = 0;
-		DAT_00880980 = -1;
+		Map.CurrentBuildingCopy = NULL;
+		Map.CurrentBuildingTypeCopy = 0;
+		Map.CurrentBuildingOwnerArrayIndexCopy = HOUSE_NONE;
 	}
 }
 
@@ -2749,6 +2800,28 @@ void __fastcall FUN_006DA740(Tactical * tactical)
 	SetNavCycleMode(0);
 }
 
+// FUNCTION: GAMEMD 0x006DA770
+bool __fastcall FUN_006DA770(Tactical *)
+{
+	if (CurrentObject.Count() == 1) {
+		ObjectClass * object = CurrentObject[0];
+		if (object->Owner_HouseClass() != NULL) {
+			if (Session.Type == GAME_NORMAL) {
+				if (!object->Owner_HouseClass()->IsPlayerControl) {
+					object->Unselect();
+					return true;
+				}
+			} else {
+				if (!object->Owner_HouseClass()->Is_Player_Control()) {
+					object->Unselect();
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 // FUNCTION: GAMEMD 0x006DA7D0
 void Tactical::Flag_Cell(CellClass & cell)
 {
@@ -2766,10 +2839,10 @@ void Tactical::Flag_Cell(CellClass & cell)
 			Coord_To_Pixel(ground, pixel);
 		}
 
-		if (pixel.X >= DSurface::ViewBounds.X - 30
+		if (pixel.X >= TacticalRect.X - 30
 			&& pixel.Y >= -30
-			&& pixel.X <= DSurface::ViewBounds.X + DSurface::ViewBounds.Width + 30
-			&& pixel.Y <= DSurface::ViewBounds.Y + DSurface::ViewBounds.Height + 15) {
+			&& pixel.X <= TacticalRect.X + TacticalRect.Width + 30
+			&& pixel.Y <= TacticalRect.Y + TacticalRect.Height + 15) {
 
 			if (CellRedrawCount < 799) {
 				CellRedraw[CellRedrawCount] = &cell;
@@ -2852,7 +2925,7 @@ void Tactical::Draw_Waypoints(bool inshroud)
 	int framecount = Map.Get_Mouse_Frame_Count(cursor);
 	int frame = WaypointAnimCounter % framecount + start;
 
-	if (Unsorted::ArmageddonMode) {
+	if (Debug_Map) {
 		return;
 	}
 
@@ -2887,13 +2960,13 @@ void Tactical::Draw_Waypoints(bool inshroud)
 			pixel.Y += TacticalRect.Y;
 
 			if (onscreen) {
-				Draw_Shape(*DSurface::Temp, *MouseDrawer, mouseshapes, frame, pixel - offset,
+				Draw_Shape(*LogicalSurface, *MouseDrawer, mouseshapes, frame, pixel - offset,
 					TacticalRect, (ShapeFlags_Type)(SHAPE_CENTER | SHAPE_WIN_REL));
 
 				static wchar_t buffer[4];
 				swprintf(buffer, L"%d", index);
 				Point2D relative = pixel - offset;
-				Simple_Text_Print_Wide(buffer, DSurface::Temp, &TacticalRect, &Point2D(relative.X - 1, relative.Y - 25),
+				Simple_Text_Print_Wide(buffer, LogicalSurface, &TacticalRect, &Point2D(relative.X - 1, relative.Y - 25),
 					ColorSchemes[coloridx], 0, (TextPrintType)(TPF_CENTER | TPF_EFNT), 1);
 			}
 
@@ -2905,10 +2978,10 @@ void Tactical::Draw_Waypoints(bool inshroud)
 
 				if (Clip_Line_To_Rect(pixel, nextpixel, TacticalRect)) {
 					if (path == PlayerPtr->SelectedPath) {
-						phase = DSurface::Temp->Draw_Masked_Dashed_Line(pixel, nextpixel,
+						phase = LogicalSurface->Draw_Masked_Dashed_Line(pixel, nextpixel,
 							MouseDrawer->Convert_Pixel(3), WaypointLinePattern, phase, inshroud);
 					} else {
-						DSurface::Temp->Draw_Masked_Line(pixel, nextpixel,
+						LogicalSurface->Draw_Masked_Line(pixel, nextpixel,
 							MouseDrawer->Convert_Pixel(3), inshroud);
 					}
 				}
@@ -2918,6 +2991,8 @@ void Tactical::Draw_Waypoints(bool inshroud)
 
 	memcpy(table + 1, saved_colors, sizeof(saved_colors));
 }
+
+extern int const DAT_007F4294 = 3;
 
 // FUNCTION: GAMEMD 0x006DB210
 void Tactical::Debug_Draw_Occupier_Links(void)
@@ -2939,8 +3014,8 @@ void Tactical::Debug_Draw_Occupier_Links(void)
 			Point2D end;
 			Coord_To_Pixel(coord2, end);
 			Rect rect(start.X - 1, start.Y - 1, 3, 3);
-			DSurface::Temp->Fill_Rect(DSurface::ViewBounds, rect, ocolor1);
-			DSurface::Temp->Draw_Line(DSurface::ViewBounds, start, end, ocolor1);
+			LogicalSurface->Fill_Rect(TacticalRect, rect, ocolor1);
+			LogicalSurface->Draw_Line(TacticalRect, start, end, ocolor1);
 		}
 
 		object = cellptr->Cell_Occupier(true);
@@ -2953,8 +3028,8 @@ void Tactical::Debug_Draw_Occupier_Links(void)
 			Point2D end;
 			Coord_To_Pixel(coord2, end);
 			Rect rect(start.X - 1, start.Y - 1, 3, 3);
-			DSurface::Temp->Fill_Rect(DSurface::ViewBounds, rect, ocolor2);
-			DSurface::Temp->Draw_Line(DSurface::ViewBounds, start, end, ocolor2);
+			LogicalSurface->Fill_Rect(TacticalRect, rect, ocolor2);
+			LogicalSurface->Draw_Line(TacticalRect, start, end, ocolor2);
 		}
 		cellptr = Map.Iterate();
 	}
@@ -2968,7 +3043,7 @@ void Tactical::Debug_Draw_Occupier_Links(void)
 			Coord coord2 = object->Next->Center_Coord();
 			Point2D end;
 			Coord_To_Pixel(coord2, end);
-			DSurface::Temp->Draw_Line(DSurface::ViewBounds, start, end, lcolor);
+			LogicalSurface->Draw_Line(TacticalRect, start, end, lcolor);
 		}
 	}
 }
@@ -3029,7 +3104,7 @@ bool Tactical::Draw_3D_Line(Coord const & coord1, Coord const & coord2, int colo
 	Point2D end;
 	Coord_To_Pixel(coord2, end);
 
-	DSurface::Temp->Draw_Depth_Shaded_Line(DSurface::ViewBounds, start, end, color,
+	LogicalSurface->Draw_Depth_Shaded_Line(TacticalRect, start, end, color,
 		14 - Z_Lepton_To_Pixel(coord1.Z), 14 - Z_Lepton_To_Pixel(coord2.Z), write_depth);
 	return(true);
 }
@@ -3070,7 +3145,6 @@ HRESULT STDMETHODCALLTYPE Tactical::Save(IStream * stream, BOOL cleardirty)
 	return(result);
 }
 
-extern int CurrentSWType;
 
 // FUNCTION: GAMEMD 0x006DBE20
 void Tactical::Draw_Radial_Indicators(void)
@@ -3117,8 +3191,8 @@ void Tactical::Draw_Radial_Indicators(void)
 				}
 			}
 		}
-	} else if (CurrentSWType != -1) {
-		SuperWeaponTypeClass * type = SuperWeaponTypes[CurrentSWType];
+	} else if (Map.IsTargettingMode != -1) {
+		SuperWeaponTypeClass * type = SuperWeaponTypes[Map.IsTargettingMode];
 		float range = type->Range;
 		if (range > 0) {
 			Cell zone = Map.ZoneCell;
@@ -3153,11 +3227,9 @@ void Tactical::Draw_Radial_Indicators(void)
 
 
 // SYNTHETIC: GAMEMD 0x006DC400 SYMBOL
-// _$E270
-
+// _$E267
 // SYNTHETIC: GAMEMD 0x006DC410 SYMBOL
-// _$E269
-
+// _$E266
 // FUNCTION: GAMEMD 0x006DC420
 int Tactical::Selectable_Count(void)
 {
@@ -3181,11 +3253,9 @@ ObjectClass * Tactical::Selectable_Object(int index)
 
 // TEMPLATE: GAMEMD 0x006DC4C0
 // ??Z?$TPoint2D@H@@QAEABV0@ABV0@@Z
-template class TPoint2D<int>;
 
 // TEMPLATE: GAMEMD 0x006DC4E0
 // ?Clear@?$DynamicVectorClass@UDirtyAreaStruct@@@@UAEXXZ
-template class DynamicVectorClass<DirtyAreaStruct>;
 
 // TEMPLATE: GAMEMD 0x006DC510
 // ?ID@?$DynamicVectorClass@UDirtyAreaStruct@@@@UAEHPBUDirtyAreaStruct@@@Z
@@ -3195,7 +3265,6 @@ template class DynamicVectorClass<DirtyAreaStruct>;
 
 // TEMPLATE: GAMEMD 0x006DC580
 // ?Clear@?$DynamicVectorClass@PAVShadowControlClass@@@@UAEXXZ
-template class DynamicVectorClass<ShadowControlClass *>;
 
 // TEMPLATE: GAMEMD 0x006DC5B0
 // ?ID@?$DynamicVectorClass@PAVShadowControlClass@@@@UAEHPBQAVShadowControlClass@@@Z
@@ -3207,7 +3276,6 @@ template class DynamicVectorClass<ShadowControlClass *>;
 // ??8?$VectorClass@UDirtyAreaStruct@@@@UBE_NABV0@@Z
 // TEMPLATE: GAMEMD 0x006DC660
 // ?Resize@?$VectorClass@UDirtyAreaStruct@@@@UAE_NHPBUDirtyAreaStruct@@@Z
-template class VectorClass<DirtyAreaStruct>;
 
 // TEMPLATE: GAMEMD 0x006DC780
 // ?Clear@?$VectorClass@UDirtyAreaStruct@@@@UAEXXZ
@@ -3244,7 +3312,6 @@ template class VectorClass<DirtyAreaStruct>;
 
 // TEMPLATE: GAMEMD 0x006DCC00
 // ?ID@?$DynamicVectorClass@PAVShadowControlClass@@@@UAEHABQAVShadowControlClass@@@Z
-template class VectorClass<ShadowControlClass *>;
 
 // SYNTHETIC: GAMEMD 0x006DCC30
 // ??_G?$VectorClass@UDirtyAreaStruct@@@@UAEPAXI@Z
@@ -3257,113 +3324,7 @@ template class VectorClass<ShadowControlClass *>;
 
 // SYNTHETIC: GAMEMD 0x006DCD20
 // ??_G?$DynamicVectorClass@PAVShadowControlClass@@@@UAEPAXI@Z
-Rect TacticalDimensions(0,0,0,0);
 
-
-// FUNCTION: GAMEMD 0x006DA770
-bool __fastcall FUN_006DA770(void)
-{
-	if (CurrentObject.Count() == 1) {
-		ObjectClass * object = CurrentObject[0];
-		if (object->Owner_HouseClass() != NULL) {
-			if (Session.Type == GAME_NORMAL) {
-				if (!object->Owner_HouseClass()->IsPlayerControl) {
-					object->Unselect();
-					return true;
-				}
-			} else {
-				if (!object->Owner_HouseClass()->Is_Player_Control()) {
-					object->Unselect();
-					return true;
-				}
-			}
-		}
-	}
-	return false;
-}
-
-// FUNCTION: GAMEMD 0x006D6410
-Cell Tactical::Coord_To_Cell(Coord const & coord)
-{
-	Cell cell = coord.As_Cell();
-	Coord center(cell);
-
-	bool isbridge = Map[cell].IsBridgeSurface;
-	int baseheight = Map[cell].Height;
-
-	Coord origin;
-	Set_Ground_Position(origin, Point2D(center.X + CELL_LEPTON_W * 6, center.Y + CELL_LEPTON_H * 6));
-	Coord scan = origin;
-
-	Cell scancell = cell;
-	while (true) {
-		scan -= Coord(8, 8, 0);
-		scancell = scan;
-
-		CellClass *cellptr = &Map[scancell];
-		int heightdiff = cellptr->Height - baseheight;
-		if (isbridge) {
-			heightdiff += BRIDGE_CELL_HEIGHT * cellptr->IsUnderBridge;
-		}
-
-		Cell projected = Coord(scan - Coord(heightdiff * (CELL_LEPTON_H / 2), heightdiff * (CELL_LEPTON_H / 2)));
-		if (projected.X <= cell.X && projected.Y <= cell.Y) {
-			return(scancell);
-		}
-		if (scancell == cell) {
-			return(cell);
-		}
-	}
-}
-
-// FUNCTION: GAMEMD 0x006D3040
-void Tactical::Render_Tile_Shadows(Rect const & xpanrect, Rect const & ypanrect, bool fullredraw)
-{
-	// Redraw the view or the strips exposed by panning.
-	if (fullredraw) {
-		Draw_Tile_Shadows(TacticalRect, TacticalRect);
-	} else {
-		if (xpanrect.Is_Valid()) {
-			Draw_Tile_Shadows(xpanrect, xpanrect);
-		}
-		if (ypanrect.Is_Valid()) {
-			Draw_Tile_Shadows(ypanrect, ypanrect);
-		}
-	}
-
-	// Refresh cells flagged for redraw.
-	if (CellRedrawCount > 0 && !fullredraw) {
-		for (int i = 0; i < CellRedrawCount; i++) {
-			Coord coord = Coord_Whole(Coord(CellRedraw[i]->Fetch_CellID()));
-			Point2D pixel;
-			Coord_To_Pixel(coord, pixel);
-
-			Rect rect;
-			(Point2D &)rect = Point2D(pixel.X - ISO_TILE_PIXEL_W / 2, pixel.Y);
-			((Point2D *)&rect)[1] = Point2D(ISO_TILE_PIXEL_W, ISO_TILE_PIXEL_H);
-			rect.Y += TacticalRect.Y;
-
-			Rect inter = Intersect(TacticalRect, rect);
-
-			if (inter.Is_Valid()) {
-				Draw_Tile_Shadows(inter, inter);
-			}
-		}
-	}
-
-	// Refresh registered dirty areas.
-	if (DirtyAreas.Count()) {
-		for (int j = DirtyAreas.Count() - 1; j >= 0; j--) {
-			Rect redraw = DirtyAreas[j].Area;
-			redraw.Y += TacticalRect.Y;
-			redraw = Intersect(TacticalRect, redraw);
-
-			if (redraw.Is_Valid()) {
-				Draw_Tile_Shadows(redraw, redraw);
-			}
-		}
-	}
-}
 
 
 #include "super.h"

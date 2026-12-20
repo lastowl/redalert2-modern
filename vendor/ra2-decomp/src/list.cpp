@@ -4,13 +4,13 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "bound.h"
+#include "dialog.h"
 #include "list.h"
 #include "_convert.h"
 #include "_surface.h"
-#include "bound.h"
 #include "convert.h"
 #include "data.h"
-#include "dialog.h"
 #include "dsurface.h"
 #include "font.h"
 #include "bitfont.h"
@@ -336,14 +336,14 @@ void ListClass::Draw_Entry(int index, int x, int y, int width, int selected)
 	if (selected) {
 		flags = TextPrintType(flags | TPF_BRIGHT_COLOR);
 		int shadow = ColorSchemes[scheme]->Shadow;
-		DSurface::Temp->Fill_Rect(Rect(x, y, width, LineHeight), NormalDrawer->Convert_Pixel(shadow));
+		LogicalSurface->Fill_Rect(Rect(x, y, width, LineHeight), NormalDrawer->Convert_Pixel(shadow));
 	} else {
 		if (!(flags & TPF_USE_GRAD_PAL)) {
 			flags = TextPrintType(flags | TPF_MEDIUM_COLOR);
 		}
 	}
 
-	Conquer_Clip_Text_Print_Wide(List[index], DSurface::Temp, &DSurface::Temp->Get_Rect(), &Point2D(x, y), ColorSchemes[scheme], TBLACK, flags, width, Tabs);
+	Conquer_Clip_Text_Print_Wide(List[index], LogicalSurface, &LogicalSurface->Get_Rect(), &Point2D(x, y), ColorSchemes[scheme], TBLACK, flags, width, Tabs);
 }
 
 // FUNCTION: GAMEMD 0x00557E10

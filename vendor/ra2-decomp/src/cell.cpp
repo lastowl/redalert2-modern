@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "cell.h"
 #include "lightstorm.h"
@@ -27,8 +28,8 @@
 #include "dbgprint.h"
 #include "draw.h"
 #include "dsurface.h"
+#include "_rect.h"
 #include "fog.h"
-#include "globals.h"
 #include "goptions.h"
 #include "houstype.h"
 #include "incdec.h"
@@ -99,7 +100,7 @@
 // SYNTHETIC: GAMEMD 0x0047B340 SYMBOL
 // _$E41
 
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 
 
 // FUNCTION: GAMEMD 0x0047B360
@@ -294,7 +295,7 @@ int CellClass::Preview_Cell_Color(unsigned char & unknown, bool terrainonly) con
 		ColorScheme * owner_scheme = ColorSchemes[obj->House->Scheme];
 		unsigned int color = owner_scheme->Converter->Convert_Pixel(owner_scheme->Color);
 		if (color == 0) {
-			FUN_004068E0("We just got a black pixel for the preview image for the building %s\n", obj->Class->IniName);
+			DebugString("We just got a black pixel for the preview image for the building %s\n", obj->Class->IniName);
 		}
 		return((color << 16) | color);
 	}
@@ -306,7 +307,7 @@ int CellClass::Preview_Cell_Color(unsigned char & unknown, bool terrainonly) con
 			bridge_color = OverlayTypes[OVERLAY_BRIDGE1]->RadarColor;
 			color = DSurface::Build_Hicolor_Pixel(bridge_color.Get_Red(), bridge_color.Get_Green(), bridge_color.Get_Blue());
 			if (color == 0) {
-				FUN_004068E0("We just got a black pixel for the preview image for a bridge\n");
+				DebugString("We just got a black pixel for the preview image for a bridge\n");
 			}
 		}
 		return((color << 16) | color);
@@ -340,11 +341,9 @@ int CellClass::Preview_Cell_Color(unsigned char & unknown, bool terrainonly) con
 	return(((tile[0] << 16) | tile[1]));
 }
 
-struct DAT_007E1BD0_Entry {
-	float Scale;
-	char Rest[0x6C];
-};
-extern DAT_007E1BD0_Entry DAT_007E1BD0[];
+#include "_theater.h"
+
+#include "msanim.h"
 
 // FUNCTION: GAMEMD 0x0047C060
 void CellClass::Cell_Color(RGBClass & lowcolor, RGBClass & highcolor) const
@@ -380,8 +379,8 @@ void CellClass::Cell_Color(RGBClass & lowcolor, RGBClass & highcolor) const
 		}
 
 		if (otype->CellAnim != NULL) {
-			ShapeSet * shape = (ShapeSet *)otype->CellAnim->Get_Image_Data();
-			highcolor = lowcolor = shape->Get_Color(OverlayData);
+			SHPStruct * shape = (SHPStruct *)otype->CellAnim->Get_Image_Data();
+			highcolor = lowcolor = shape->GetColor(OverlayData);
 			return;
 		}
 
@@ -418,7 +417,7 @@ void CellClass::Cell_Color(RGBClass & lowcolor, RGBClass & highcolor) const
 		IsoTileRecord const * record = set->Fetch_Record_Pointer_Unsafe(SubTile);
 		RGBClass color(record->LowColor.Red, record->LowColor.Green, record->LowColor.Blue);
 
-		color = RGBClass(NoInitClass()).Set(color, DAT_007E1BD0[Scen->Theater].Scale);
+		color = RGBClass(NoInitClass()).Set(color, Theaters[Scen->Theater].RadarTerrainBrightness);
 
 		int red = color.Get_Red() >> 1;
 		int green = color.Get_Green() >> 1;
@@ -599,7 +598,7 @@ bool CellClass::Is_Clear_To_Build(SpeedType speed, BuildingTypeClass *what, Hous
 			}
 		}
 
-		if (what != 0 && what->IsLaserFence && (Overlay == 0x7E || Which_Tiberium_Type(Overlay) != -1)) {
+		if (what != 0 && what->IsLaserFence && (Overlay == 0x7E || Tiberium_Type_Here() != -1)) {
 			if (Is_Bridge_Here() || WasUnderBridge || Ramp != 0) {
 				return false;
 			}
@@ -974,7 +973,7 @@ void CellClass::Recalc_Attributes(int cell_height)
 				}
 
 				if (tunnel_dir != -1) {
-					static FacingType const _facings[] = { FACING_E, FACING_S, FACING_W, FACING_N };
+					static FacingType _facings[] = { FACING_E, FACING_S, FACING_W, FACING_N };
 					new TubeClass(CellID, _facings[tunnel_dir]);
 				}
 			}
@@ -1249,7 +1248,7 @@ void CellClass::Occupy_Down(ObjectClass * object, bool bridge)
 		}
 	}
 
-	if (!Map.Is_Shrouded(Cell_Coord()) && !Map.Is_Fogged(Cell_Coord()) || Session.Type != GAME_NORMAL) {
+	if (!Is_Shrouded() && !Is_Fogged() || Session.Type != GAME_NORMAL) {
 		object->Revealed(PlayerPtr);
 	}
 
@@ -1316,7 +1315,6 @@ InfantryClass * CellClass::Cell_Infantry(bool bridge) const
 
 #include "filesystem.h"
 
-#include "msanim.h"
 
 // FUNCTION: GAMEMD 0x0047EC90
 bool CellClass::Draw_Placement_Cursor(Point2D const & xpoint, Rect const & cliprect, bool zeroalpha)
@@ -1371,18 +1369,25 @@ bool CellClass::Draw_Placement_Cursor(Point2D const & xpoint, Rect const & clipr
 		ShapeFlags_Type flags = ShapeFlags_Type(zeroalpha ? 0x10600 : 0x20600);
 
 		if (IsFoundationCopyHere) {
-			Draw_Shape(*DSurface::Temp, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
+			Draw_Shape(*LogicalSurface, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
 				1, point + xpoint, cliprect, flags, 0, height_offset);
 		} else if (ok) {
-			Draw_Shape(*DSurface::Temp, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
+			Draw_Shape(*LogicalSurface, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
 				0, point + xpoint, cliprect, flags, 0, height_offset);
 		} else {
-			Draw_Shape(*DSurface::Temp, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
+			Draw_Shape(*LogicalSurface, *NormalDrawer, (ShapeSet *)DisplayClass::PlacementShapes,
 				Ramp + 2, point + xpoint, cliprect, flags, 0, height_offset);
 		}
 	}
 
 	return(ok);
+}
+
+// Cached by Draw_Shroud_Or_Fog_Shape in ra2asm/cell.asm.
+extern "C" {
+	bool CellShroudShapesLoaded = false;
+	SHPStruct const * CellShadowShapes = NULL;
+	SHPStruct const * CellFogShapes = NULL;
 }
 
 // FUNCTION: GAMEMD 0x0047F250
@@ -1501,7 +1506,7 @@ void CellClass::Draw_Overlay(Point2D const & xpoint, Rect const & cliprect)
 	OverlayTypeClass * otype = OverlayTypes[Overlay];
 
 	Point2D point = Overlay_Draw_Offset() + xpoint;
-	int yoffset = 15 * (Height + (IsBridgeDeck ? BRIDGE_CELL_HEIGHT : 0));
+	int yoffset = 15 * GetLevel();
 	point -= cliprect.Top_Left();
 
 	if (Drawer == NULL) {
@@ -1524,7 +1529,7 @@ void CellClass::Draw_Overlay(Point2D const & xpoint, Rect const & cliprect)
 				shapenum += _bridge_variation[(CellID.X & 3) | (4 * (CellID.Y & 3))];
 			}
 
-			Draw_Shape(*DSurface::Temp, *Drawer, shape, shapenum, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, AltBrightness);
+			Draw_Shape(*LogicalSurface, *Drawer, shape, shapenum, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, AltBrightness);
 			LastBridgeDrawFrame = Frame;
 			LastBridgeDrawRect = TacticalRect;
 			LastBridgeDrawRedraws = Map.Redraws;
@@ -1533,7 +1538,7 @@ void CellClass::Draw_Overlay(Point2D const & xpoint, Rect const & cliprect)
 	}
 
 	if (otype->IsTiberium) {
-		TiberiumType tibtype = Which_Tiberium_Type(Overlay);
+		TiberiumType tibtype = Tiberium_Type_Here();
 		if (tibtype == TIBERIUM_NONE) {
 			return;
 		}
@@ -1550,17 +1555,17 @@ void CellClass::Draw_Overlay(Point2D const & xpoint, Rect const & cliprect)
 		ShapeSet const * tibshape = (ShapeSet const *)overlaytodisplay->Get_Image_Data();
 
 		if (Ramp != RAMP_NONE) {
-			Draw_Shape(*DSurface::Temp, *TerrainDrawer, tibshape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, NORMAL_LIGHT, 0, SlopeZShapes[Ramp - 1]);
+			Draw_Shape(*LogicalSurface, *TerrainDrawer, tibshape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, NORMAL_LIGHT, 0, SlopeZShapes[Ramp - 1]);
 		} else {
-			Draw_Shape(*DSurface::Temp, *TerrainDrawer, tibshape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, NORMAL_LIGHT);
+			Draw_Shape(*LogicalSurface, *TerrainDrawer, tibshape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, NORMAL_LIGHT);
 		}
 	} else if (otype->IsWall) {
-		Draw_Shape(*DSurface::Temp, *ColorSchemes[PlayerPtr->Scheme]->Converter, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_90DEG, Brightness);
+		Draw_Shape(*LogicalSurface, *ColorSchemes[PlayerPtr->Scheme]->Converter, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_90DEG, Brightness);
 	} else if (otype->HeapID == OVERLAY_VEINS) {
 		if (Ramp != RAMP_NONE) {
-			Draw_Shape(*DSurface::Temp, *TerrainDrawer, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, TileBrightness, 0, SlopeZShapes[Ramp - 1], 0, Point2D(30, -2));
+			Draw_Shape(*LogicalSurface, *TerrainDrawer, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, TileBrightness, 0, SlopeZShapes[Ramp - 1], 0, Point2D(30, -2));
 		} else {
-			Draw_Shape(*DSurface::Temp, *TerrainDrawer, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, TileBrightness);
+			Draw_Shape(*LogicalSurface, *TerrainDrawer, shape, OverlayData, point, cliprect, flags, 0, -2 - yoffset, ZGRAD_GROUND, TileBrightness);
 		}
 	} else {
 		bool flat = otype->IsDrawFlat;
@@ -1569,14 +1574,14 @@ void CellClass::Draw_Overlay(Point2D const & xpoint, Rect const & cliprect)
 			offsetY = 0;
 		}
 		if (otype->IsCrate) {
-			Draw_Shape(*DSurface::Temp, *Drawer, shape, 0, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
+			Draw_Shape(*LogicalSurface, *Drawer, shape, 0, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
 		} else if (otype->IsRubble) {
 			ShapeSet const * rubble_shape;
 			int frame;
 			if (!Rubble || !Rubble->FUN_0045F160(&rubble_shape, &frame)) return;
-			Draw_Shape(*DSurface::Temp, *Drawer, rubble_shape, frame, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
+			Draw_Shape(*LogicalSurface, *Drawer, rubble_shape, frame, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
 		} else {
-			Draw_Shape(*DSurface::Temp, *Drawer, shape, OverlayData, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
+			Draw_Shape(*LogicalSurface, *Drawer, shape, OverlayData, point, cliprect, flags, 0, offsetY - yoffset - 2, flat ? ZGRAD_GROUND : ZGRAD_90DEG, TileBrightness);
 		}
 	}
 }
@@ -1593,7 +1598,7 @@ Rect CellClass::Overlay_Render_Rect(void) const
 	ShapeSet const * image = NULL;
 
 	if (overlay->IsTiberium) {
-		TiberiumType tib = Which_Tiberium_Type(Overlay);
+		TiberiumType tib = Tiberium_Type_Here();
 		if (tib != TIBERIUM_NONE) {
 			TiberiumClass * tiberium = Tiberiums[tib];
 			if (Ramp != 0) {
@@ -1676,7 +1681,7 @@ Rect CellClass::Cell_Render_Rect(void) const
 	Point2D point;
 	TacticalMap->Coord_To_Pixel(Coord_Whole(CellID), point);
 	point.X += -30;
-	point.Y += DSurface::ViewBounds.Y - 15 * Height;
+	point.Y += TacticalRect.Y - 15 * Height;
 
 	Rect rect;
 	rect.X = point.X;
@@ -1704,7 +1709,7 @@ Rect CellClass::Cell_Render_Rect(void) const
 		}
 		return(rect);
 	} else {
-		FUN_004068E0("Invalid tile at (%d, %d)\n", CellID.X, CellID.Y);
+		DebugString("Invalid tile at (%d, %d)\n", CellID.X, CellID.Y);
 		return(rect);
 	}
 }
@@ -1722,7 +1727,7 @@ Point2D CellClass::Overlay_Draw_Offset(void) const
 		offset.Y -= 15;
 	}
 	int height_offset = 15 * Height;
-	int view_y = DSurface::ViewBounds.Y;
+	int view_y = TacticalRect.Y;
 	offset.Y += view_y - height_offset;
 	offset += Point2D(30, 15);
 	return(offset);
@@ -1731,7 +1736,7 @@ Point2D CellClass::Overlay_Draw_Offset(void) const
 // FUNCTION: GAMEMD 0x00480180
 void CellClass::Wipe_Depth(Point2D const & point, Rect const & cliprect)
 {
-	IsometricTileTypes[ISOTILE_CLEAR]->Draw_Tile(TileDrawers[0], 0, *DSurface::Temp, point.X, point.Y, cliprect, Height, TileBrightness, 1, 0, false, true, false, false);
+	IsometricTileTypes[ISOTILE_CLEAR]->Draw_Tile(TileDrawers[0], 0, *LogicalSurface, point.X, point.Y, cliprect, Height, TileBrightness, 1, 0, false, true, false, false);
 }
 
 // FUNCTION: GAMEMD 0x004801F0
@@ -1791,7 +1796,7 @@ void CellClass::Draw_Shadow_Cast(Point2D const & point, Rect const & cliprect)
 
 	Fetch_Icon(isotype, subtile, NULL, false);
 	if (isotype->IsShadowCaster) {
-		isotype->Draw_Shadow_Caster(subtile, DSurface::Temp, Point2D(point.X, point.Y - 15 * Height), cliprect, -2 - 15 * (Height - 4));
+		isotype->Draw_Shadow_Caster(subtile, LogicalSurface, Point2D(point.X, point.Y - 15 * Height), cliprect, -2 - 15 * (Height - 4));
 	}
 }
 
@@ -1830,11 +1835,11 @@ void CellClass::Draw_It(Point2D const & xdrawpoint, Rect const & cliprect, bool 
 		Point2D drawpoint(xdrawpoint.X, xdrawpoint.Y - 15 * Height);
 
 		if (ittype->Get_Image_Data()) {
-			ittype->Draw_Tile(Drawer, subtile, *DSurface::Temp, drawpoint.X, drawpoint.Y + DSurface::ViewBounds.Y, cliprect, Height, TileBrightness, true, icon, false, false, false, 0);
+			ittype->Draw_Tile(Drawer, subtile, *LogicalSurface, drawpoint.X, drawpoint.Y + TacticalRect.Y, cliprect, Height, TileBrightness, true, icon, false, false, false, 0);
 		}
 
 		if (Smudge != SMUDGE_NONE) {
-			SmudgeTypes[Smudge]->Draw_It(drawpoint + Point2D(30, DSurface::ViewBounds.Y) - cliprect.TopLeft, cliprect, SmudgeData, LEVEL_LEPTON_H * Height, CellID);
+			SmudgeTypes[Smudge]->Draw_It(drawpoint + Point2D(30, TacticalRect.Y) - cliprect.TopLeft, cliprect, SmudgeData, LEVEL_LEPTON_H * Height, CellID);
 		}
 	}
 }
@@ -2075,9 +2080,7 @@ int CellClass::Reduce_Wall(int damage)
 // FUNCTION: GAMEMD 0x004810A0
 int CellClass::Spot_Index(Coord const & coord)
 {
-	Point2D rel;
-	rel.X = coord.X & (CELL_LEPTON_W-1);
-	rel.Y = coord.Y & (CELL_LEPTON_H-1);
+	Point2D rel(Coord_XLepton(coord), Coord_YLepton(coord));
 
 	if (Distance(rel, Point2D(CELL_LEPTON/2,CELL_LEPTON/2)) < 60) {
 		return(0);
@@ -2129,9 +2132,9 @@ Coord CellClass::Closest_Free_Spot(Coord const & xcoord, bool any, bool bridge, 
 	if (use_cell_coord) {
 		Coord center;
 		center = Center_Coord();
-		coord = Coord(Point2D(center.X - (center.X & 0xFF), center.Y - (center.Y & 0xFF)), center.Z);
+		coord = Coord(Point2D(center.X - (center.X & (CELL_LEPTON_W - 1)), center.Y - (center.Y & (CELL_LEPTON_H - 1))), center.Z);
 	} else {
-		coord = Coord(Point2D(xcoord.X - (xcoord.X & 0xFF), xcoord.Y - (xcoord.Y & 0xFF)), xcoord.Z);
+		coord = Coord(Point2D(xcoord.X - (xcoord.X & (CELL_LEPTON_W - 1)), xcoord.Y - (xcoord.Y & (CELL_LEPTON_H - 1))), xcoord.Z);
 	}
 
 	bool is_vehicle_occupied = bridge ? BridgeFlag.Occupy.Vehicle : Flag.Occupy.Vehicle;
@@ -2300,7 +2303,7 @@ int CellClass::Tiberium_Adjust(bool pregame)
 	if (Overlay != OVERLAY_NONE) {
 		static int _adj[9] = {0,1,3,4,6,7,8,10,11};
 
-		TiberiumType tibtype = Which_Tiberium_Type(Overlay);
+		TiberiumType tibtype = Tiberium_Type_Here();
 		if (tibtype != TIBERIUM_NONE) {
 			TiberiumClass * tiberium = Tiberiums[tibtype];
 			int	count = 0;
@@ -2325,11 +2328,6 @@ int CellClass::Tiberium_Adjust(bool pregame)
 	return(0);
 }
 
-static inline Coord Crate_Sound_Coord(CellClass const & cell)
-{
-	return(cell.Cell_Coord());
-}
-
 namespace Powerups {
 	extern int Weights[CRATE_COUNT];
 	extern AnimType Anims[CRATE_COUNT];
@@ -2352,7 +2350,7 @@ bool CellClass::Goodie_Check(FootClass * object)
 
 		if (OverlayTypes[Overlay]->IsCrateTrigger) {
 			if (object->Tag != NULL) {
-				FUN_004068E0("Springing trigger on crate at %d,%d\n", CellID.X, CellID.Y);
+				DebugString("Springing trigger on crate at %d,%d\n", CellID.X, CellID.Y);
 				object->Tag->Spring(TEVENT_PICKUP_CRATE, object);
 				if (!object->IsActive) {
 					return(false);
@@ -2409,11 +2407,11 @@ bool CellClass::Goodie_Check(FootClass * object)
 					if (object->ArmorBias != 1) powerup = CRATE_MONEY;
 					break;
 				case CRATE_VETERAN:
-					if ((object->AbstractFlags & 1) && !object->Techno_Type_Class()->IsTrainable) {
+					if (As_Techno(object) != NULL && !object->Techno_Type_Class()->IsTrainable) {
 						powerup = CRATE_MONEY;
 						break;
 					}
-					if ((object->AbstractFlags & 1) && object->Veterancy.Is_Elite()) powerup = CRATE_MONEY;
+					if (As_Techno(object) != NULL && object->Veterancy.Is_Elite()) powerup = CRATE_MONEY;
 					break;
 
 				case CRATE_SPEED:
@@ -2448,7 +2446,7 @@ bool CellClass::Goodie_Check(FootClass * object)
 		switch (powerup) {
 
 			case CRATE_GAS: {
-				FUN_004068E0("Crate at %d,%d contains poison gas\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains poison gas\n", CellID.X, CellID.Y);
 				WarheadTypeClass * gas = WarheadTypeClass::From_Name("GAS");
 				damage = data;
 				Explosion_Damage(Center_Coord(), damage, NULL, gas, false);
@@ -2459,7 +2457,7 @@ bool CellClass::Goodie_Check(FootClass * object)
 			}
 
 			case CRATE_TIBERIUM: {
-				FUN_004068E0("Crate at %d,%d contains tiberium\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains tiberium\n", CellID.X, CellID.Y);
 				TiberiumType tibtype = (TiberiumType)Random_Pick(0, Tiberiums.Count() - 1);
 				if (tibtype == TIBERIUM_CRUENTUS) {
 					tibtype = TIBERIUM_RIPARIUS;
@@ -2474,18 +2472,34 @@ bool CellClass::Goodie_Check(FootClass * object)
 			}
 
 			case CRATE_DARKNESS:
-				FUN_004068E0("Crate at %d,%d contains 'shroud'\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains 'shroud'\n", CellID.X, CellID.Y);
 				Map.Reshroud(object->House);
 				break;
 
 			case CRATE_REVEAL:
-				FUN_004068E0("Crate at %d,%d contains 'reveal'\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains 'reveal'\n", CellID.X, CellID.Y);
 				Map.Reveal(object->House);
-				VocClass::PlayAt(Rule->CrateRevealSound, Crate_Sound_Coord(*this));
+				VocClass::PlayAt(Rule->CrateRevealSound, Cell_Coord());
+				break;
+
+			case CRATE_MONEY:
+crate_money:
+				DebugString("Crate at %d,%d contains money\n", CellID.X, CellID.Y);
+				if (!force_money) {
+					force_money = Random_Pick((int)data, (int)data + 900);
+				}
+				if (!object->House->Is_Player_Control() || Session.Type != GAME_NORMAL) {
+					object->House->Refund_Money(force_money);
+				} else {
+					PlayerPtr->Refund_Money(force_money);
+				}
+				if (object->House->Is_Player_Control()) {
+					VocClass::PlayAt(Rule->CrateMoneySound, Cell_Coord());
+				}
 				break;
 
 			case CRATE_UNIT: {
-				FUN_004068E0("Crate at %d,%d contains a unit\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains a unit\n", CellID.X, CellID.Y);
 				UnitTypeClass const * utp = NULL;
 
 				if (force_mcv) {
@@ -2506,7 +2520,7 @@ bool CellClass::Goodie_Check(FootClass * object)
 				while (utp == NULL) {
 					utp = UnitTypes[Random_Pick(UNIT_FIRST, (UnitType)(UnitTypes.Count() - 1))];
 					bool is_base = Rule->BaseUnit.Is_In_List(utp);
-					bool human = object->House->FUN_0050B730();
+					bool human = object->House->Is_Human_Player();
 					if (utp->CrateGoodie && (Session.Options.Bases || !is_base) &&
 							(!Session.Options.Bases || !is_base || human || force_mcv)) {
 						break;
@@ -2542,24 +2556,8 @@ bool CellClass::Goodie_Check(FootClass * object)
 			case CRATE_SQUAD:
 				break;
 
-			case CRATE_MONEY:
-crate_money:
-				FUN_004068E0("Crate at %d,%d contains money\n", CellID.X, CellID.Y);
-				if (!force_money) {
-					force_money = Random_Pick((int)data, (int)data + 900);
-				}
-				if (!object->House->Is_Player_Control() || Session.Type != GAME_NORMAL) {
-					object->House->Refund_Money(force_money);
-				} else {
-					PlayerPtr->Refund_Money(force_money);
-				}
-				if (object->House->Is_Player_Control()) {
-					VocClass::PlayAt(Rule->CrateMoneySound, Crate_Sound_Coord(*this));
-				}
-				break;
-
 			case CRATE_EXPLOSION:
-				FUN_004068E0("Crate at %d,%d contains explosives\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains explosives\n", CellID.X, CellID.Y);
 				damage = data;
 				if (object != NULL) {
 					int d = damage;
@@ -2576,7 +2574,7 @@ crate_money:
 				break;
 
 			case CRATE_NAPALM:
-				FUN_004068E0("Crate at %d,%d contains napalm\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains napalm\n", CellID.X, CellID.Y);
 				coord = (object->Center_Coord() + Cell_Coord()) / 2;
 				new AnimClass(AnimTypes[0], coord);
 				damage = data;
@@ -2588,7 +2586,7 @@ crate_money:
 				break;
 
 			case CRATE_CLOAK: {
-				FUN_004068E0("Crate at %d,%d contains cloaking device\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains cloaking device\n", CellID.X, CellID.Y);
 				int i;
 				for (i = 0; i < DisplayClass::Layer[LAYER_GROUND].Count(); i++) {
 					ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][i];
@@ -2602,7 +2600,7 @@ crate_money:
 			}
 
 			case CRATE_VETERAN: {
-				FUN_004068E0("Crate at %d,%d contains veterancy(TM)\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains veterancy(TM)\n", CellID.X, CellID.Y);
 				int i;
 				for (i = 0; i < DisplayClass::Layer[LAYER_GROUND].Count(); i++) {
 					ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][i];
@@ -2625,7 +2623,7 @@ crate_money:
 			}
 
 			case CRATE_HEAL_BASE:
-				FUN_004068E0("Crate at %d,%d contains base healing\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains base healing\n", CellID.X, CellID.Y);
 				if (object->House->Is_Player_Control()) {
 					VocClass::PlayAt(Rule->HealCrateSound, Cell_Coord());
 				}
@@ -2640,7 +2638,7 @@ crate_money:
 				break;
 
 			case CRATE_ICBM: {
-				FUN_004068E0("Crate at %d,%d contains ICBM\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains ICBM\n", CellID.X, CellID.Y);
 				SuperWeaponTypeClass * super = SuperWeaponTypeClass::From_Action(ACTION_NUKE_BOMB);
 				int sindex = -1;
 				for (index = 0; index < object->House->SuperWeapon.Count(); index++) {
@@ -2657,7 +2655,7 @@ crate_money:
 			}
 
 			case CRATE_ARMOR:
-				FUN_004068E0("Crate at %d,%d contains armor\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains armor\n", CellID.X, CellID.Y);
 				for (index = 0; index < DisplayClass::Layer[LAYER_GROUND].Count(); index++) {
 					ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][index];
 
@@ -2676,7 +2674,7 @@ crate_money:
 				break;
 
 			case CRATE_SPEED:
-				FUN_004068E0("Crate at %d,%d contains speed\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains speed\n", CellID.X, CellID.Y);
 				for (index = 0; index < DisplayClass::Layer[LAYER_GROUND].Count(); index++) {
 					ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][index];
 
@@ -2696,7 +2694,7 @@ crate_money:
 				break;
 
 			case CRATE_FIREPOWER:
-				FUN_004068E0("Crate at %d,%d contains firepower\n", CellID.X, CellID.Y);
+				DebugString("Crate at %d,%d contains firepower\n", CellID.X, CellID.Y);
 				for (index = 0; index < DisplayClass::Layer[LAYER_GROUND].Count(); index++) {
 					ObjectClass * obj = DisplayClass::Layer[LAYER_GROUND][index];
 
@@ -2840,7 +2838,7 @@ bool CellClass::Can_Tiberium_Grow(void) const
 {
 	if (!Scen->IsTibGrowth) return(false);
 
-	TiberiumType tiberium = Which_Tiberium_Type(Overlay);
+	TiberiumType tiberium = Tiberium_Type_Here();
 
 	if (tiberium == TIBERIUM_NONE) return(false);
 
@@ -2860,7 +2858,7 @@ bool CellClass::Can_Tiberium_Spread(void) const
 {
 	if (!Scen->Special.IsTSpread) return(false);
 
-	TiberiumType tiberium = Which_Tiberium_Type(Overlay);
+	TiberiumType tiberium = Tiberium_Type_Here();
 
 	if (tiberium == TIBERIUM_NONE) return(false);
 
@@ -2891,7 +2889,7 @@ bool CellClass::Spread_Tiberium(bool forced)
 		if (!Can_Tiberium_Spread()) return(false);
 	}
 
-	TiberiumType tibtype = Which_Tiberium_Type(Overlay);
+	TiberiumType tibtype = Tiberium_Type_Here();
 
 	if (!forced) {
 		if (tibtype == TIBERIUM_NONE) return(false);
@@ -3332,7 +3330,7 @@ FacingType CellClass::Bounce_Direction(Coord const & xorigin) const
 	int dx = CellID.X - origin.X;
 	int dy = CellID.Y - origin.Y;
 
-	static FacingType const facing_lookup[9] = {
+	static FacingType facing_lookup[9] = {
 		FACING_NW, FACING_N,    FACING_NE,
 		FACING_W,  FACING_NONE, FACING_E,
 		FACING_SW, FACING_S,    FACING_SE
@@ -3494,7 +3492,7 @@ void CellClass::Force_New_Slope_For_Occupiers(void) const
 // FUNCTION: GAMEMD 0x00484FF0
 wchar_t const * CellClass::Tiberium_Name(void) const
 {
-	TiberiumType tib = Which_Tiberium_Type(Overlay);
+	TiberiumType tib = Tiberium_Type_Here();
 	if (tib != TIBERIUM_NONE) {
 		return(Tiberiums[tib]->UIName);
 	}
@@ -3975,9 +3973,9 @@ bool CellClass::Is_Tile_Clear_To_Green_LAT(void) const
 }
 
 // FUNCTION: GAMEMD 0x004867E0
-bool CellClass::Is_Tile_Not_Water(void) const
+bool CellClass::On_Ground(void) const
 {
-	if (ITType >= IsometricTileTypeClass::WaterSet && ITType < IsometricTileTypeClass::WaterSet + 14) {
+	if (Is_Tile_Water()) {
 		return(false);
 	}
 
@@ -4342,9 +4340,7 @@ void CellClass::On_Bridge_Collapse(void)
 {
 	ObjectClass * next;
 	if (BridgeFlag.Composite) {
-		Point2D pt(CellID.X * CELL_LEPTON_W + CELL_LEPTON_W / 2, CellID.Y * CELL_LEPTON_H + CELL_LEPTON_H / 2);
-		Coord coord;
-		coord = Coord(pt, 0);
+		Coord coord = Coord(CellID);
 		coord.Z = Map.Get_Height_GL(coord) + BRIDGE_LEPTON_HEIGHT;
 		for (int x = -2; x < 3; x++) {
 			for (int y = -2; y < 3; y++) {
@@ -4492,16 +4488,11 @@ int CellClass::GetLevel(void) const
 	return(Height + (IsBridgeDeck ? BRIDGE_CELL_HEIGHT : 0));
 }
 
-inline bool Is_Foot_Object(AbstractClass * const & p)
-{
-	return(p != NULL && (p->AbstractFlags & 4) != 0);
-}
-
 // FUNCTION: GAMEMD 0x00487D70
 bool CellClass::TryAssignJumpjet(FootClass * foot)
 {
 	if (foot == NULL) {
-		if (Is_Foot_Object(Jumpjet)) {
+		if (As_Foot(Jumpjet)) {
 			As_Foot(Jumpjet)->Jumpjet_OccupyCell(CELL_NONE);
 		}
 		Jumpjet = NULL;
@@ -4580,8 +4571,8 @@ template TRect<int> const Union<int>(TRect<int> const &, TRect<int> const &);
 
 // SYNTHETIC: GAMEMD 0x00488030
 // ??_G?$DynamicVectorClass@PAVObjectClass@@@@UAEPAXI@Z
-template class VectorClass<ObjectClass *>;
 
 // TEMPLATE: GAMEMD 0x00488080
 // ??0?$VectorClass@PAVFoggedObjectClass@@@@QAE@HPBQAVFoggedObjectClass@@@Z
-template class VectorClass<FoggedObjectClass *>;
+
+extern int const DAT_007E4EB8 = 0xFE;

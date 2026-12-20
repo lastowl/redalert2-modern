@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_zbuffer.h"
 #include "zbuffer.h"
 #include "assert.h"
 #include "bsurface.h"

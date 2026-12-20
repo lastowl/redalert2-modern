@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "fly.h"
 #include "_map.h"
@@ -21,7 +22,6 @@
 #include "coord.h"
 #include "face.h"
 #include "foot.h"
-#include "globals.h"
 #include "house.h"
 #include "houstype.h"
 #include "iflyctrl.h"
@@ -69,6 +69,10 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x004CC980 SYMBOL
 // _$E52
+
+extern int const DAT_007E89D8 = 16;
+extern int const DAT_007E89DC = 16;
+extern int const DAT_007E89E0 = 6;
 
 // FUNCTION: GAMEMD 0x004CC9A0
 FlyLocomotionClass::FlyLocomotionClass(void) :
@@ -235,7 +239,7 @@ void STDMETHODCALLTYPE FlyLocomotionClass::Stop_Moving(void)
 			} else {
 				AbstractClass * target;
 				if (LinkedTo->Get_Mission() == MISSION_ATTACK) {
-					target = ((AircraftClass *)foot)->FUN_0041A160();
+					target = ((AircraftClass *)foot)->Good_LZ();
 				} else {
 					target = ((AircraftClass *)foot)->New_LZ(&Map[cell]);
 				}
@@ -707,7 +711,8 @@ bool FlyLocomotionClass::Process_Landing(void)
 	if (LinkedTo->TClass->IsDropship) {
 		if (height == 0) {
 			if (LinkedTo->PitchAngle > 0) {
-				LinkedTo->PitchAngle = MAX(0.0, LinkedTo->PitchAngle - 0.02);
+				static const double _dropship_pitch_rate = 0.02;
+				LinkedTo->PitchAngle = MAX(0, LinkedTo->PitchAngle - _dropship_pitch_rate);
 			}
 		}
 		TargetSpeed = 0;
@@ -821,11 +826,6 @@ static inline int _Distance(FootClass * object, Coord const & to)
 	return(diff.Length());
 }
 
-static inline DirType _Direction(FootClass * object, Coord const & to)
-{
-	return(DirType().Direction(object->Center_Coord(), to));
-}
-
 // FUNCTION: GAMEMD 0x004CEFB0
 int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 {
@@ -865,12 +865,12 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 	int dist = _Distance(LinkedTo, aim);
 
 	if (flyctrl == NULL || !flyctrl->Is_Locked()) {
-		DirType dir = _Direction(LinkedTo, coord);
+		DirType dir = LinkedTo->Direction(coord);
 
 		if (flyctrl == NULL || !flyctrl->Is_Strafe() ||
 			_Distance(LinkedTo, coord) > CELL_LEPTON * 3 ||
 			dir.Is_Complete_Turn(LinkedTo->PrimaryFacing.Current(), DIR_STEP_8)) {
-			LinkedTo->PrimaryFacing.Set_Desired(_Direction(LinkedTo, coord));
+			LinkedTo->PrimaryFacing.Set_Desired(LinkedTo->Direction(coord));
 		}
 	}
 
@@ -886,7 +886,7 @@ int FlyLocomotionClass::Nearing_Target(bool stage_approach, CoordStruct coord)
 		} else {
 			DirType land(DIR_N);
 			if (flyctrl != NULL) {
-				land = DirType(Facing_Dir(FacingType(flyctrl->Landing_Direction())));
+				land = DirType(FacingType(flyctrl->Landing_Direction()));
 			}
 			if (flyctrl == NULL || !flyctrl->Is_Locked()) {
 				LinkedTo->SecondaryFacing.Set_Desired(land);
@@ -1284,6 +1284,9 @@ bool FlyLocomotionClass::Is_Locked_To_Straight_Flight(void)
 // SYNTHETIC: GAMEMD 0x004D03A0
 // ??_GFlyLocomotionClass@@UAEPAXI@Z
 
+// FUNCTION: GAMEMD 0x004D03D0
+// DirType::operator>=
+
 // TEMPLATE: GAMEMD 0x004D0400
 // ??8?$_com_ptr_t@V?$_com_IIID@UIFlyControl@@$1?_GUID_820f501c_4f39_11d2_9b70_00104b972fe8@@3U__s_GUID@@A@@@@QAE_NH@Z
 
@@ -1295,8 +1298,6 @@ bool FlyLocomotionClass::Is_Locked_To_Straight_Flight(void)
 
 // TEMPLATE: GAMEMD 0x004D0490
 // ?_QueryInterface@?$_com_ptr_t@V?$_com_IIID@UIFlyControl@@$1?_GUID_820f501c_4f39_11d2_9b70_00104b972fe8@@3U__s_GUID@@A@@@@AAEJABQAVFootClass@@@Z
-
-template class _com_ptr_t<_com_IIID<IFlyControl, &__uuidof(IFlyControl)> >;
 
 // FUNCTION: GAMEMD 0x004D0510
 // LocomotionClass::QueryInterface

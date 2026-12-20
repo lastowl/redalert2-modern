@@ -5,7 +5,10 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "ftimer.h"
 #include "geometry.h"
+#include "builtype.h"
+#include "tracker.h"
 #include "building.h"
 #include "_convert.h"
 #include "_keyboar.h"
@@ -22,7 +25,6 @@
 #include "bomb.h"
 #include "bound.h"
 #include "bsurface.h"
-#include "builtype.h"
 #include "bullet.h"
 #include "bullettype.h"
 #include "capmgr.h"
@@ -79,7 +81,6 @@
 #include "tagtype.h"
 #include "techtype.h"
 #include "tiberium.h"
-#include "tracker.h"
 #include "unit.h"
 #include "unittype.h"
 #include "vox.h"
@@ -87,6 +88,8 @@
 #include "weapon.h"
 #include "color.hh"
 #include "cast.h"
+
+static int DAT_00818CA0[] = { 1 << 0, 1 << 1, 1 << 2, 1 << 3 };
 
 // SYNTHETIC: GAMEMD 0x0043AF40 SYMBOL
 // _$E2
@@ -115,8 +118,7 @@
 // SYNTHETIC: GAMEMD 0x0043B110 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0043B130 SYMBOL
-// _$E41
-
+// _$E57
 class Reestablish
 {
 public:
@@ -124,14 +126,42 @@ public:
 	TechnoClass * Contact;
 	bool WasTethered;
 };
-extern Point2D DAT_0089C848;
-extern Cell DAT_0089C818;
-extern int __fastcall FUN_0050C170(char const * name);
-extern TPoint3D<int> DAT_0089C870;
-SideType FUN_006A46D0(char const * name);
+#include "side.h"
 AudioEvent * __fastcall FUN_00750D40(Coord const & coord, AudioController * controller);
 #include "temporal.h"
 #include "airctype.h"
+
+inline int BuildingClass::Fetch_Object_Size(void) const
+{
+	return(sizeof(BuildingClass));
+}
+
+inline HRESULT STDMETHODCALLTYPE BuildingClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_BuildingClass;
+	return(S_OK);
+}
+
+inline RTTIType BuildingClass::Fetch_RTTI(void) const
+{
+	return(RTTI_BUILDING);
+}
+
+inline wchar_t const * BuildingClass::Full_Name(void) const
+{
+	return(Class->UIName);
+}
+
+inline ObjectTypeClass const * BuildingClass::Class_Of(void) const
+{
+	return(Class);
+}
+
+inline Coord BuildingClass::Render_Coord(void) const
+{
+	return(PositionCoord - Coord(CELL_LEPTON/2, CELL_LEPTON/2, 0));
+}
 
 static inline bool Is_Cell(AbstractClass const * target)
 {
@@ -401,7 +431,7 @@ void BuildingClass::Create_Damage_Fires(void)
 	if (count) {
 		int idx = Random_Pick(0, count - 1);
 		for (int i = 0; i < 8; i++) {
-			if (Class->DamageFireOffset[i] == DAT_0089C848) return;
+			if (Class->DamageFireOffset[i] == Point2D(COORD_NONE.X, COORD_NONE.Y)) return;
 			if (DamageFireAnims[i]) return;
 			Coord c = Coord(TacticalMap->Pixel_To_Lepton(Class->DamageFireOffset[i]), 0);
 			c += Render_Coord();
@@ -410,7 +440,7 @@ void BuildingClass::Create_Damage_Fires(void)
 				DamageFireAnims[i] = anim;
 				anim->ZAdjust = (((Class->DamageFireOffset[i].Y - (Class->Height() + Class->Width()) * 15) * 3) >> 1) - 10;
 				if (anim->ZAdjust > 0) anim->ZAdjust = 0;
-				if (anim->Type->End > 0) anim->Animation.Set_Stage(Random_Pick(0, anim->Type->End - 1));
+				if (anim->Type->End > 0) anim->Set_Stage(Random_Pick(0, anim->Type->End - 1));
 				if (++idx >= count) idx = 0;
 			}
 		}
@@ -428,7 +458,6 @@ void BuildingClass::Remove_Damage_Fires(void)
 	}
 }
 
-bool FUN_004722C0(CaptureManagerClass const * manager);
 
 // FUNCTION: GAMEMD 0x0043C2D0
 RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageType message, int & param)
@@ -446,11 +475,11 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 			}
 			if (((TechnoClass *)from)->Techno_Type_Class()->BalloonHover) return(RADIO_NEGATIVE);
 			if (!IsOn) return(RADIO_NEGATIVE);
-			if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+			if (IsAbsorbAllowed()) {
 				if ((from->Fetch_RTTI() == RTTI_UNIT && !Class->UnitAbsorb) || (from->Fetch_RTTI() == RTTI_INFANTRY && !Class->InfantryAbsorb)) {
 					return(RADIO_NEGATIVE);
 				}
-				if (((TechnoClass *)from)->CaptureManager != NULL && FUN_004722C0(((TechnoClass *)from)->CaptureManager)) return(RADIO_NEGATIVE);
+				if (((TechnoClass *)from)->CaptureManager != NULL && ((TechnoClass *)from)->CaptureManager->IsControllingSomething()) return(RADIO_NEGATIVE);
 				if (Cargo.How_Many() + 1 <= Class->MaxPassengers && ((TechnoClass *)from)->Techno_Type_Class()->Size <= Class->SizeLimit) {
 					goto roger;
 				}
@@ -475,7 +504,7 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 			if (Class->IsArmory || Class->IsHospital) {
 				if (from->Fetch_RTTI() == RTTI_INFANTRY) {
 					InfantryClass * infantry = !from ? NULL : (from->Fetch_RTTI() == RTTI_INFANTRY ? (InfantryClass *)from : NULL);
-					if (infantry->CaptureManager != NULL && FUN_004722C0(infantry->CaptureManager)) return(RADIO_NEGATIVE);
+					if (infantry->CaptureManager != NULL && infantry->CaptureManager->IsControllingSomething()) return(RADIO_NEGATIVE);
 					if (infantry->IsMindControlled()) return(RADIO_NEGATIVE);
 					return(Ammo != 0 ? RADIO_ROGER : RADIO_NEGATIVE);
 				}
@@ -496,7 +525,7 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 			if (Mission == MISSION_DECONSTRUCTION) {
 				return(RADIO_NEGATIVE);
 			}
-			if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+			if (IsAbsorbAllowed()) {
 				goto roger;
 			}
 			if (Class->IsCanUnitRepair || Class->IsCanUnitReload || Class->IsHospital || Class->IsArmory) {
@@ -560,7 +589,7 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 
 			if (ContainsLink((TechnoClass *)from)) {
 				if (Class->IsDockUnload || Class->IsWeeder) {
-					FootClass * foot = !from ? NULL : ((from->AbstractFlags & 4) ? (FootClass *)from : NULL);
+					FootClass * foot = As_Foot(from);
 					CellClass * docking_cell = &Map[Docking_Coord(foot)];
 					AbstractClass * navcom = foot->NavCom;
 					if (navcom != NULL && docking_cell != navcom) {
@@ -959,14 +988,14 @@ void BuildingClass::Draw_Extras(Point2D & xy, Rect & rect)
 		bool construction = false;
 		if ((CurrentMission == MISSION_CONSTRUCTION
 				|| MissionQueue == MISSION_CONSTRUCTION)
-			&& Animation.Fetch_Stage()
+			&& Fetch_Stage()
 				< Class->Anims[BSTATE_CONSTRUCTION].Count
 					+ Class->Anims[BSTATE_CONSTRUCTION].Start - 1) {
 			construction = true;
 		}
 
 		if ((CurrentMission != MISSION_DECONSTRUCTION
-				|| Animation.Fetch_Stage() <= 0)
+				|| Fetch_Stage() <= 0)
 			&& !construction || Class->IsArtillary) {
 
 			int key;
@@ -1063,14 +1092,14 @@ void BuildingClass::Draw_Extras(Point2D & xy, Rect & rect)
 		bool construction = false;
 		if ((CurrentMission == MISSION_CONSTRUCTION
 				|| MissionQueue == MISSION_CONSTRUCTION)
-			&& Animation.Fetch_Stage()
+			&& Fetch_Stage()
 				< Class->Anims[BSTATE_CONSTRUCTION].Count
 					+ Class->Anims[BSTATE_CONSTRUCTION].Start - 1) {
 			construction = true;
 		}
 
 		if ((CurrentMission != MISSION_DECONSTRUCTION
-				|| Animation.Fetch_Stage() <= 0)
+				|| Fetch_Stage() <= 0)
 			&& !construction) {
 
 			static int _dir_adjust = 28;
@@ -1125,7 +1154,7 @@ void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D * location, Rect * rect
 	}
 	if ((SpiedBy & (1 << PlayerPtr->Class->House)) && IsSelected) {
 		FactoryClass * factory;
-		if (House->FUN_0050B730()) {
+		if (House->Is_Human_Player()) {
 			factory = House->Fetch_Factory(Class->ToBuild, Class->Naval, 0);
 		} else {
 			factory = Factory;
@@ -1133,7 +1162,7 @@ void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D * location, Rect * rect
 		if (factory) {
 			TechnoClass * object = factory->Get_Object();
 			if (object) {
-				Draw_Shape(*DSurface::Temp, *NormalDrawer, (ShapeSet const *)object->Techno_Type_Class()->Get_Cameo_Data(), 0, *location, *rect, ShapeFlags_Type(0xe00));
+				Draw_Shape(*LogicalSurface, *NormalDrawer, (ShapeSet const *)object->Techno_Type_Class()->Get_Cameo_Data(), 0, *location, *rect, ShapeFlags_Type(0xe00));
 			}
 		}
 	}
@@ -1236,8 +1265,8 @@ int BuildingClass::Set_Turret_Frame(void)
 		stage = BASECLASS::BodyShape[PrimaryFacing.Current().As_Dir32()];
 		AnimClass * anim = Anims[BANIM_TURRET];
 		if (anim != NULL) {
-			anim->Animation.Set_Stage(stage);
-			anim->Animation.Set_Step(0);
+			anim->Set_Stage(stage);
+			anim->Set_Step(0);
 		}
 	}
 	return(stage);
@@ -1264,7 +1293,7 @@ void BuildingClass::Set_Turret_Index(int index)
 // FUNCTION: GAMEMD 0x0043EF90
 int BuildingClass::Shape_Number(void) const
 {
-	int shapenum = Animation.Fetch_Stage();
+	int shapenum = Fetch_Stage();
 
 	if (Class->IsLaserFence) {
 		return(LaserFenceFrame);
@@ -1560,11 +1589,11 @@ void BuildingClass::AI(void)
 				BState = QueueBState;
 				BuildingTypeClass::AnimControlType const * ctrl = &Class->Anims[BState];
 				if (BState == BSTATE_CONSTRUCTION || BState == BSTATE_IDLE) {
-					Animation.Set_Rate(Options.Normalize_Delay(ctrl->Rate));
+					Set_Rate(Options.Normalize_Delay(ctrl->Rate));
 				} else {
-					Animation.Set_Rate(ctrl->Rate);
+					Set_Rate(ctrl->Rate);
 				}
-				Animation.Set_Stage(ctrl->Start);
+				Set_Stage(ctrl->Start);
 			}
 			QueueBState = BSTATE_NONE;
 		}
@@ -1801,7 +1830,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 			return(true);
 		}
 
-		if (Session.Type != GAME_NORMAL && !House->FUN_0050B730() && !House->Class->IsMultiplayPassive) {
+		if (Session.Type != GAME_NORMAL && !House->Is_Human_Player() && !House->Class->IsMultiplayPassive) {
 			IsToRepair = true;
 		}
 
@@ -1850,7 +1879,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 			}
 		}
 
-		if (!House->FUN_0050B730()) {
+		if (!House->Is_Human_Player()) {
 			Revealed(House);
 		}
 
@@ -1861,7 +1890,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 
 		if (Class->NaturalParticleSystem != NULL && ParticleSystems[2] == NULL) {
 			Coord sysloc = Class->NaturalParticleLocation;
-			ParticleSystems[2] = new ParticleSystemClass(Class->NaturalParticleSystem, PositionCoord + sysloc, &Map[Get_Coord()], NULL, (Coord const &)DAT_0089C848, NULL);
+			ParticleSystems[2] = new ParticleSystemClass(Class->NaturalParticleSystem, PositionCoord + sysloc, &Map[Get_Coord()], NULL, COORD_NONE, NULL);
 		}
 
 		if (Class == Rule->WallTower) {
@@ -1902,7 +1931,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 		if (Class->Grinding) {
 			House->Grinders.Add(this);
 		}
-		if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+		if (IsAbsorbAllowed()) {
 			House->Absorbers.Add(this);
 		}
 		if (Class->Bunker) {
@@ -1926,7 +1955,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 		}
 		House->Buildings.Add(this);
 
-		if (!House->FUN_0050B730()) {
+		if (!House->Is_Human_Player()) {
 			House->Base.Mark_Node_Placed(this);
 		}
 
@@ -2023,7 +2052,7 @@ void BuildingClass::Do_Destruction(TechnoClass * last_contact, TechnoClass * sou
 
 	if (Get_Mission() == MISSION_DECONSTRUCTION || Class->IsExploding) {
 		CountDown = 0;
-		Animation.Set_Rate(0);
+		Set_Rate(0);
 	} else {
 		CountDown = 8;
 	}
@@ -2050,7 +2079,7 @@ void BuildingClass::Do_Destruction(TechnoClass * last_contact, TechnoClass * sou
 
 	if (ParticleSystems[7] == NULL && list.Count() > 0 && Get_Height_AGL() > -10) {
 		Coord off = Techno_Type_Class()->DestroySmokeOffset;
-		ParticleSystems[7] = new ParticleSystemClass(list[Random_Pick(0, list.Count() - 1)], PositionCoord + off, NULL, this, (Coord const &)DAT_0089C848, NULL);
+		ParticleSystems[7] = new ParticleSystemClass(list[Random_Pick(0, list.Count() - 1)], PositionCoord + off, NULL, this, COORD_NONE, NULL);
 	}
 
 	Strength = 0;
@@ -2086,7 +2115,7 @@ void BuildingClass::AfterDestruction(void)
 		CellClass * cellptr = &Map[origin];
 		cellptr->Rubble = Class;
 		Rect area = Union(cellptr->Overlay_Render_Rect(), cellptr->Overlay_Shadow_Render_Rect());
-		TacticalMap->Register_Dirty_Area(area - DSurface::ViewBounds.TopLeft, false);
+		TacticalMap->Register_Dirty_Area(area - TacticalRect.TopLeft, false);
 		TacticalMap->Flag_Cell(Map[origin]);
 	}
 
@@ -2237,7 +2266,7 @@ ResultType BuildingClass::Take_Damage(int & damage, int distance, WarheadTypeCla
 				Get_Class_Weapon_Data(0)->Weapon != NULL &&
 				!Get_Class_Weapon_Data(0)->Weapon->Bullet->IsAntiAircraft &&
 				(TarCom == NULL || !IsCloseEnoughToAttack(TarCom))) {
-				if (source->Fetch_RTTI() != RTTI_AIRCRAFT && (!House->FUN_0050B730() || Rule->IsSmartDefense)) {
+				if (source->Fetch_RTTI() != RTTI_AIRCRAFT && (!House->Is_Human_Player() || Rule->IsSmartDefense)) {
 					Assign_Target(source);
 				} else if (!PrimaryFacing.Is_Rotating() && IsPowerOnline()) {
 					PrimaryFacing.Set_Desired(Random_Dir(DIR_N, DIR_MAX));
@@ -2302,7 +2331,7 @@ void BuildingClass::Drop_Debris(AbstractClass * source)
 	if (IsCaptured) odds += 6;
 	int count = How_Many_Survivors();
 
-	if ((Class->UnitAbsorb || Class->InfantryAbsorb) && Cargo.How_Many() > 0) {
+	if (IsAbsorbAllowed() && Cargo.How_Many() > 0) {
 		FootClass * passenger = Cargo.Detach_Object();
 		do {
 			if (passenger != NULL) {
@@ -2325,7 +2354,7 @@ void BuildingClass::Drop_Debris(AbstractClass * source)
 					}
 					passenger->Absorbed = false;
 					passenger->Scatter(COORD_NONE, true);
-					if (!House->FUN_0050B730()) passenger->QueueMission(MISSION_HUNT, false);
+					if (!House->Is_Human_Player()) passenger->QueueMission(MISSION_HUNT, false);
 				} else {
 					passenger->RegisterDestruction(As_Techno(source));
 					passenger->Delete_Me();
@@ -2362,7 +2391,7 @@ void BuildingClass::Drop_Debris(AbstractClass * source)
 							i->QueueMission(MISSION_ATTACK, false);
 							i->Assign_Target(source);
 						} else {
-							if (House->FUN_0050B730()) {
+							if (House->Is_Human_Player()) {
 								i->QueueMission(MISSION_MOVE, false);
 							} else {
 								i->QueueMission(MISSION_HUNT, false);
@@ -2405,7 +2434,7 @@ bool BuildingClass::Active_Click_With(ActionType action, ObjectClass * object, b
 		if (Class->GapGenerator) {
 			Player_Assign_Mission(MISSION_UNLOAD, object, NULL, NULL);
 		}
-		if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+		if (IsAbsorbAllowed()) {
 			Player_Assign_Mission(MISSION_UNLOAD, object, NULL, NULL);
 		}
 		if (GetOccupantCount() > 0) {
@@ -2768,7 +2797,7 @@ int BuildingClass::Exit_Object(TechnoClass * base, Cell preferred)
 							base->Assign_Destination(&Map[cell]);
 						}
 
-						if (!House->FUN_0050B730() || Class->IsHospital) {
+						if (!House->Is_Human_Player() || Class->IsHospital) {
 							base->QueueMission(MISSION_GUARD_AREA, false);
 
 							Cell where = House->Where_To_Go((FootClass *)base);
@@ -2831,7 +2860,7 @@ int BuildingClass::Exit_Object(TechnoClass * base, Cell preferred)
 
 						base->Assign_Destination(&Map[cell]);
 
-						if (!House->FUN_0050B730()) {
+						if (!House->Is_Human_Player()) {
 							base->QueueMission(MISSION_GUARD_AREA, false);
 
 							Cell where = House->Where_To_Go((FootClass *)base);
@@ -2854,7 +2883,7 @@ int BuildingClass::Exit_Object(TechnoClass * base, Cell preferred)
 
 		case RTTI_BUILDING:
 
-			if (!House->FUN_0050B730()) {
+			if (!House->Is_Human_Player()) {
 
 				House->Update_Production_Mode(RTTI_BUILDING);
 				House->BuildStructure = STRUCT_NONE;
@@ -3212,7 +3241,6 @@ static inline void Replay_Anim(BuildingClass * building, BAnimType anim, bool da
 	}
 }
 
-namespace Unsorted { extern int MuteSWLaunches; extern bool ArmageddonMode; }
 
 // FUNCTION: GAMEMD 0x00445F80
 void BuildingClass::Grand_Opening(bool captured)
@@ -3294,10 +3322,10 @@ void BuildingClass::Grand_Opening(bool captured)
 				Toggle_Laser_Fence_Post(false);
 			}
 			if (Class->IsSensorArray) {
-				DisguiseDetectorActivate(DAT_0089C818);
+				DisguiseDetectorActivate(CELL_NONE);
 			}
 			if (Class->DetectDisguise) {
-				SensorArrayActivate(DAT_0089C818);
+				SensorArrayActivate(CELL_NONE);
 			}
 			IsReadyToCommence = true;
 		}
@@ -3314,7 +3342,7 @@ void BuildingClass::Grand_Opening(bool captured)
 			RadarEventClass::Create(RADAREVENT_SUPERWEAPON_DETECTED, PositionCoord.As_Cell());
 		}
 
-		if (!House->Is_Player_Control() && !House->Is_Ally(PlayerPtr) && !Unsorted::MuteSWLaunches && Session.Type != GAME_NORMAL) {
+		if (!House->Is_Player_Control() && !House->Is_Ally(PlayerPtr) && !Session.MultiplayerObserver && Session.Type != GAME_NORMAL) {
 			if (Class->SuperWeapon == SUPER_NONE || SuperWeapons[Class->SuperWeapon]->Class->AuxBuilding == NULL || House->ABQuantity.Value(SuperWeapons[Class->SuperWeapon]->Class->AuxBuilding->HeapID) != 0) {
 				switch (Class->SuperWeapon) {
 					case SUPER_MULTI_MISSILE:
@@ -3350,7 +3378,7 @@ void BuildingClass::Grand_Opening(bool captured)
 		if (Class->IsWeaponsFactory && Class->Naval && ArchiveTarget == NULL) {
 			Cell cell = Map.Nearby_Location(Get_Cell(), SPEED_FLOAT, -1, MZONE_WATER, false, Point2D(5, 5));
 			cell = Cell(cell.X + 2, cell.Y + 2);
-			if (cell != DAT_0089C818) {
+			if (cell != CELL_NONE) {
 				Assign_Rally_Point(cell, false);
 			}
 		}
@@ -3364,7 +3392,7 @@ void BuildingClass::Grand_Opening(bool captured)
 			CreateGap();
 		}
 
-		if (Class->FreeUnit != NULL && !ScenarioInit && !captured && !Unsorted::ArmageddonMode && (!House->FUN_0050B730() || PurchasePrice == 0 || PurchasePrice > Class->Raw_Cost())) {
+		if (Class->FreeUnit != NULL && !ScenarioInit && !captured && !Debug_Map && (!House->Is_Human_Player() || PurchasePrice == 0 || PurchasePrice > Class->Raw_Cost())) {
 			Cell cell = Adjacent_Cell(Center_Coord().As_Cell(), FACING_S);
 
 			bool placed = false;
@@ -3373,10 +3401,10 @@ void BuildingClass::Grand_Opening(bool captured)
 				if (!unit->Unlimbo(Coord(cell), DIR_W)) {
 					cell = Map.Nearby_Location(PositionCoord.As_Cell(), SPEED_WHEEL, Map.Get_Cell_Zone(&PositionCoord.As_Cell(), unit->Class->MZone), unit->Class->MZone, false, Point2D(1,1), true, true, false, false);
 
-					if (cell == DAT_0089C818 || !unit->Unlimbo(Coord(cell), DIR_SW)) {
+					if (cell == CELL_NONE || !unit->Unlimbo(Coord(cell), DIR_SW)) {
 						Cell newcell = Map.Nearby_Location(PositionCoord.As_Cell(), SPEED_WHEEL, Map.Get_Cell_Zone(&PositionCoord.As_Cell(), unit->Class->MZone), unit->Class->MZone, false, Point2D(1,1), false, true, false, false);
 
-						if (newcell == DAT_0089C818 || !unit->Unlimbo(Coord(newcell), DIR_SW)) {
+						if (newcell == CELL_NONE || !unit->Unlimbo(Coord(newcell), DIR_SW)) {
 							House->Refund_Money(unit->Class->GetRefund(House, true));
 							delete unit;
 						} else {
@@ -3458,7 +3486,7 @@ void BuildingClass::Repair(int control)
 	}
 }
 
-void BuildingClass::Begin_Anim(BAnimType anim, bool damaged, int delay)
+inline void BuildingClass::Begin_Anim(BAnimType anim, bool damaged, int delay)
 {
 	bool garrisoned = GetOccupantCount() > 0;
 	char const * name = damaged ? Class->AnimData[anim].AnimDamaged : (garrisoned ? Class->AnimData[anim].AnimGarrisoned : Class->AnimData[anim].Anim);
@@ -3502,7 +3530,7 @@ void BuildingClass::Sell_Back(int control)
 	} else {
 		if (Class->IsFirestormWall) {
 			Class->Cost_Of(House);
-			House->FUN_0050B730();
+			House->Is_Human_Player();
 			Limbo();
 			Delete_Me();
 		}
@@ -3532,7 +3560,7 @@ ActionType BuildingClass::What_Action(ObjectClass const * object, bool disallow_
 				goto none;
 			}
 			action = ACTION_SELF;
-		} else if (((Class->UnitAbsorb || Class->InfantryAbsorb) && Cargo.How_Many() > 0) || GetOccupantCount() > 0) {
+		} else if ((IsAbsorbAllowed() && Cargo.How_Many() > 0) || GetOccupantCount() > 0) {
 			action = ACTION_SELF;
 		} else if (Class->ToBuild == RTTI_NONE) {
 			action = ACTION_NONE;
@@ -3660,8 +3688,8 @@ void BuildingClass::Begin_Mode(BStateType bstate)
 		if (Class->Normalized && bstate != BSTATE_CONSTRUCTION) {
 			rate = Options.Normalize_Delay(rate);
 		}
-		Animation.Set_Rate(rate);
-		Animation.Set_Stage(ctrl->Start);
+		Set_Rate(rate);
+		Set_Stage(ctrl->Start);
 	}
 }
 
@@ -3933,7 +3961,7 @@ bool BuildingClass::Captured(HouseClass * newowner, bool announce)
 		if (Class->Grinding) {
 			oldowner->Grinders.Delete(this);
 		}
-		if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+		if (IsAbsorbAllowed()) {
 			oldowner->Absorbers.Delete(this);
 		}
 		if (Class->Bunker) {
@@ -4023,7 +4051,7 @@ bool BuildingClass::Captured(HouseClass * newowner, bool announce)
 		if (Class->Grinding) {
 			newowner->Grinders.Add(this);
 		}
-		if (Class->UnitAbsorb || Class->InfantryAbsorb) {
+		if (IsAbsorbAllowed()) {
 			newowner->Absorbers.Add(this);
 		}
 		if (Class->Bunker) {
@@ -4069,7 +4097,7 @@ bool BuildingClass::Captured(HouseClass * newowner, bool announce)
 				reestablish[i]->Contact->IsTethered = true;
 			}
 		}
-		if (Session.Type != GAME_NORMAL && !newowner->FUN_0050B730() && InitialOwner != newowner && !InitialOwner->Class->IsMultiplayPassive) {
+		if (Session.Type != GAME_NORMAL && !newowner->Is_Human_Player() && InitialOwner != newowner && !InitialOwner->Class->IsMultiplayPassive) {
 			Sell_All_Upgrades();
 		}
 		oldowner->Production_Status_Changed();
@@ -4125,7 +4153,7 @@ bool BuildingClass::Clear_Weapons_Factory_Bib(void)
 		TechnoClass * tech = cellptr->Cell_Techno(Point2D(0, 0), false, this);
 		if (tech != NULL) {
 			DebugString("Weapons factory clearing %s from bib\n", (const char *)tech->Techno_Type_Class()->IniName);
-			cellptr->Incoming((Coord const &)DAT_0089C848, true, true);
+			cellptr->Incoming(COORD_NONE, true, true);
 			for (FacingType f = FACING_FIRST; f < FACING_COUNT; f++) {
 				CellClass * cptr = &cellptr->Adjacent_Cell(f);
 				TechnoClass * tech = cptr->Cell_Techno(Point2D(0, 0), false, this);
@@ -4268,7 +4296,7 @@ bool BuildingClass::Can_Be_Undeployed(void)
 		if (!Class->IsConstructionYard) {
 			return(true);
 		}
-		if (Session.Type && ArchiveTarget && House->FUN_0050B730()) {
+		if (Session.Type && ArchiveTarget && House->Is_Human_Player()) {
 			if (Session.Type && Session.Options.MCVRedeploy && MindControlledBy == NULL) {
 				return(true);
 			}
@@ -4277,7 +4305,6 @@ bool BuildingClass::Can_Be_Undeployed(void)
 	return(false);
 }
 
-namespace Unsorted { extern bool MoveFeedback; }
 
 // FUNCTION: GAMEMD 0x00449C30
 int BuildingClass::Do_MISSION_DECONSTRUCTION(void)
@@ -4354,7 +4381,7 @@ int BuildingClass::Do_MISSION_DECONSTRUCTION(void)
 								}
 								passenger->Absorbed = false;
 								passenger->Scatter(COORD_NONE, true, false);
-								if (!House->FUN_0050B730()) passenger->QueueMission(MISSION_HUNT, false);
+								if (!House->Is_Human_Player()) passenger->QueueMission(MISSION_HUNT, false);
 							} else {
 								passenger->RegisterDestruction(NULL);
 								delete passenger;
@@ -4426,8 +4453,7 @@ int BuildingClass::Do_MISSION_DECONSTRUCTION(void)
 						place = PositionCoord;
 					} else {
 						Coord adjacent = Adjacent_Cell(PositionCoord, DIR_SE);
-						place = Coord(adjacent.X / CELL_LEPTON_W * CELL_LEPTON_W + CELL_LEPTON_W / 2,
-							adjacent.Y / CELL_LEPTON_H * CELL_LEPTON_H + CELL_LEPTON_H / 2, adjacent.Z);
+						place = Coord_Snap(adjacent);
 					}
 					if (LightSource != NULL) LightSource->Disable(false);
 					DynamicVectorClass<TechnoClass *> targetters;
@@ -4464,10 +4490,10 @@ int BuildingClass::Do_MISSION_DECONSTRUCTION(void)
 						QueuedVoiceIndex = -1;
 						PlayingVoiceIndex = -1;
 						if (selected) {
-							bool feedback = Unsorted::MoveFeedback;
-							Unsorted::MoveFeedback = false;
+							bool feedback = AllowVoice;
+							AllowVoice = false;
 							unit->Select();
-							Unsorted::MoveFeedback = feedback;
+							AllowVoice = feedback;
 						}
 						for (i = 0; i < targetters.Count(); i++) targetters[i]->Assign_Target(unit);
 					} else {
@@ -4520,8 +4546,7 @@ void BuildingClass::FireLaser(Coord coords)
 	SupportingPrisms = 0;
 }
 
-namespace Unsorted { extern bool ArmageddonMode; }
-void __fastcall FUN_00660B80(Cell const & cell);
+void __fastcall Remember_Radar_Event_Cell(Cell const & cell);
 
 // FUNCTION: GAMEMD 0x0044ACF0
 int BuildingClass::Do_MISSION_ATTACK(void)
@@ -4935,7 +4960,7 @@ int BuildingClass::Do_MISSION_REPAIR(void)
 								if (!((FootClass *)client)->Locomotion->Is_Powered()) {
 									FootClass * mover = As_Foot(FUN_0065AD30(0));
 									mover->Locomotion->Power_On();
-									if (mover->ArchiveTarget != NULL && !mover->House->FUN_0050B730()) {
+									if (mover->ArchiveTarget != NULL && !mover->House->Is_Human_Player()) {
 										mover->QueueMission(MISSION_MOVE, false);
 										mover->Assign_Destination(mover->ArchiveTarget, true);
 										mover->ArchiveTarget = NULL;
@@ -4957,7 +4982,7 @@ int BuildingClass::Do_MISSION_REPAIR(void)
 								}
 							}
 						} else {
-							if (client->IsUseless && !client->House->FUN_0050B730()) {
+							if (client->IsUseless && !client->House->Is_Human_Player()) {
 								client->Sell_Back(1);
 								Status = 0;
 								IsReadyToCommence = true;
@@ -5027,7 +5052,7 @@ int BuildingClass::Do_MISSION_REPAIR(void)
 								Status = 1;
 
 								FootClass * foot = As_Foot(Contact_With_Whom());
-								if (foot->ArchiveTarget != NULL && !foot->House->FUN_0050B730()) {
+								if (foot->ArchiveTarget != NULL && !foot->House->Is_Human_Player()) {
 									foot->QueueMission(MISSION_MOVE, false);
 									foot->Assign_Destination(foot->ArchiveTarget, true);
 									foot->ArchiveTarget = NULL;
@@ -5253,7 +5278,7 @@ bool BuildingClass::Revealed(HouseClass * house)
 bool BuildingClass::Enter_Idle_Mode(bool initial, bool)
 {
 	MissionType mission = MISSION_GUARD;
-	if (!initial || ScenarioInit || Unsorted::ArmageddonMode) {
+	if (!initial || ScenarioInit || Debug_Map) {
 		Begin_Mode(BSTATE_IDLE);
 		mission = MISSION_GUARD;
 	} else {
@@ -5282,7 +5307,7 @@ void BuildingClass::Death_Announcement(TechnoClass const * source) const
 {
 	if (source != NULL && House->Is_Player_Control()) {
 		Cell cell = Destination_Coord().As_Cell();
-		FUN_00660B80(cell);
+		Remember_Radar_Event_Cell(cell);
 	}
 }
 
@@ -5305,7 +5330,7 @@ int BuildingClass::Do_MISSION_UNLOAD(void)
 		FUN_00457DE0(false, false);
 	}
 
-	if ((Class->UnitAbsorb || Class->InfantryAbsorb) && Cargo.How_Many() > 0) {
+	if (IsAbsorbAllowed() && Cargo.How_Many() > 0) {
 		FootClass * passenger = Cargo.Detach_Object();
 		if (passenger != NULL) {
 			DirType opposite = PrimaryFacing.Current().Right_180();
@@ -5315,7 +5340,7 @@ int BuildingClass::Do_MISSION_UNLOAD(void)
 
 			bool placed = false;
 			for (; attempt < FACING_COUNT; ++attempt) {
-				FacingType facing = (FacingType)((toface + attempt) & 7);
+				FacingType facing = Facing_Add(toface, attempt);
 				Cell near_cell = Adjacent_Cell(Get_Cell(), facing);
 				Cell far_cell = Adjacent_Cell(near_cell, facing);
 				bool far_allowed = passenger->Can_Enter_Cell(&Map[far_cell], facing, Get_Cell_Height(), NULL, true) == MOVE_OK;
@@ -5606,7 +5631,7 @@ int BuildingClass::Power_Output(void) const
 		if (HasExtraPowerBonus) {
 			power += Class->ExtraPower;
 		}
-		if ((Class->UnitAbsorb || Class->InfantryAbsorb) && Class->ExtraPower > 0) {
+		if (IsAbsorbAllowed() && Class->ExtraPower > 0) {
 			int n = Cargo.How_Many();
 			if (n > 0) {
 				power += Class->ExtraPower * n;
@@ -5816,7 +5841,7 @@ Cell BuildingClass::Find_Exit_Cell(TechnoClass * techno, Cell preferred) const
 		}
 	}
 
-	if (preferred != DAT_0089C818 && Map.In_Radar(preferred) && techno->Can_Enter_Cell(&Map[preferred], FACING_NONE, -1, NULL, false) == MOVE_OK) {
+	if (preferred != CELL_NONE && Map.In_Radar(preferred) && techno->Can_Enter_Cell(&Map[preferred], FACING_NONE, -1, NULL, false) == MOVE_OK) {
 		return(preferred);
 	}
 
@@ -5856,7 +5881,7 @@ Cell BuildingClass::Find_Exit_Cell(TechnoClass * techno, Cell preferred) const
 			}
 		}
 	}
-	return(DAT_0089C818);
+	return(CELL_NONE);
 }
 
 // FUNCTION: GAMEMD 0x0044F5C0
@@ -5869,7 +5894,7 @@ bool BuildingClass::Can_Player_Move(void) const
 		return(true);
 	}
 	if (Class->IsConstructionYard) {
-		if (!House->FUN_0050B730() || !Session.Type || !Session.Options.MCVRedeploy || MindControlledBy != NULL) {
+		if (!House->Is_Human_Player() || !Session.Type || !Session.Options.MCVRedeploy || MindControlledBy != NULL) {
 			return(false);
 		}
 	}
@@ -5879,7 +5904,7 @@ bool BuildingClass::Can_Player_Move(void) const
 // FUNCTION: GAMEMD 0x0044F640
 Coord BuildingClass::Exit_Coord(int index) const
 {
-	if (Class->ExitCoordinate != (Coord const &)DAT_0089C848) {
+	if (Class->ExitCoordinate != COORD_NONE) {
 		return(Class->ExitCoordinate + PositionCoord);
 	}
 	return(Center_Coord());
@@ -5956,7 +5981,7 @@ void BuildingClass::Read_INI(CCINIClass & ini)
 
 		ini.Get_String(INI_NAME, entry, NULL, buf, sizeof(buf));
 
-		int bhouse = FUN_0050C170(strtok(buf, ","));
+		int bhouse = HouseClass::FindIndexByName(strtok(buf, ","));
 		if (bhouse == -1) {
 			continue;
 		}
@@ -6352,7 +6377,7 @@ void BuildingClass::Repair_AI(void)
 // FUNCTION: GAMEMD 0x004509D0
 void BuildingClass::Animation_AI(void)
 {
-	bool stagechange = Animation.Graphic_Logic();
+	bool stagechange = Graphic_Logic();
 	bool toloop = false;
 
 	Update_Anim_Appearance();
@@ -6392,7 +6417,7 @@ void BuildingClass::Animation_AI(void)
 			if (anim == NULL) {
 				Replay_Anim(this, BANIM_SPECIAL_ONE, HealthRatio <= Rule->ConditionYellow);
 			}
-			Anims[BANIM_SPECIAL_ONE]->Animation.Set_Stage(stage);
+			Anims[BANIM_SPECIAL_ONE]->Set_Stage(stage);
 		} else {
 			if (anim != NULL) {
 				End_Anim(BANIM_SPECIAL_ONE);
@@ -6455,15 +6480,15 @@ void BuildingClass::Animation_AI(void)
 	if (!Is_Turret_Equipped() || Get_Mission() == MISSION_CONSTRUCTION || Get_Mission() == MISSION_DECONSTRUCTION) {
 		if (stagechange) {
 			BuildingTypeClass::AnimControlType const * ctrl = Fetch_Anim_Control();
-			if (Animation.Fetch_Stage() == ctrl->Start+ctrl->Count-1 || (ArchiveTarget == NULL && Class->UndeploysInto != NULL && Get_Mission() == MISSION_DECONSTRUCTION && Animation.Fetch_Stage() == (42-19))) {
+			if (Fetch_Stage() == ctrl->Start+ctrl->Count-1 || (ArchiveTarget == NULL && Class->UndeploysInto != NULL && Get_Mission() == MISSION_DECONSTRUCTION && Fetch_Stage() == (42-19))) {
 				IsReadyToCommence = true;
 			}
-			if (Animation.Fetch_Stage() >= ctrl->Start+ctrl->Count) {
+			if (Fetch_Stage() >= ctrl->Start+ctrl->Count) {
 				toloop = true;
 			}
 			IsToDisplay = true;
 		} else {
-			if (BState == BSTATE_NONE || Animation.Fetch_Rate() == 0) {
+			if (BState == BSTATE_NONE || Fetch_Rate() == 0) {
 				IsReadyToCommence = true;
 			}
 		}
@@ -6480,11 +6505,11 @@ void BuildingClass::Animation_AI(void)
 	if (toloop) {
 		BuildingTypeClass::AnimControlType const * ctrl = Fetch_Anim_Control();
 		if (BState == BSTATE_CONSTRUCTION || BState == BSTATE_IDLE) {
-			Animation.Set_Rate(Options.Normalize_Delay(ctrl->Rate));
+			Set_Rate(Options.Normalize_Delay(ctrl->Rate));
 		} else {
-			Animation.Set_Rate(ctrl->Rate);
+			Set_Rate(ctrl->Rate);
 		}
-		Animation.Set_Stage(ctrl->Start);
+		Set_Stage(ctrl->Start);
 		Mark(MARK_CHANGE);
 	}
 }
@@ -6587,7 +6612,14 @@ bool BuildingClass::Remove_Upgrade(void)
 // FUNCTION: GAMEMD 0x00451750
 void BuildingClass::PlayNthAnim(BAnimType anim, bool damaged, bool garrisoned, int delay)
 {
-	char const * name = damaged ? Class->AnimData[anim].AnimDamaged : (garrisoned ? Class->AnimData[anim].AnimGarrisoned : Class->AnimData[anim].Anim);
+	char const * name;
+	if (damaged) {
+		name = Class->AnimData[anim].AnimDamaged;
+	} else if (garrisoned) {
+		name = Class->AnimData[anim].AnimGarrisoned;
+	} else {
+		name = Class->AnimData[anim].Anim;
+	}
 	if (name != NULL && *name) {
 		PlayAnim(name, anim, damaged, garrisoned, delay);
 	}
@@ -6602,20 +6634,6 @@ void BuildingClass::Set_Anim_Coords(void)
 		if (anim != NULL) {
 			anim->Set_Coord(TacticalMap->Pixel_To_Coord_Absolute(Class->AnimData[i].Location) + render);
 		}
-	}
-}
-
-static inline void Warp_Pause(BuildingClass * building, AnimClass * anim)
-{
-	if (building->IsBeingWarpedOut()) {
-		anim->Paused = true;
-	}
-}
-
-static inline void Power_Disable(BuildingClass * building, AnimClass * anim, int index)
-{
-	if (!(building->IsPoweredOn && building->IsPowerOnline()) && building->Class->IsPowered && building->Class->AnimData[index].Powered) {
-		anim->Disable();
 	}
 }
 
@@ -6640,7 +6658,7 @@ void BuildingClass::PlayAnim(char const * name, BAnimType anim, bool damaged, bo
 		Set_Anim_Translucency(TranslucencyLevel);
 
 		if (Anims[anim] != NULL) {
-			animptr->Animation.Set_Stage(Anims[anim]->Animation.Fetch_Stage());
+			animptr->Set_Stage(Anims[anim]->Fetch_Stage());
 			AnimClass * oldanim = Anims[anim];
 			Anims[anim] = NULL;
 			delete oldanim;
@@ -6648,7 +6666,9 @@ void BuildingClass::PlayAnim(char const * name, BAnimType anim, bool damaged, bo
 
 		Anims[anim] = animptr;
 
-		Power_Disable(this, animptr, anim);
+		if (!(IsPoweredOn && IsPowerOnline()) && Class->IsPowered && Class->AnimData[anim].Powered) {
+			animptr->Disable();
+		}
 
 		if (animptr->Type->ShouldUseCellDrawer) {
 			animptr->LightConvert = GetRemapColour();
@@ -6664,7 +6684,9 @@ void BuildingClass::PlayAnim(char const * name, BAnimType anim, bool damaged, bo
 			animptr->Make_Invisible();
 		}
 
-		Warp_Pause(this, animptr);
+		if (IsBeingWarpedOut()) {
+			animptr->Paused = true;
+		}
 	}
 }
 
@@ -6810,7 +6832,7 @@ void BuildingClass::DisableTemporal(void)
 		if (anim != NULL) {
 			anim->Paused = true;
 			anim->Unpaused = false;
-			anim->PausedAnimFrame = anim->Animation.Fetch_Stage();
+			anim->PausedAnimFrame = anim->Fetch_Stage();
 			anim->UnderTemporal = true;
 		}
 	}
@@ -6989,7 +7011,7 @@ WeaponDataStruct const * BuildingClass::Get_Class_Weapon_Data(int which) const
 	if (UpgradeLevel != 0) {
 		for (int i = 0; i < UpgradeLevel; i++) {
 			if (Upgrades[i] != NULL) {
-				WeaponDataStruct const * weapon = Upgrades[i]->Get_Weapon(which);
+				WeaponDataStruct const * weapon = Upgrades[i]->GetWeapon(which);
 				if (weapon->Weapon != NULL) {
 					return(weapon);
 				}
@@ -7078,15 +7100,13 @@ void BuildingClass::Update_Laser_Fence_Connections(int explode)
 		FacingType dir = FACING_N;
 		Cell origin = Center_Coord().As_Cell();
 
-		static int _facing_bits[] = { 1 << 0, 1 << 1, 1 << 2, 1 << 3 };
-
-		for (int i = 0; i < ARRAY_SIZE(_facing_bits); i++) {
+		for (int i = 0; i < ARRAY_SIZE(DAT_00818CA0); i++) {
 			Cell adjacent = Adjacent_Cell(origin, dir);
 			BuildingClass * building = Map[adjacent].Cell_Building();
 			if (building != NULL && building->Class->IsLaserFence) {
 				if (Owner() == building->Owner()) {
 					if ((building->PrimaryFacing.Current().As_Axis()) == (dir & 3)) {
-						LaserFenceFrame |= _facing_bits[i];
+						LaserFenceFrame |= DAT_00818CA0[i];
 						Disconnect_Laser_Fence(dir, do_explode);
 					}
 				}
@@ -7210,6 +7230,32 @@ void BuildingClass::Connect_Laser_Fence(FacingType dir)
 }
 
 
+
+// FUNCTION: GAMEMD 0x00453060
+void BuildingClass::Disconnect_Laser_Fence(FacingType dir, bool explode)
+{
+	if (Class->IsLaserFencePost) {
+		int range = Class->ThreatRange >> 8;
+		if (range <= 1) range = 1;
+		unsigned face = (unsigned)dir % 4;
+		Cell working_cell = Center_Coord().As_Cell();
+		for (int i = 0; i < range; ++i) {
+			working_cell = Adjacent_Cell(working_cell, dir);
+			BuildingClass * building = Map[working_cell].Cell_Building();
+			if (building) {
+				if (!building->Class->IsLaserFence) return;
+				if (Owner() != building->Owner()) return;
+				if ((unsigned)(building->PrimaryFacing.Current().As_Dir8() & 3) != face) return;
+				if (explode) {
+					Combat_Lighting(building->Center_Coord(), building->Strength, Rule->C4Warhead, false, 0);
+					building->Take_Damage(building->Strength, 0, Rule->C4Warhead, NULL, true, true, NULL);
+				} else {
+					building->Delete_Me();
+				}
+			}
+		}
+	}
+}
 
 // FUNCTION: GAMEMD 0x00453240
 void BuildingClass::Unlimbo_Laser_Fence_Helper(Cell const & cell)
@@ -7923,9 +7969,9 @@ void BuildingClass::Cloaking_AI(bool fast)
 			Set_Anim_Translucency(TranslucencyLevel);
 			if (TranslucencyLevel == 0) {
 				Cloak = UNCLOAKED;
-				if (ParticleSystems[2] == NULL && Class->NaturalParticleLocation != (Coord const &)DAT_0089C848) {
+				if (ParticleSystems[2] == NULL && Class->NaturalParticleLocation != COORD_NONE) {
 					Coord coord = Coord(Class->NaturalParticleLocation);
-					ParticleSystems[2] = new ParticleSystemClass(Class->NaturalParticleSystem, PositionCoord + coord, &Map[Get_Coord()], NULL, (Coord const &)DAT_0089C848, NULL);
+					ParticleSystems[2] = new ParticleSystemClass(Class->NaturalParticleSystem, PositionCoord + coord, &Map[Get_Coord()], NULL, COORD_NONE, NULL);
 				}
 			}
 		}
@@ -8397,11 +8443,10 @@ void BuildingClass::Draw_Radial_Indicator(DWORD which)
 	}
 }
 
+FacingType DAT_00818CB8[4] = {FACING_N, FACING_E, FACING_S, FACING_W};
+
 // SYNTHETIC: GAMEMD 0x00456970 SYMBOL
-// _$E300
-
-namespace Unsorted { extern int CurrentFrame; }
-
+// _$E296
 // FUNCTION: GAMEMD 0x00456980
 void __fastcall DrawRadialIndicator(Coord center, RGBClass color, float radius_in, bool draw_line, bool adjust_color, bool in_pixels, bool whole)
 {
@@ -8417,18 +8462,18 @@ void __fastcall DrawRadialIndicator(Coord center, RGBClass color, float radius_i
 
 	Point2D point;
 	TacticalMap->Coord_To_Pixel(center, point);
-	point += DSurface::ViewBounds.TopLeft;
+	point += TacticalRect.TopLeft;
 
 	Rect bounds = Rect(point.X - radius, point.Y - radius / 2, radius * 2, radius);
-	Rect clipped = Intersect(bounds, DSurface::ViewBounds);
+	Rect clipped = Intersect(bounds, TacticalRect);
 	if (clipped.Width > 0 && clipped.Height > 0) {
 		RGBClass black;
 		RGBClass ring = color;
 		if (adjust_color) {
 			ring.Adjust(50, black);
 		}
-		DSurface::Temp->Draw_Ellipse(point, radius, radius / 2, DSurface::ViewBounds, DSurface::Build_Hicolor_Pixel(ring));
-		DSurface::Temp->Draw_Ellipse(point, radius - 1, radius / 2 - 1, DSurface::ViewBounds, DSurface::Build_Hicolor_Pixel(ring));
+		LogicalSurface->Draw_Ellipse(point, radius, radius / 2, TacticalRect, DSurface::Build_Hicolor_Pixel(ring));
+		LogicalSurface->Draw_Ellipse(point, radius - 1, radius / 2 - 1, TacticalRect, DSurface::Build_Hicolor_Pixel(ring));
 
 		if (draw_line) {
 			static double intensities[4] = {0.05, 0.2, 0.4, 1.0};
@@ -8437,7 +8482,7 @@ void __fastcall DrawRadialIndicator(Coord center, RGBClass color, float radius_i
 			double radius_y = radius / 2;
 
 			for (int i = 0; i < 4; i++) {
-				double angle = (double)(Unsorted::CurrentFrame + i) * 0.005;
+				double angle = (double)(::Frame + i) * 0.005;
 				angle = angle - (double)(int)(angle * 0.15915494309189535) * 6.283185307179586;
 				Point2D end;
 
@@ -8458,7 +8503,7 @@ void __fastcall DrawRadialIndicator(Coord center, RGBClass color, float radius_i
 					end = point + Point2D(xoffset, ydist);
 				}
 
-				DSurface::Temp->Draw_Depth_Antialiased_Line(DSurface::ViewBounds, point - DSurface::ViewBounds.TopLeft, end - DSurface::ViewBounds.TopLeft, color, -500, -500, 0, 1, 1, 1, (float)intensities[i]);
+				LogicalSurface->Draw_Depth_Antialiased_Line(TacticalRect, point - TacticalRect.TopLeft, end - TacticalRect.TopLeft, color, -500, -500, 0, 1, 1, 1, (float)intensities[i]);
 			}
 		}
 	}
@@ -8479,7 +8524,7 @@ void BuildingClass::Clicked_As_Target(int count)
 // FUNCTION: GAMEMD 0x00456F80
 int BuildingClass::Apparent_Brightness(int brightness) const
 {
-	if ((Flashing.FlashCount & 2) == 2) {
+	if ((FlashCount & 2) == 2) {
 		return(brightness > 1500 ? brightness - 500 : brightness + 500);
 	}
 	return(brightness);
@@ -8524,18 +8569,6 @@ bool BuildingClass::Is_Radar_Visible(DetectedType & detected) const
 	return(false);
 }
 
-extern bool DAT_00884B8E;
-
-static inline bool Is_Tech_Building(BuildingTypeClass const * type)
-{
-	int count = Rule->BuildTech.Count();
-	for (int i = 0; i < count; i++) {
-		if (Rule->BuildTech[i] == type) {
-			return(true);
-		}
-	}
-	return(false);
-}
 
 // FUNCTION: GAMEMD 0x004571E0
 void BuildingClass::Infiltrate(HouseClass * house)
@@ -8563,7 +8596,7 @@ void BuildingClass::Infiltrate(HouseClass * house)
 				VoxClass::Play("EVA_BuildingInfiltrated", -1, -1);
 				VoxClass::Play("EVA_EnemyBasePoweredDown", -1, -1);
 			}
-		} else if (Is_Tech_Building(Class)) {
+		} else if (Rule->BuildTech.Is_In_List(Class)) {
 			if (Class->AIBasePlanningSide == 0) {
 				house->Side0TechInfiltrated = true;
 			} else if (Class->AIBasePlanningSide == 1) {
@@ -8598,7 +8631,7 @@ void BuildingClass::Infiltrate(HouseClass * house)
 			house->WarFactoryInfiltrated = true;
 			house->IsRecalcNeeded = true;
 			if (house->Is_Player_Control()) {
-				DAT_00884B8E = true;
+				Map.SidebarClass::IsToRedraw = true;
 			}
 			if (House->Is_Player_Control() && announce) {
 				VoxClass::Play("EVA_TechnologyStolen", -1, -1);
@@ -8611,7 +8644,7 @@ void BuildingClass::Infiltrate(HouseClass * house)
 			house->BarracksInfiltrated = true;
 			house->IsRecalcNeeded = true;
 			if (house->Is_Player_Control()) {
-				DAT_00884B8E = true;
+				Map.SidebarClass::IsToRedraw = true;
 			}
 			if (House->Is_Player_Control() && announce) {
 				VoxClass::Play("EVA_TechnologyStolen", -1, -1);
@@ -8678,7 +8711,7 @@ void BuildingClass::GotHijacked(void)
 		BuildingClass * building = Map[infantry->Destination_Coord()].Cell_Building();
 		if (infantry->IsActive && building != NULL && building == this) {
 			if (infantry->NavCom == NULL || infantry->NavCom == building) {
-				infantry->Scatter((Coord const &)DAT_0089C848, true, true);
+				infantry->Scatter(COORD_NONE, true, true);
 			}
 		}
 	}
@@ -8927,7 +8960,7 @@ void BuildingClass::FUN_00458200(void)
 		}
 		HouseClass * civilian = NULL;
 		int count = Houses.Count();
-		SideType side = FUN_006A46D0("Civilian");
+		SideType side = SideClass::From_Name("Civilian");
 		for (int i = 0; i < count; i++) {
 			if (Houses[i]->Class->Side == side) {
 				civilian = Houses[i];
@@ -9014,7 +9047,7 @@ void BuildingClass::Produce_Cash(void)
 bool BuildingClass::FUN_004587D0(ObjectTypeClass const * type)
 {
 	TechnoClass * object = (TechnoClass *)type->Create_One_Of(House);
-	return(Exit_Object(object, DAT_0089C818) ? true : false);
+	return(Exit_Object(object, CELL_NONE) ? true : false);
 }
 
 // FUNCTION: GAMEMD 0x00458810
@@ -9075,7 +9108,7 @@ bool BuildingClass::FUN_00458A00(CellClass const * cell)
 }
 
 // FUNCTION: GAMEMD 0x00458A80
-bool BuildingClass::FUN_00458A80(Coord const & coord, Dir256 dir)
+bool BuildingClass::ForceCreate(Coord & coord, unsigned direction)
 {
 	Cell const * offset = Occupy_List(false);
 	Cell origin = coord.As_Cell();
@@ -9108,7 +9141,7 @@ bool BuildingClass::FUN_00458A80(Coord const & coord, Dir256 dir)
 		}
 	}
 
-	if (!Unlimbo(coord, dir)) {
+	if (!Unlimbo(coord, (Dir256)direction)) {
 		Delete_Me();
 		for (b = displaced.Count() - 1; b >= 0; b--) {
 			TechnoClass * techno = displaced[b];
@@ -9155,11 +9188,6 @@ int BuildingClass::GetOccupyRangeBonus(void) const
 		return(Class->Width() / 2);
 	}
 	return(Class->Height() / 2);
-}
-
-inline DirType ObjectClass::Direction(Coord const & coord) const
-{
-	return(::Direction(Center_Coord(), coord));
 }
 
 // FUNCTION: GAMEMD 0x00458E50
@@ -9403,7 +9431,7 @@ bool BuildingClass::FUN_004598D0(void) const
 }
 
 static inline bool _Same(Coord const & a, TPoint3D<int> const & b) {return(a == b);}
-static inline bool _Usable(Coord const & a) {return(a != (Coord const &)DAT_0089C848 && !(a == DAT_0089C870));}
+static inline bool _Usable(Coord const & a) {return(a != COORD_NONE && !(a == CELL_CENTER_COORD));}
 
 // FUNCTION: GAMEMD 0x00459900
 void BuildingClass::UpdateRefinerySmokeSystems(void)
@@ -9413,29 +9441,29 @@ void BuildingClass::UpdateRefinerySmokeSystems(void)
 		int frames = Class->RefinerySmokeFrames;
 		{
 		Coord offset = Class->RefinerySmokeOffsetOne;
-		if (offset != (Coord const &)DAT_0089C848 && !_Same(offset, DAT_0089C870)) {
-			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, (Coord const &)DAT_0089C848, NULL);
+		if (offset != COORD_NONE && !_Same(offset, CELL_CENTER_COORD)) {
+			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, COORD_NONE, NULL);
 			psys->FUN_006301F0(frames);
 		}
 		}
 		{
 		Coord offset = Class->RefinerySmokeOffsetTwo;
 		if (_Usable(offset)) {
-			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, (Coord const &)DAT_0089C848, NULL);
+			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, COORD_NONE, NULL);
 			psys->FUN_006301F0(frames);
 		}
 		}
 		{
 		Coord offset = Class->RefinerySmokeOffsetThree;
 		if (_Usable(offset)) {
-			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, (Coord const &)DAT_0089C848, NULL);
+			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, COORD_NONE, NULL);
 			psys->FUN_006301F0(frames);
 		}
 		}
 		{
 		Coord offset = Class->RefinerySmokeOffsetFour;
 		if (_Usable(offset)) {
-			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, (Coord const &)DAT_0089C848, NULL);
+			ParticleSystemClass * psys = new ParticleSystemClass(type, PositionCoord + offset, NULL, this, COORD_NONE, NULL);
 			psys->FUN_006301F0(frames);
 		}
 		}
@@ -9495,15 +9523,10 @@ bool BuildingClass::FUN_00459CA0(void) const
 // TechnoClass::Get_Z_Gradient
 
 // FUNCTION: GAMEMD 0x00459DB0
-Cell TechnoClass::GetLastFlightMapCoords(void) const
-{
-	return(DAT_0089C818);
-}
+// TechnoClass::GetLastFlightMapCoords
 
 // FUNCTION: GAMEMD 0x00459DC0
-void TechnoClass::SetLastFlightMapCoords(Cell coord)
-{
-}
+// TechnoClass::SetLastFlightMapCoords
 
 // FUNCTION: GAMEMD 0x00459DD0
 // TechnoClass::Is_Allowed_To_Leave_Map
@@ -9512,101 +9535,55 @@ void TechnoClass::SetLastFlightMapCoords(Cell coord)
 // TechnoClass::Advance_Waypoint_Path
 
 // FUNCTION: GAMEMD 0x00459DF0
-bool TechnoClass::EnterGrinder(void)
-{
-	return(false);
-}
+// TechnoClass::EnterGrinder
 
 // FUNCTION: GAMEMD 0x00459E00
-bool TechnoClass::EnterBioReactor(void)
-{
-	return(false);
-}
+// TechnoClass::EnterBioReactor
 
 // FUNCTION: GAMEMD 0x00459E10
-bool TechnoClass::EnterTankBunker(void)
-{
-	return(false);
-}
+// TechnoClass::EnterTankBunker
 
 // FUNCTION: GAMEMD 0x00459E20
-bool TechnoClass::EnterBattleBunker(void)
-{
-	return(false);
-}
+// TechnoClass::EnterBattleBunker
 
 // FUNCTION: GAMEMD 0x00459E30
-bool TechnoClass::GarrisonStructure(void)
-{
-	return(false);
-}
+// TechnoClass::GarrisonStructure
 
 // FUNCTION: GAMEMD 0x00459E40
-bool TechnoClass::IsParalyzed(void) const
-{
-	return(false);
-}
+// TechnoClass::IsParalyzed
 
 // FUNCTION: GAMEMD 0x00459E50
-bool TechnoClass::Crash(ObjectClass * killer)
-{
-	return(false);
-}
+// TechnoClass::Crash
 
 // FUNCTION: GAMEMD 0x00459E60
 // TechnoClass::Draw_Action_Line
 
 // FUNCTION: GAMEMD 0x00459E70
-int BuildingClass::Fetch_Object_Size(void) const
-{
-	return(sizeof(BuildingClass));
-}
+// BuildingClass::Fetch_Object_Size
 
 // FUNCTION: GAMEMD 0x00459E80
-HRESULT STDMETHODCALLTYPE BuildingClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_BuildingClass;
-	return(S_OK);
-}
+// BuildingClass::GetClassID
 
 // FUNCTION: GAMEMD 0x00459EC0
-RTTIType BuildingClass::Fetch_RTTI(void) const
-{
-	return(RTTI_BUILDING);
-}
+// BuildingClass::Fetch_RTTI
 
 // FUNCTION: GAMEMD 0x00459ED0
-wchar_t const * BuildingClass::Full_Name(void) const
-{
-	return(Class->UIName);
-}
+// BuildingClass::Full_Name
 
 // FUNCTION: GAMEMD 0x00459EE0
-ObjectTypeClass const * BuildingClass::Class_Of(void) const
-{
-	return(Class);
-}
+// BuildingClass::Class_Of
 
 // FUNCTION: GAMEMD 0x00459EF0
-Coord BuildingClass::Render_Coord(void) const
-{
-	return(PositionCoord - Coord(CELL_LEPTON/2, CELL_LEPTON/2, 0));
-}
+// BuildingClass::Render_Coord
 
 // SYNTHETIC: GAMEMD 0x00459F20
 // ??_GBuildingClass@@UAEPAXI@Z
 
 // FUNCTION: GAMEMD 0x00459F40
-BuildingClass * __fastcall FUN_00459F40(AbstractClass * object)
-{
-	if (object == NULL) return(NULL);
-	return(object->Fetch_RTTI() == RTTI_BUILDING ? (BuildingClass *)object : NULL);
-}
+// As_Building
 
 // TEMPLATE: GAMEMD 0x00459F60
 // ??8?$TPoint3D@H@@QBE_NABV0@@Z
-template class TPoint3D<int>;
 
 // TEMPLATE: GAMEMD 0x00459F90
 // ?Clear@?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@UAEXXZ
@@ -9614,7 +9591,6 @@ template class TPoint3D<int>;
 // ?ID@?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@UAEHPBQBVParticleSystemTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x00459FE0
 // ?GetItem@?$VectorClass@PBVParticleSystemTypeClass@@@@UBEPBVParticleSystemTypeClass@@H@Z
-template class DynamicVectorClass<InfantryClass *>;
 
 // TEMPLATE: GAMEMD 0x00459FF0
 // ?Clear@?$DynamicVectorClass@PAVInfantryClass@@@@UAEXXZ
@@ -9622,7 +9598,6 @@ template class DynamicVectorClass<InfantryClass *>;
 // ?ID@?$DynamicVectorClass@PAVInfantryClass@@@@UAEHPBQAVInfantryClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A040
 // ?GetItem@?$VectorClass@PAVInfantryClass@@@@UBEPAVInfantryClass@@H@Z
-template class DynamicVectorClass<BuildingClass *>;
 
 // TEMPLATE: GAMEMD 0x0045A050
 // ??C?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@QBEPAUILocomotion@@XZ
@@ -9633,7 +9608,6 @@ template class DynamicVectorClass<BuildingClass *>;
 // ?ID@?$DynamicVectorClass@PAVFoggedObjectClass@@@@UAEHPBQAVFoggedObjectClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A0C0
 // ?GetItem@?$VectorClass@PAVFoggedObjectClass@@@@UBEPAVFoggedObjectClass@@H@Z
-template class DynamicVectorClass<FoggedObjectClass *>;
 
 // TEMPLATE: GAMEMD 0x0045A0D0
 // ?Clear@?$DynamicVectorClass@PAVReestablish@@@@UAEXXZ
@@ -9641,19 +9615,15 @@ template class DynamicVectorClass<FoggedObjectClass *>;
 // ?ID@?$DynamicVectorClass@PAVReestablish@@@@UAEHPBQAVReestablish@@@Z
 // TEMPLATE: GAMEMD 0x0045A120
 // ?GetItem@?$VectorClass@PAVReestablish@@@@UBEPAVReestablish@@H@Z
-template class DynamicVectorClass<Reestablish *>;
 
 // TEMPLATE: GAMEMD 0x0045A130
 // ??0?$TRect@H@@QAE@ABV?$TPoint2D@H@@HH@Z
-template class TRect<int>;
 
 // TEMPLATE: GAMEMD 0x0045A160
 // ?_Release@?$_com_ptr_t@V?$_com_IIID@UIPiggyback@@$1?_GUID_92fea800_a184_11d1_b70a_00a024ddafd1@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<IPiggyback, &__uuidof(IPiggyback)> >;
 
 // TEMPLATE: GAMEMD 0x0045A170
 // ?_AddRef@?$_com_ptr_t@V?$_com_IIID@UIPiggyback@@$1?_GUID_92fea800_a184_11d1_b70a_00a024ddafd1@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<ILocomotion, &__uuidof(ILocomotion)> >;
 
 // TEMPLATE: GAMEMD 0x0045A180
 // ??8?$VectorClass@PBVParticleSystemTypeClass@@@@UBE_NABV0@@Z
@@ -9665,13 +9635,11 @@ template class _com_ptr_t<_com_IIID<ILocomotion, &__uuidof(ILocomotion)> >;
 // ?ID@?$VectorClass@PBVParticleSystemTypeClass@@@@UAEHABQBVParticleSystemTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A2E0
 // ?ID@?$VectorClass@PBVParticleSystemTypeClass@@@@UAEHPBQBVParticleSystemTypeClass@@@Z
-template class VectorClass<ParticleSystemTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0045A300
 // ?Resize@?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@UAE_NHPBQBVParticleSystemTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A3B0
 // ?ID@?$DynamicVectorClass@PBVParticleSystemTypeClass@@@@UAEHABQBVParticleSystemTypeClass@@@Z
-template class DynamicVectorClass<ParticleSystemTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x0045A3E0
 // ??8?$VectorClass@PAVInfantryClass@@@@UBE_NABV0@@Z
@@ -9683,18 +9651,14 @@ template class DynamicVectorClass<ParticleSystemTypeClass const *>;
 // ?ID@?$VectorClass@PAVInfantryClass@@@@UAEHABQAVInfantryClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A540
 // ?ID@?$VectorClass@PAVInfantryClass@@@@UAEHPBQAVInfantryClass@@@Z
-template class VectorClass<InfantryClass *>;
 
 // TEMPLATE: GAMEMD 0x0045A560
 // ?Resize@?$DynamicVectorClass@PAVInfantryClass@@@@UAE_NHPBQAVInfantryClass@@@Z
 // TEMPLATE: GAMEMD 0x0045A610
 // ?ID@?$DynamicVectorClass@PAVInfantryClass@@@@UAEHABQAVInfantryClass@@@Z
-template class DynamicVectorClass<InfantryClass *>;
 
 // TEMPLATE: GAMEMD 0x0045A640
 // ??8?$VectorClass@PAVFoggedObjectClass@@@@UBE_NABV0@@Z
-template class VectorClass<FoggedObjectClass *>;
-
 
 // TEMPLATE: GAMEMD 0x0045A680
 // ?Resize@?$DynamicVectorClass@PAVFoggedObjectClass@@@@UAE_NHPBQAVFoggedObjectClass@@@Z
@@ -9711,7 +9675,6 @@ template class VectorClass<FoggedObjectClass *>;
 // ?ID@?$VectorClass@PAVReestablish@@@@UAEHABQAVReestablish@@@Z
 // TEMPLATE: GAMEMD 0x0045A8C0
 // ?ID@?$VectorClass@PAVReestablish@@@@UAEHPBQAVReestablish@@@Z
-template class VectorClass<BuildingClass *>;
 
 // TEMPLATE: GAMEMD 0x0045A8E0
 // ?Resize@?$DynamicVectorClass@PAVReestablish@@@@UAE_NHPBQAVReestablish@@@Z
@@ -9752,31 +9715,6 @@ template class VectorClass<BuildingClass *>;
 // ??0?$VectorClass@PAVReestablish@@@@QAE@HPBQAVReestablish@@@Z
 // TEMPLATE: GAMEMD 0x0045AEA0
 // ?_QueryInterface@?$_com_ptr_t@V?$_com_IIID@UIPersist@@$1?_GUID_0000010c_0000_0000_c000_000000000046@@3U__s_GUID@@A@@@@AAEJABV?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@@Z
-template class VectorClass<Reestablish *>;
-template class DynamicVectorClass<AbstractClass *>;
 
-// FUNCTION: GAMEMD 0x00453060
-void BuildingClass::Disconnect_Laser_Fence(FacingType dir, bool explode)
-{
-	if (Class->IsLaserFencePost) {
-		int range = Class->ThreatRange >> 8;
-		if (range <= 1) range = 1;
-		unsigned face = (unsigned)dir % 4;
-		Cell working_cell = Center_Coord().As_Cell();
-		for (int i = 0; i < range; ++i) {
-			working_cell = Adjacent_Cell(working_cell, dir);
-			BuildingClass * building = Map[working_cell].Cell_Building();
-			if (building) {
-				if (!building->Class->IsLaserFence) return;
-				if (Owner() != building->Owner()) return;
-				if ((unsigned)(building->PrimaryFacing.Current().As_Dir8() & 3) != face) return;
-				if (explode) {
-					Combat_Lighting(building->Center_Coord(), building->Strength, Rule->C4Warhead, false, 0);
-					building->Take_Damage(building->Strength, 0, Rule->C4Warhead, NULL, true, true, NULL);
-				} else {
-					building->Delete_Me();
-				}
-			}
-		}
-	}
-}
+// TEMPLATE: GAMEMD 0x0045AF20
+// ?_QueryInterface@?$_com_ptr_t@V?$_com_IIID@UIPiggyback@@$1?_GUID_92fea800_a184_11d1_b70a_00a024ddafd1@@3U__s_GUID@@A@@@@AAEJABV?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@@Z

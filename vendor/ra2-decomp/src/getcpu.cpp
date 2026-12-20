@@ -14,6 +14,7 @@ extern "C" {
 	bool __cdecl Detect_CMOV_Availability (void);
 
 	extern char CPUType;
+	extern char CPUModel;
 	extern char VendorID;
 }
 
@@ -31,8 +32,6 @@ void Get_CPU_Type(int & cpu_type, bool & mmx, char * vendor_id, int vendor_id_le
 	}
 }
 
-extern char DAT_0084E864;
-
 // FUNCTION: GAMEMD 0x004E6190
 int FUN_004E6190(void)
 {
@@ -44,7 +43,7 @@ int FUN_004E6190(void)
 	if (vendor != NULL) {
 		strncpy(vendor, &VendorID, 64);
 	}
-	if (cpu == 0 || DAT_0084E864 == 0) {
+	if (cpu == 0 || CPUModel == 0) {
 		return -1;
 	}
 	if (strcmpi(vendor, "AuthenticAMD") == 0) {
@@ -59,7 +58,7 @@ int FUN_004E6190(void)
 	case 5:
 		return 1;
 	case 6:
-		switch (DAT_0084E864) {
+		switch (CPUModel) {
 		case 3:
 		case 5:
 			return 3;
@@ -81,7 +80,7 @@ int FUN_004E6190(void)
 // FUNCTION: GAMEMD 0x004E62B0
 const char * Get_CPU_Type_Name(void)
 {
-	static const char * const names[9] = {
+	static const char * names[9] = {
 		"486", "Pentium", "Pentium Pro", "Pentium II", "Pentium III",
 		"Celeron", "Pentium 4", "AMD", "Cyrix"
 	};

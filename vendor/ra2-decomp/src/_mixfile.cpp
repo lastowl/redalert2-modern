@@ -8,9 +8,48 @@
 #include "vector.h"
 
 DynamicVectorClass<MFCD *> ExpandMix;
-DynamicVectorClass<MFCD *> ExpandSpeechMix;
-DynamicVectorClass<MFCD *> ExpandSideMix;
+DynamicVectorClass<MFCD *> ExpandYROMix;
+DynamicVectorClass<MFCD *> ExpandMapsMix;
 DynamicVectorClass<MFCD *> MoviesMixLocal;
+
+struct VirtualObject;
+
+MFCD * MultiMDMix;
+MFCD * MultiMix;
+
+MFCD * DAT_00884DF8 = NULL;
+MFCD * DAT_00884DFC = NULL;
+MFCD * DAT_00884E00 = NULL;
+MFCD * DAT_00884E04 = NULL;
+MFCD * DAT_00884E08 = NULL;
+MFCD * DAT_00884E0C = NULL;
+MFCD * DAT_00884E10 = NULL;
+MFCD * DAT_00884E14 = NULL;
+MFCD * DAT_00884E18 = NULL;
+MFCD * DAT_00884E1C = NULL;
+MFCD * DAT_00884E20 = NULL;
+MFCD * DAT_00884E24 = NULL;
+MFCD * DAT_00884E28 = NULL;
+MFCD * DAT_00884E2C = NULL;
+VirtualObject * DAT_00884E30 = NULL;
+MFCD * DAT_00884E34 = NULL;
+MFCD * DAT_00884E38 = NULL;
+MFCD * DAT_00884E3C = NULL;
+MFCD * DAT_00884E40 = NULL;
+MFCD * DAT_00884E44 = NULL;
+MFCD * DAT_00884E48 = NULL;
+MFCD * DAT_00884E4C = NULL;
+MFCD * DAT_00884E50 = NULL;
+MFCD * DAT_00884E54 = NULL;
+MFCD * DAT_00884E58 = NULL;
+MFCD * DAT_00884E5C = NULL;
+MFCD * DAT_00884E60 = NULL;
+MFCD * DAT_00884E64 = NULL;
+MFCD * DAT_00884E68 = NULL;
+VirtualObject * DAT_00884E6C = NULL;
+MFCD * DAT_00884E70 = NULL;
+MFCD * DAT_00884E74 = NULL;
+MFCD * DAT_00884E78 = NULL;
 
 // SYNTHETIC: GAMEMD 0x0040D340 SYMBOL
 // _$E4
@@ -38,7 +77,6 @@ DynamicVectorClass<MFCD *> MoviesMixLocal;
 
 // TEMPLATE: GAMEMD 0x0040D540
 // ?Clear@?$DynamicVectorClass@PAVMixFileClass@@@@UAEXXZ
-template class DynamicVectorClass<MFCD *>;
 
 // TEMPLATE: GAMEMD 0x0040D570
 // ?ID@?$DynamicVectorClass@PAVMixFileClass@@@@UAEHPBQAVMixFileClass@@@Z

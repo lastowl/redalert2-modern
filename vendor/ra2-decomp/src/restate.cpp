@@ -4,6 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "keyboard.h"
+#include "_keyboar.h"
 #include "rect.h"
 #include <math.h>
 #include <stddef.h>
@@ -15,6 +17,8 @@
 #include "scenario.h"
 #include "stringtable.h"
 #include "geometry.h"
+
+extern bool ScenarioActive;
 
 // SYNTHETIC: GAMEMD 0x0065F310 SYMBOL
 // _$E2
@@ -46,36 +50,27 @@
 // SYNTHETIC: GAMEMD 0x0065F500 SYMBOL
 // _$E54
 
-namespace Unsorted { extern bool ScenarioStarted; }
 extern bool UserInputLocked;
-extern char * MissionININame;
-extern char * BriefingKey;
-extern char DAT_00889F64[];
-extern wchar_t const * RestateText;
+char * MissionININame = "MISSIONMD.INI";
+char * BriefingKey = "Briefing";
+wchar_t const * RestateText;
 
+namespace OwnerDraw { void Display_Dialog(HWND window); }
 namespace UI {
 	int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 	HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param);
-	void __fastcall FocusOnWindow(HWND window);
 	void __fastcall EndDialog(HWND window);
-	char __fastcall Updated(void);
+	bool __fastcall Updated(void);
 }
-class InputManagerClass {
-	public:
-		static InputManagerClass * Instance;
-		void DoSomething(void);
-};
-struct GScreenClassStub {
-	void Flag_To_Redraw(int level);
-};
-extern GScreenClassStub Map;
+#include "mouse.h"
+#include "_map.h"
 extern int CALLBACK Restate_Mission_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 // FUNCTION: GAMEMD 0x0065F520
 void __fastcall Restate_Mission(ScenarioClass * scen)
 {
-	bool started = Unsorted::ScenarioStarted;
-	Unsorted::ScenarioStarted = false;
+	bool started = ScenarioActive;
+	ScenarioActive = false;
 
 	CCFileClass file;
 	CCINIClass ini;
@@ -93,7 +88,7 @@ void __fastcall Restate_Mission(ScenarioClass * scen)
 		wchar_t const * text;
 		if (found) {
 			char buffer[256];
-			ini.Get_String(section, BriefingKey, DAT_00889F64, buffer, sizeof(buffer));
+			ini.Get_String(section, BriefingKey, "", buffer, sizeof(buffer));
 			text = StringTable::LoadString(buffer, NULL, "D:\\ra2mdpost\\Restate.cpp", 0x87);
 		} else {
 			text = StringTable::LoadString("Brief:Error", NULL, "D:\\ra2mdpost\\Restate.cpp", 0x8a);
@@ -103,10 +98,10 @@ void __fastcall Restate_Mission(ScenarioClass * scen)
 		int result;
 		HWND dialog = UI::BeginDialog(0x10c, Restate_Mission_Dialog_Proc, 0);
 		UserInputLocked = true;
-		InputManagerClass::Instance->DoSomething();
+		Keyboard->WWKeyboardClass::Clear();
 		if (dialog != NULL) {
 			SetWindowLongA(dialog, DWL_USER, (LONG)&result);
-			UI::FocusOnWindow(dialog);
+			OwnerDraw::Display_Dialog(dialog);
 			result = 0;
 			while (true) {
 				if (UI::Updated()) {
@@ -119,11 +114,11 @@ void __fastcall Restate_Mission(ScenarioClass * scen)
 			}
 			UI::EndDialog(dialog);
 		}
-		InputManagerClass::Instance->DoSomething();
+		Keyboard->WWKeyboardClass::Clear();
 		UserInputLocked = Scen->IsInputLocked;
-		Map.Flag_To_Redraw(2);
+		Map.GScreenClass::Flag_To_Redraw(GS_REDRAW_ALL);
 	}
-	Unsorted::ScenarioStarted = started;
+	ScenarioActive = started;
 }
 
 // FUNCTION: GAMEMD 0x0065F710

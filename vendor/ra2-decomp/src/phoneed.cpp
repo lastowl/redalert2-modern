@@ -53,40 +53,41 @@ class PhoneEntryEdit
 };
 BOOL CALLBACK Phone_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 BOOL CALLBACK Edit_Phone_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
 // SYNTHETIC: GAMEMD 0x00630980 SYMBOL
 // _$E9
-
 // SYNTHETIC: GAMEMD 0x006309A0 SYMBOL
-// _$E30
+// _$E13
 // SYNTHETIC: GAMEMD 0x006309D0 SYMBOL
-// _$E33
+// _$E16
 // SYNTHETIC: GAMEMD 0x006309F0 SYMBOL
-// _$E36
+// _$E19
 // SYNTHETIC: GAMEMD 0x00630A10 SYMBOL
-// _$E39
+// _$E22
 // SYNTHETIC: GAMEMD 0x00630A30 SYMBOL
-// _$E42
+// _$E25
 // SYNTHETIC: GAMEMD 0x00630A50 SYMBOL
-// _$E45
+// _$E28
 // SYNTHETIC: GAMEMD 0x00630A70 SYMBOL
-// _$E48
+// _$E31
 // SYNTHETIC: GAMEMD 0x00630AB0 SYMBOL
-// _$E51
+// _$E34
 // SYNTHETIC: GAMEMD 0x00630AE0 SYMBOL
-// _$E54
+// _$E37
 // SYNTHETIC: GAMEMD 0x00630B10 SYMBOL
-// _$E57
+// _$E40
 // SYNTHETIC: GAMEMD 0x00630B40 SYMBOL
-// _$E60
+// _$E43
 // SYNTHETIC: GAMEMD 0x00630B50 SYMBOL
-// _$E63
+// _$E46
 // SYNTHETIC: GAMEMD 0x00630B70 SYMBOL
-// _$E66
+// _$E49
 
 // FUNCTION: GAMEMD 0x00630B90
 bool PhoneEdit::Dialog(void)
 {
-	_Dialog = OwnerDraw::Begin_Dialog(IDD_SERIAL_PHONE_LIST, (DLGPROC)Phone_Dialog_Proc, 0);
+	_Dialog = UI::BeginDialog(IDD_SERIAL_PHONE_LIST, (DLGPROC)Phone_Dialog_Proc, 0);
 	if (_Dialog) {
 
 		Changed = false;
@@ -451,7 +452,7 @@ bool PhoneEntryEdit::Dialog(PhoneEntryClass *phone)
 	if (phone == NULL) {
 		return(false);
 	}
-	_Dialog = OwnerDraw::Begin_Dialog(IDD_SERIAL_PHONE_ENTRY, (DLGPROC)Edit_Phone_Dialog_Proc, 0);
+	_Dialog = UI::BeginDialog(IDD_SERIAL_PHONE_ENTRY, (DLGPROC)Edit_Phone_Dialog_Proc, 0);
 	if (_Dialog) {
 
 		Phone = phone;

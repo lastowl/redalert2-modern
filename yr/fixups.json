@@ -78,12 +78,6 @@
    "why": "A cast of the converted cell to a const reference, which the RA2 tree's port rewrites turn into an lvalue helper that cannot take this spelling; Move_To takes the CoordStruct by value, so a value cast passes the same coordinate."
   },
   {
-   "file": "src/map.cpp",
-   "old": "bool HashTableClass<unsigned int, SubzoneConnectionStruct>::Add_Object(int bucket_index, ObjectType const & object)",
-   "new": "template<> bool HashTableClass<unsigned int, SubzoneConnectionStruct>::Add_Object(int bucket_index, ObjectType const & object)",
-   "why": "An explicit specialisation of a class template's member needs template<> in ISO C++; VC6 took it without."
-  },
-  {
    "file": "src/version.cpp",
    "regex": true,
    "old": "extern \"C\" \\{\\nDWORD __stdcall GetFileVersionInfoSizeA\\(LPSTR filename, LPDWORD handle\\);\\nBOOL __stdcall GetFileVersionInfoA\\(LPSTR filename, DWORD handle, DWORD size, LPVOID block\\);\\nBOOL __stdcall VerQueryValueA\\(LPVOID block, LPSTR sub, LPVOID \\* buffer, UINT \\* len\\);\\n\\}",
@@ -162,12 +156,6 @@
    "why": "A TStringID object passed through a debug print's varargs: VC6 copied its bytes onto the stack, so %s read its first four bytes as a pointer; clang refuses a class through varargs (and would trap). The name's text is what the message wants; the print is the debug output (FUN_004068E0)."
   },
   {
-   "file": "src/worlddom.cpp",
-   "old": "sprintf(buffer, \"TheaterChoice%sMenu\", *WorldDominationTour::FUN_007AF2A0(side));",
-   "new": "sprintf(buffer, \"TheaterChoice%sMenu\", (*WorldDominationTour::FUN_007AF2A0(side)).get());",
-   "why": "A Wstring object passed to %s: VC6 pushed the object's bytes and the format read the first four as its value, which is the Wstring's text pointer (its first member). clang refuses a class through varargs; get() passes that pointer."
-  },
-  {
    "file": "src/mainloop.cpp",
    "old": "swprintf(buffer, L\"NFT : %d\", NetFrameTimer);",
    "new": "swprintf(buffer, L\"NFT : %d\", *(int const *)&NetFrameTimer);",
@@ -191,11 +179,6 @@
    "why": "LBSaveSelections (0x005E5F10, the network lists' kept selections) is unmatched in the YR tree; a native draft from gamemd.exe's code (lane YW, LAN). Lane N6: also the Choose Map dialog procedure (0x005E6920, the tree's FUN_005E6920, declared and never defined: Choose Map in a skirmish was a link-closure trap), text adopted from a later ra2-decomp."
   },
   {
-   "file": "src/wsproto.cpp",
-   "append": "wsproto_native.inc",
-   "why": "WinsockInterfaceClass::Build_Packet_CRC / Passes_CRC_Check: gamemd.exe's virtuals are matched in wsproto.cpp as free functions of the packet; the members (called by wspudp.cpp, wspipx.cpp) call them (lane YW, LAN)."
-  },
-  {
    "file": "src/startup.cpp",
    "old": "\t_controlfp(_RC_CHOP, MCW_RC);\n",
    "new": "\t_controlfp(0x300, 0x300);   /* NATIVE: _RC_CHOP, MCW_RC (MSVC float.h values) */\n",
@@ -203,9 +186,9 @@
   },
   {
    "file": "src/startup.cpp",
-   "old": "\t\t\t__try {\n\t\t\t\tFUN_004068E0(\"Main_Game\\n\");\n\t\t\t\tMain_Game(argc, argv);\n\t\t\t} __except(Exception_Handler(GetExceptionCode(), GetExceptionInformation())) {}\n",
-   "new": "\t\t\t{   /* NATIVE: no SEH frame on this target; the port's fault handler reports a crash */\n\t\t\t\tFUN_004068E0(\"Main_Game\\n\");\n\t\t\t\tMain_Game(argc, argv);\n\t\t\t}\n",
-   "why": "P64: clang has no __try/__except for arm64 Mach-O; as the port's WinMain draft did, Main_Game runs without the x86 exception frame (the port's own fault handler reports and ends)."
+   "old": "\t\t\t__try {\n\t\t\t\tDebugString(\"Main_Game\\n\");\n\t\t\t\tMain_Game(argc, argv);\n\t\t\t} __except(Exception_Handler(GetExceptionCode(), GetExceptionInformation())) {}\n",
+   "new": "\t\t\t{   /* NATIVE: no SEH frame on this target; the port's fault handler reports a crash */\n\t\t\t\tDebugString(\"Main_Game\\n\");\n\t\t\t\tMain_Game(argc, argv);\n\t\t\t}\n",
+   "why": "P64: clang has no __try/__except for arm64 Mach-O; as the port's WinMain draft did, Main_Game runs without the x86 exception frame (the port's own fault handler reports and ends). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/startup.cpp",
@@ -281,9 +264,9 @@
   },
   {
    "file": "src/wpaudio/audevent.cpp",
-   "old": "(VocClass *)((unsigned)event - ((unsigned)&event->nodeVol - (unsigned)event))",
-   "new": "(VocClass *)((uintptr_t)event - ((uintptr_t)&event->nodeVol - (uintptr_t)event))",
-   "why": "Pointer arithmetic through a 32-bit unsigned cuts the pointer natively; uintptr_t keeps the same address arithmetic at full width (lane Y3)."
+   "old": "(VocEvent *)((unsigned)event - ((unsigned)&event->nodeVol - (unsigned)event))",
+   "new": "(VocEvent *)((uintptr_t)event - ((uintptr_t)&event->nodeVol - (uintptr_t)event))",
+   "why": "Pointer arithmetic through a 32-bit unsigned cuts the pointer natively; uintptr_t keeps the same address arithmetic at full width (lane Y3). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/wpaudio/audcache.cpp",
@@ -296,12 +279,6 @@
    "old": "(unsigned char *)(((unsigned)buf->buffer_memory + (1 << align) - 1) & (-1 << align))",
    "new": "(unsigned char *)(((uintptr_t)buf->buffer_memory + (1 << align) - 1) & ((uintptr_t)-1 << align))",
    "why": "Pointer arithmetic through a 32-bit unsigned cuts the pointer natively; uintptr_t keeps the same address arithmetic at full width (lane Y3)."
-  },
-  {
-   "file": "hdr/infantry.h",
-   "old": "static DoStruct const MasterDoControls[DO_COUNT];",
-   "new": "static DoStruct const MasterDoControls[42];   /* NATIVE: Yuri's Revenge's 42 infantry actions (DOINFO_COUNT in infatype.cpp), not TibSun's DO_COUNT (21) */",
-   "why": "The header comes from TibSun's text, where DoType has 21 actions (do.hh DO_COUNT); Yuri's Revenge has 42 (infatype.cpp's DOINFO_COUNT and SequenceName; gamemd.exe's table at 0x007EAF7C is 42 four-byte entries, the deploy, deployed, undeploy, cheer, paradrop, panic and the rest after the first 21). yr_data.py sized the storage from the declaration, so only the first 21 were loaded and every later action read the next global's bytes: the deploy action (0x1B) had rate 0, its animation never advanced and a deployer (Guardian GI, GI, Desolator) stood in its deploy frame for ever (the user's Duo fault, 2026-11-19; lane N13). The declared size is the original's."
   },
   {
    "file": "hdr/tooltip.h",
@@ -477,25 +454,15 @@
    "why": "SidebarClass::Reposition_Sidebar (0x006ABD30) is unmatched in the YR tree; a native draft from the RA2 twin (src/recovered/sidebar.cpp 0x006819A0) and gamemd.exe's code (lane Y3)."
   },
   {
-   "file": "src/multiplayer.cpp",
-   "append": "mpgamemode_native.inc",
-   "why": "MultiplayerGameMode's base virtuals (gamemd.exe vtable 0x007EED60), which the tree defines only for MultiplayerBattle (the same code at the same addresses); lane YW."
-  },
-  {
-   "file": "src/multiplayer.cpp",
-   "append": "multiplayer_native.inc",
-   "why": "The game-mode initialisers' Allocate members (gamemd.exe's vtable slots hold the tree's __stdcall Allocate_MP* functions) call those functions (lane Y3)."
-  },
-  {
    "file": "src/ownrdraw.cpp",
    "append": "ownrdraw_native.inc",
    "why": "UI::StandardWndProc (0x00622B50) and the other unmatched owner-draw functions the menus reach; native drafts from gamemd.exe's code and the RA2 tree's counterparts (lane Y3)."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\t\t\t\t\tOwnerDraw::WideToCharString(buffer, data->text, wparam);\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
-   "new": "\t\t\t\t\t\t\tOwnerDraw::WideToCharString(buffer, data->text, wparam - 1);   // NATIVE: gamemd.exe passes wparam and writes one byte past the buffer\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
-   "why": "Lane P90 (re-pin to 5d9f1c00): OwnerDraw::DefaultHandler (0x00610CA0) is matched upstream and the port's draft (glue/ownrdraw_native.inc, lane Y3) is retired; its message 0x4B5 change is carried here: gamemd.exe converts wparam characters into a wparam-byte buffer and its terminator then lands one byte past the end; natively the conversion stops one short, and the terminator below is written as before."
+   "old": "\t\t\t\t\t\t\t::WideToCharString(buffer, data->text, wparam);\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
+   "new": "\t\t\t\t\t\t\t::WideToCharString(buffer, data->text, wparam - 1);   // NATIVE: gamemd.exe passes wparam and writes one byte past the buffer\n\t\t\t\t\t\t\tif (wparam > 0) {\n",
+   "why": "Lane P90 (re-pin to 5d9f1c00): OwnerDraw::DefaultHandler (0x00610CA0) is matched upstream and the port's draft (glue/ownrdraw_native.inc, lane Y3) is retired; its message 0x4B5 change is carried here: gamemd.exe converts wparam characters into a wparam-byte buffer and its terminator then lands one byte past the end; natively the conversion stops one short, and the terminator below is written as before. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ownrdraw.cpp",
@@ -505,56 +472,36 @@
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "int __cdecl (FUN_0072[B-D][0-9A-F]{3})\\(void\\);",
-   "regex": true,
-   "new": "intptr_t __cdecl \\1(void);",
-   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. The palette converters FUN_0060CF00 stores return ConvertClass pointers (txtlabel2.cpp); declared at pointer width here."
-  },
-  {
-   "file": "src/ownrdraw.cpp",
-   "old": "extern int (DAT_00B0F9E8|DAT_00B0FA04|DAT_00B0FA18|DAT_00B0FA30|DAT_00B0FA4C|DAT_00B0FA60|DAT_00B0FA64|DAT_00B0FA6C|DAT_00B0FA98|DAT_00B0FA9C|DAT_00B0FAAC|DAT_00B0FAB8|DAT_00B0FB0C|DAT_00B0FB1C|DAT_00B0FB2C|DAT_00B0FB34|DAT_00B0FB50|DAT_00B0FB54);",
-   "regex": true,
-   "new": "extern intptr_t \\1;",
-   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. These are the SHPStruct pointers txtlabel2.cpp loads; read at pointer width here."
-  },
-  {
-   "file": "src/ownrdraw.cpp",
    "old": "\tchar *p = (char *)data;\n\tint type = *(int *)(p + 0x6c);",
    "new": "\tchar *p = (char *)data;\n\tint type = data->DialogID;",
    "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. The dialog id is read through the Dialog view, as FUN_0060D2C0 stores it. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\\*\\(int \\*\\)\\(p \\+ 0x74\\) = (?:\\(int\\))?",
+   "old": "\\*\\((?:int \\*|ConvertClass \\*\\*|SHPStruct \\*\\*)\\)\\(p \\+ 0x74\\) = (?:\\(int\\))?",
    "regex": true,
    "new": "data->StaticShapeDrawer = (ConvertClass *)",
-   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members."
+   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members. P113 (pin 3b739e32): upstream now spells most of these stores *(ConvertClass **) / *(SHPStruct **) at the 32-bit offsets; the row takes those too."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\\*\\(int \\*\\)\\(p \\+ 0xe0\\) = (?:\\(int\\))?",
+   "old": "\\*\\((?:int \\*|ConvertClass \\*\\*|SHPStruct \\*\\*)\\)\\(p \\+ 0xe0\\) = (?:\\(int\\))?",
    "regex": true,
    "new": "data->DialogBackground = (SHPStruct *)",
-   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members."
+   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members. P113 (pin 3b739e32): upstream now spells most of these stores *(ConvertClass **) / *(SHPStruct **) at the 32-bit offsets; the row takes those too."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\\*\\(int \\*\\)\\(p \\+ 0xe4\\) = (?:\\(int\\))?",
+   "old": "\\*\\((?:int \\*|ConvertClass \\*\\*|SHPStruct \\*\\*)\\)\\(p \\+ 0xe4\\) = (?:\\(int\\))?",
    "regex": true,
    "new": "data->DialogBackgroundEx = (SHPStruct *)",
-   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members."
+   "why": "Lane Y11: the dialog's backdrop art (FUN_0060CF00 sets, FUN_0060C4E0/FUN_0060CE40/FUN_0060CEA0 read, OwnerDraw::Paint draws through FUN_0072E730) is a ConvertClass and two SHPStruct pointers the unit keeps as ints at the record's 32-bit offsets 0x74, 0xE0 and 0xE4. Natively those were truncated to 32 bits (and FUN_0060CF00 read the dialog id from the record start, not the Dialog view), so the YR Options and Enhancements backdrop drew from garbage pointers: black on iOS, noise on the Mac. Stored at pointer width. P64: upstream ac45ee9e names WinData's fields (StaticShapeDrawer +0x74, DialogBackground +0xE0, DialogBackgroundEx +0xE4, DialogID +0x6C), so the raw 32-bit offsets left in FUN_0060CF00/FUN_00602490 are written as those members. P113 (pin 3b739e32): upstream now spells most of these stores *(ConvertClass **) / *(SHPStruct **) at the 32-bit offsets; the row takes those too."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "FUN_0072E730(surf, &rFull, a, b, c);",
-   "new": "if (a != NULL && (Drawing::RenderWidth == 0x280 ? b : c) != NULL) FUN_0072E730(surf, &rFull, a, b, c);",
-   "why": "Lane Y11: a dialog opened before the shell art is loaded (the first main menu) stored null art at WM_INITDIALOG, as gamemd.exe does; there the original's Draw_Shape draws nothing for the null shape, but the native Draw_Shape takes the null converter first. The draw is skipped when the art is null, which draws what the original draws."
-  },
-  {
-   "file": "src/ownrdraw.cpp",
-   "old": "type = *(int *)((char *)data + 0x6c);",
-   "new": "type = data->DialogID;",
-   "why": "FUN_00602490 reads the dialog id at its 32-bit offset 0x6C; natively the record's leading pointers are 8 bytes, so it is read by name (lane Y3; since P64 upstream names WinData's fields and this is the one raw read left)."
+   "old": "FUN_0072E730(surf, &rFull, a, b, FUN_0060CEA0(window));",
+   "new": "SHPStruct * c = FUN_0060CEA0(window); if (a != NULL && (VideoModeWidth == 0x280 ? b : c) != NULL) FUN_0072E730(surf, &rFull, a, b, c);",
+   "why": "Lane Y11: a dialog opened before the shell art is loaded (the first main menu) stored null art at WM_INITDIALOG, as gamemd.exe does; there the original's Draw_Shape draws nothing for the null shape, but the native Draw_Shape takes the null converter first. The draw is skipped when the art is null, which draws what the original draws. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ownrdraw.cpp",
@@ -607,24 +554,6 @@
    "old": "\t\tif (tileset->Tiles[i] != NULL) {\n\t\t\tunsigned char * ptr = (unsigned char *)ImageData;\n\t\t\t// Only fix up pointers that have not been converted already. The file\n\t\t\t// has just been read fresh, so none of them ever have been.\n\t\t\tif ((void *)tileset->Tiles[i] < ptr) {\n\t\t\t\ttileset->Tiles[i] = (IsoTileRecord *)(ptr + (unsigned int)tileset->Tiles[i]);\n\t\t\t}",
    "new": "\t\tif (tileset->Tiles[i].Ref != 0) {   // NATIVE: the raw slot (an unresolved offset reads back as no record)\n\t\t\tunsigned char * ptr = (unsigned char *)ImageData;\n\t\t\t// Only fix up pointers that have not been converted already. The file\n\t\t\t// has just been read fresh, so none of them ever have been.\n\t\t\ttileset->Tiles[i].Resolve(ptr);   // NATIVE: offset -> record reference",
    "why": "The tile set's record offsets resolved through the native slot (lane Y3)."
-  },
-  {
-   "file": "src/radar.cpp",
-   "old": "extern int DAT_00886FA8;",
-   "new": "extern Rect TacticalRect;\n#define DAT_00886FA8 (TacticalRect.Width)",
-   "why": "DAT_00886FA8 is TacticalRect.Width (gamemd.exe's TacticalRect at 0x00886FA0): natively the name reads the unit's TacticalRect, not a separate zero-filled store the link closure would make (lane Y4)."
-  },
-  {
-   "file": "src/tab.cpp",
-   "old": "extern int DAT_00886FA8;",
-   "new": "extern Rect TacticalRect;\n#define DAT_00886FA8 (TacticalRect.Width)",
-   "why": "DAT_00886FA8 is TacticalRect.Width (gamemd.exe's TacticalRect at 0x00886FA0): natively the name reads the unit's TacticalRect, not a separate zero-filled store the link closure would make (lane Y4)."
-  },
-  {
-   "file": "src/wwmous.cpp",
-   "old": "extern int DAT_00886FB8;",
-   "new": "extern Rect VisibleRect;\n#define DAT_00886FB8 (VisibleRect.Width)",
-   "why": "DAT_00886FB8 is VisibleRect.Width (gamemd.exe's VisibleRect at 0x00886FB0): natively the name reads the unit's VisibleRect, not a separate zero-filled store the link closure would make (lane Y4)."
   },
   {
    "file": "src/mpscore.cpp",
@@ -750,45 +679,16 @@
    "why": "Lane P90 (re-pin to 5d9f1c00): IsometricTileTypeClass::Draw_Tile (0x00547CF0) is matched upstream, so the port's draft (lane Y3, glue/isotype_native.inc, the RA2 tree's draft with its pointer-width changes) is retired. Upstream's text tests the depth and alpha rings' ends and wraps through (unsigned int)IsoDrawData.DepthPtr / AlphaPtr, which natively cut the pointers to 32 bits (RA2's lanes P2/P7 found the same in its twin: the first frame's faults and the depth writes past the buffer); the same casts at pointer width (ABuffer/ZBuffer take uintptr_t natively, rows above)."
   },
   {
-   "file": "src/blowfish.cpp",
+   "file": "src/blit.cpp",
    "old": "int zbuffer_offset = 0;\n\tint abuffer_offset = 0;",
    "new": "intptr_t zbuffer_offset = 0;\n\tintptr_t abuffer_offset = 0;",
-   "why": "RLE_Blit and Buffer_To_Surface_With_Z keep the depth and alpha buffer positions (addresses from Get_Buffer_Offset) in ints; pointer-width natively (lane Y3)."
-  },
-  {
-   "file": "src/radar.cpp",
-   "old": "extern int DAT_00B04A38;",
-   "new": "extern intptr_t DAT_00B04A38;",
-   "why": "The radar's animation shape pointer kept in an int global (DAT_00B04A38 = RadarAnimShape); pointer-width natively (lane Y3)."
-  },
-  {
-   "file": "src/radar.cpp",
-   "old": "\tDAT_00B04A38 = RadarAnimShape;",
-   "new": "\tDAT_00B04A38 = (intptr_t)RadarAnimShape;",
-   "why": "As above (lane Y3)."
-  },
-  {
-   "file": "src/radar.cpp",
-   "old": "extern int RadarAnimShape;",
-   "new": "extern class SHPStruct * RadarAnimShape;",
-   "why": "radar.cpp declares the radar animation shape (an SHPStruct * that txtlabel2.cpp loads) as int; natively the int read takes only the pointer's low half (lane Y3)."
-  },
-  {
-   "file": "hdr/drive.h",
-   "old": "static TurnTrackType const TrackControl[67];\n\t\tstatic RawTrackType const RawTracks[13];",
-   "new": "static TurnTrackType const TrackControl[72];\t\t// NATIVE (lane Y16): YR's 72 turn tracks, loaded from gamemd.exe\n\t\tstatic RawTrackType const RawTracks[15];\n\t\tstatic TrackType const Track14_007E78A8[16];\t\t// NATIVE (lane Y16): YR's raw tracks 14 and 15, loaded from gamemd.exe\n\t\tstatic TrackType const Track15_007E7968[17];",
-   "why": "gamemd.exe's drive locomotor has 72 turn tracks and 15 raw tracks, not TibSun's 67 and 13: YR adds raw tracks 14 (16 steps) and 15 (17 steps) and turn tracks 67-71, which Force_Track sets (a unit leaving a factory diagonally: an LTNK in Allied 2 and Soviet 7 drove track 70). With the tree's 67-entry table, TrackControl[70] read past the table, its raw track was RawTracks[-1] and the unit's position became garbage (-1447125004,-1459498755 on every run; Place_Down/Pick_Up's off-map lines of lane Y12). TrackControl and the two new raw tracks are pointer-free, so they are declared only and the port loads gamemd.exe's (yr_data.py: 0x007E7B28, 0x007E78A8, 0x007E7968); RawTracks (glue/drive_native.inc) keeps its pointers, with the two new rows (lane Y16)."
-  },
-  {
-   "file": "src/drive.cpp",
-   "append": "drive_native.inc",
-   "why": "DriveLocomotionClass functions unmatched in the YR tree; TibSun's text as native drafts (lane Y3)."
+   "why": "RLE_Blit and Buffer_To_Surface_With_Z keep the depth and alpha buffer positions (addresses from Get_Buffer_Offset) in ints; pointer-width natively (lane Y3). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/voc.cpp",
-   "old": "DAT_00B1D3A4 = FUN_004074D0(200, 60);",
-   "new": "DAT_00B1D3A4 = FUN_004074D0(200, sizeof(SoundNode));   // NATIVE: 60 is VC6's sizeof(SoundNode)",
-   "why": "The positional-sound pool's item size is the 32-bit SoundNode's 60 bytes; the native SoundNode is larger and overran its neighbours' links (lane Y3)."
+   "old": "DAT_00B1D3A4 = MemoryPoolCreate(200, 60);",
+   "new": "DAT_00B1D3A4 = MemoryPoolCreate(200, sizeof(SoundNode));   // NATIVE: 60 is VC6's sizeof(SoundNode)",
+   "why": "The positional-sound pool's item size is the 32-bit SoundNode's 60 bytes; the native SoundNode is larger and overran its neighbours' links (lane Y3). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/queue.cpp",
@@ -870,42 +770,6 @@
    "why": "lane Y8, Controls: Modern (native addition, not original behaviour; RA2's link/native_modern_controls.cpp rules on the YR tree's classes, glue/yr_enhancements.cpp). With Classic (the default and the Original preset) every Yr_Modern_* answer is the original's own value. This row: ScrollClass::Message_Handler 0x006930A0, WM_LBUTTONUP: the action Mouse_Left_Release performs (Modern: select, deselect on open ground, Shift toggles, a double click selects the type)."
   },
   {
-   "file": "src/house.cpp",
-   "old": "\tif (this == PlayerPtr && !DAT_00880990 && builder && object) {",
-   "new": "\tif (this == PlayerPtr && !Map.PendingObject && builder && object) {",
-   "why": "lane Y7: the pending placement and the interface modes are Map's own members at these addresses (0x0088098C..0x008809A0 = Map 0x0087F7E8 + 0x11A4 PendingObjectPtr, +0x11A8 PendingObject, +0x11AC PendingHouse, +0x11B2 IsPowerMode, +0x11B3 IsWaypointMode, +0x11B4 PlaceBeaconMode, +0x11B8 IsTargettingMode; display.h). The tree names them as separate globals (int-typed, pointers stored as int), which natively are other storage than Map's members, so a building picked up for placement (Manual_Place) never reached the placement code that reads Map.PendingObject, and its pointers were truncated to 32 bits. The same stores, to the members. (Lane Y15: kept: the tree declares these names int where the members are pointers, which yr_member_aliases.py does not merge.)"
-  },
-  {
-   "file": "src/house.cpp",
-   "old": "\t\tDAT_0088099A = false;\n\t\tDAT_0088099B = false;\n\t\tDAT_0088099C = false;\n\t\tCurrentSWType = -1;\n\t\tDAT_00880990 = (int)object->Class;\n\t\tDAT_0088098C.Ptr = (int)object;\n\t\tDAT_00880994 = HeapID;",
-   "new": "\t\tMap.IsPowerMode = false;\n\t\tMap.IsWaypointMode = false;\n\t\tMap.PlaceBeaconMode = false;\n\t\tMap.IsTargettingMode = SuperWeaponType(-1);\n\t\tMap.PendingObject = object->Class;\n\t\tMap.PendingObjectPtr = object;\n\t\tMap.PendingHouse = HousesType(HeapID);",
-   "why": "lane Y7: the pending placement and the interface modes are Map's own members at these addresses (0x0088098C..0x008809A0 = Map 0x0087F7E8 + 0x11A4 PendingObjectPtr, +0x11A8 PendingObject, +0x11AC PendingHouse, +0x11B2 IsPowerMode, +0x11B3 IsWaypointMode, +0x11B4 PlaceBeaconMode, +0x11B8 IsTargettingMode; display.h). The tree names them as separate globals (int-typed, pointers stored as int), which natively are other storage than Map's members, so a building picked up for placement (Manual_Place) never reached the placement code that reads Map.PendingObject, and its pointers were truncated to 32 bits. The same stores, to the members. (Lane Y15: kept: the tree declares these names int where the members are pointers, which yr_member_aliases.py does not merge.)"
-  },
-  {
-   "file": "src/taction.cpp",
-   "old": "\tDAT_0088098C.Ptr = 0;\n\tDAT_0088098C.Type = 0;\n\tDAT_0088098C.House = -1;",
-   "new": "\tMap.PendingObjectPtr = 0;\n\tMap.PendingObject = 0;\n\tMap.PendingHouse = HousesType(-1);",
-   "why": "lane Y7: the pending placement and the interface modes are Map's own members at these addresses (0x0088098C..0x008809A0 = Map 0x0087F7E8 + 0x11A4 PendingObjectPtr, +0x11A8 PendingObject, +0x11AC PendingHouse, +0x11B2 IsPowerMode, +0x11B3 IsWaypointMode, +0x11B4 PlaceBeaconMode, +0x11B8 IsTargettingMode; display.h). The tree names them as separate globals (int-typed, pointers stored as int), which natively are other storage than Map's members, so a building picked up for placement (Manual_Place) never reached the placement code that reads Map.PendingObject, and its pointers were truncated to 32 bits. The same stores, to the members. (Lane Y15: kept: the tree declares these names int where the members are pointers, which yr_member_aliases.py does not merge.)"
-  },
-  {
-   "file": "src/uicmnds.cpp",
-   "old": "\tif (DAT_00880990) {\n\t\tMap.Set_Cursor_Pos(DAT_00B0FDF0);",
-   "new": "\tif (Map.PendingObject) {\n\t\tMap.Set_Cursor_Pos(DAT_00B0FDF0);",
-   "why": "lane Y7: the pending placement and the interface modes are Map's own members at these addresses (0x0088098C..0x008809A0 = Map 0x0087F7E8 + 0x11A4 PendingObjectPtr, +0x11A8 PendingObject, +0x11AC PendingHouse, +0x11B2 IsPowerMode, +0x11B3 IsWaypointMode, +0x11B4 PlaceBeaconMode, +0x11B8 IsTargettingMode; display.h). The tree names them as separate globals (int-typed, pointers stored as int), which natively are other storage than Map's members, so a building picked up for placement (Manual_Place) never reached the placement code that reads Map.PendingObject, and its pointers were truncated to 32 bits. The same stores, to the members. (Lane Y15: kept: the tree declares these names int where the members are pointers, which yr_member_aliases.py does not merge.)"
-  },
-  {
-   "file": "src/mpcoop.cpp",
-   "old": "\tDAT_0088098C = 0;\n\tDAT_00880990 = 0;\n\tDAT_00880994 = -1;",
-   "new": "\tMap.PendingObjectPtr = 0;\n\tMap.PendingObject = 0;\n\tMap.PendingHouse = HousesType(-1);",
-   "why": "lane Y7: the pending placement and the interface modes are Map's own members at these addresses (0x0088098C..0x008809A0 = Map 0x0087F7E8 + 0x11A4 PendingObjectPtr, +0x11A8 PendingObject, +0x11AC PendingHouse, +0x11B2 IsPowerMode, +0x11B3 IsWaypointMode, +0x11B4 PlaceBeaconMode, +0x11B8 IsTargettingMode; display.h). The tree names them as separate globals (int-typed, pointers stored as int), which natively are other storage than Map's members, so a building picked up for placement (Manual_Place) never reached the placement code that reads Map.PendingObject, and its pointers were truncated to 32 bits. The same stores, to the members. (Lane Y15: kept: the tree declares these names int where the members are pointers, which yr_member_aliases.py does not merge.)"
-  },
-  {
-   "file": "src/tactical.cpp",
-   "old": "extern int DAT_0088097C;",
-   "new": "#define DAT_0088097C (*(ObjectTypeClass const **)&Map.CurrentBuildingTypeCopy)",
-   "why": "lane Y7 (narrowed by lane Y15): DAT_0088097C is Map's DisplayClass::CurrentBuildingTypeCopy (Map 0x0087F7E8 + 0x1194), a pointer the tree declares int; the general rule (yr_member_aliases.py: names inside a defined object are its members) binds DAT_00880978 and DAT_00880980, but an int name cannot share a native pointer member, so this name reads the member itself."
-  },
-  {
    "file": "src/scroll.cpp",
    "old": "\t\t\tif (IsMouseDown) {\n\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\tBASECLASS::Abort_Drag_Select();\n",
    "new": "\t\t\tif (IsMouseDown) {\n\t\t\t\tbool Yr_Modern_Right_Order(bool scrolled);\n\t\t\t\tActionType Yr_Modern_Right_Action(ActionType action);\n\t\t\t\tif (Yr_Modern_Right_Order(IsDragOperation)) {\n\t\t\t\t\tResolve_Point(pos, cell, coord, object, fog, shadow);\n\t\t\t\t\tActionType action = Yr_Modern_Right_Action(What_Action(cell, object, false));\n\t\t\t\t\tif (action != ACTION_NONE) Map.Mouse_Left_Release(coord, cell, object, action);\n\t\t\t\t} else {\n\t\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\t}\n\t\t\t\tBASECLASS::Abort_Drag_Select();\n",
@@ -960,15 +824,15 @@
   },
   {
    "file": "hdr/auddsnd.h",
-   "old": "struct AudioSample\n{\n\tunsigned gap0[5];\n\tAudioFormat * Format;\n};\n\nstruct AudioChannel;\nstruct AudioDevice;\n\nstruct AudioServiceInfo\n{\n\tunsigned data[26];\n};\n\nstruct AudioSearch\n{\n\tunsigned data[2];\n};\n\nstruct AudioLock\n{\n\tvolatile int count;\n};\n\nstruct AudioDevice\n{\n\tunsigned gap0[17];\n\tAudioFormat DefaultFormat;\n\tunsigned gap1[36];\n\tint maxChannels;\n\tunsigned gap2[3];\n\tAudioLock channelAccess;\n\tunsigned gap3[26];\n\tAudioServiceInfo mixerUpdate;\n\tint frames;\n\tint over_sample;\n\tint frame_lag;\n};\n\ntypedef void(__fastcall AudioChannelCB)(AudioChannel * chan);\n\nstruct AudioChannel\n{\n\tunsigned gap0[41];\n\tvolatile unsigned Status;\n\tunsigned gap1;\n\tAudioDevice * Device;\n\tunsigned gap2[10];\n\tAudioAttribs attribs;\n\tunsigned gap3[2];\n\tstruct AudioDriverChannel * drvData;\n\tAudioChannelCB * drvCBNextFrame;\n\tAudioChannelCB * drvCBNextSample;\n\tAudioChannelCB * drvCBSampleDone;\n\tAudioSample * sample;\n\tunsigned gap4;\n\tvoid * frameData;\n\tint bytesInFrame;\n\tunsigned gap5;\n\tAudioFormat current_format;\n\tunsigned gap6;\n\tint drv_format_changed;\n\tunsigned gap7;\n\tTimeStamp time_min_frame;\n\tTimeStamp time_buffer;\n};\n\nstruct AudioSystem\n{\n\tunsigned gap0[6];\n\tint numUnits;\n};\n\n",
-   "new": "// NATIVE (lane Y8): the driver's views of auddev.h's AudioDevice and AudioSystem, audchan.h's\n// AudioChannel and audsrc.h's AudioSample, AudioServiceInfo (audsvc.h) and AudioSearch spelled\n// their other members as 32-bit gaps; natively the gaps are the real members at their native\n// widths (pointers, ListNode, TimeStamp), so every field the driver uses sits where the rest of\n// wpaudio has it. The driver's names are kept.\n#include \"audlist.h\"\n\nstruct AudioSample\n{\n\tchar * Data;\n\tint Bytes;\n\tListHead Frames;\n\tAudioFormat * Format;\n\tAudioAttribs * Attribs;\n\tint Reserved;\n};\n\nstruct AudioChannel;\nstruct AudioDevice;\nstruct AudioSystem;\nstruct AudioChannelDriver;\n\nstruct AudioServiceInfo\n{\n\tvolatile TimeStamp Interval;\n\tvolatile TimeStamp MustServiceInterval;\n\tvolatile TimeStamp Delay;\n\tvolatile TimeStamp MaxDelay;\n\tvolatile TimeStamp ResetInterval;\n\tvolatile TimeStamp LastTime;\n\tvolatile TimeStamp PeakDelay;\n\tvolatile TimeStamp PeakTime;\n\tvolatile TimeStamp PeakWindow;\n\tvolatile int Count;\n\tvolatile int Missed;\n\tvolatile int LastCount;\n\tint Anim;\n};\n\nstruct AudioSearch\n{\n\tvoid * item;\n\tunsigned stamp;\n};\n\nstruct AudioLock\n{\n\tvolatile int count;\n};\n\nstruct AudioDevice\n{\n\tListNode nd;\n\tunsigned flags;\n\tAudioLock lock;\n\tunsigned Reserved1;\n\tAudioSystem * system;\n\tint systemUnit;\n\tunsigned Reserved2;\n\tAudioFormat Format;\n\tAudioFormat DefaultFormat;\n\tunsigned Reserved3;\n\tAudioAttribs Attribs;\n\tunsigned Reserved4[2];\n\tAudioAttribs * GroupAttribs;\n\tint Unit;\n\tint channels;\n\tint maxChannels;\n\tListHead channelList;\n\tAudioLock channelAccess;\n\tunsigned Reserved8;\n\tvoid * deviceHandler;\n\tAudioServiceInfo attribsUpdate;\n\tunsigned Reserved5[2];\n\tAudioServiceInfo mixerUpdate;\n\tunsigned Reserved9[2];\n\tAudioChannelDriver * driver;\n\tunsigned Reserved6;\n\tint frames;\n\tint over_sample;\n\tint frame_lag;\n\tunsigned Reserved7;\n};\n\ntypedef void(__fastcall AudioChannelCB)(AudioChannel * chan);\n\nstruct AudioChannel\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tchar pad88[8];\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tint ControlPriority;\t\t\t// audchan.h's AudioControl Control\n\tvolatile unsigned Status;\n\tvolatile int ControlLoopCount;\n\tAudioDevice * Device;\n\tvoid * CB_NextFrame;\n\tvoid * CB_NextSample;\n\tvoid * CB_SampleDone;\n\tvoid * CB_Stop;\n\tvoid * Data;\n\tchar padC4[0x10];\n\tAudioChannelDriver * driver;\n\tAudioAttribs attribs;\n\tunsigned pad150[2];\n\tstruct AudioDriverChannel * drvData;\n\tAudioChannelCB * drvCBNextFrame;\n\tAudioChannelCB * drvCBNextSample;\n\tAudioChannelCB * drvCBSampleDone;\n\tAudioSample * sample;\n\tvoid * frame;\n\tvoid * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tAudioFormat current_format;\n\tint format_changed;\n\tint drv_format_changed;\n\tunsigned pad1A4;\n\tTimeStamp time_min_frame;\n\tTimeStamp time_buffer;\n\tchar pad1B8[8];\n};\n\nstruct AudioSystem\n{\n\tListNode nd;\n\tvoid * master;\n\tAudioLock lock;\n\tunsigned Reserved;\n\tint numUnits;\n};\n\n",
-   "why": "lane Y8: drv_dsnd.cpp's views of wpaudio's structures as their real members at native widths (see yr/README.md lane Y8)."
+   "old": "struct AudioSample\n{\n\tunsigned gap0[5];\n\tAudioFormat * Format;\n};\n\nstruct AudioChannel;\nstruct AudioDevice;\nstruct AudioDriver;\n\nstruct AudioSearch\n{\n\tunsigned data[2];\n};\n\nstruct AudioLock\n{\n\tvolatile int count;\n};\n\ntypedef int(__fastcall AudioDeviceCB)(AudioDevice * dev);\n\nstruct AudioDevice\n{\n\tunsigned gap0[17];\n\tAudioFormat DefaultFormat;\n\tunsigned gap1[36];\n\tint maxChannels;\n\tunsigned gap2[3];\n\tAudioLock channelAccess;\n\tunsigned Reserved8;\n\tAudioDeviceCB * deviceHandler;\n\tAudioServiceInfo attribsUpdate;\n\tAudioServiceInfo mixerUpdate;\n\tAudioDriver * driver;\n\tunsigned Reserved6;\n\tint frames;\n\tint over_sample;\n\tint frame_lag;\n\tunsigned Reserved7;\n};\n\ntypedef void(__fastcall AudioChannelCB)(AudioChannel * chan);\n\nstruct AudioChannel\n{\n\tunsigned gap0[41];\n\tvolatile unsigned Status;\n\tunsigned gap1;\n\tAudioDevice * Device;\n\tunsigned gap2[10];\n\tAudioAttribs attribs;\n\tstruct AudioDriverChannel * drvData;\n\tAudioChannelCB * drvCBNextFrame;\n\tAudioChannelCB * drvCBNextSample;\n\tAudioChannelCB * drvCBSampleDone;\n\tAudioSample * sample;\n\tunsigned gap4;\n\tvoid * frameData;\n\tint bytesInFrame;\n\tunsigned gap5;\n\tAudioFormat current_format;\n\tunsigned gap6;\n\tint drv_format_changed;\n\tunsigned gap7;\n\tTimeStamp time_min_frame;\n\tTimeStamp time_buffer;\n};\n\nstruct AudioSystem\n{\n\tunsigned gap0[6];\n\tint numUnits;\n};\n\n",
+   "new": "// NATIVE (lane Y8): the driver's views of auddev.h's AudioDevice and AudioSystem, audchan.h's\n// AudioChannel and audsrc.h's AudioSample and AudioSearch spelled\n// their other members as 32-bit gaps; natively the gaps are the real members at their native\n// widths (pointers, ListNode, TimeStamp), so every field the driver uses sits where the rest of\n// wpaudio has it. The driver's names are kept.\n#include \"audlist.h\"\n\nstruct AudioSample\n{\n\tchar * Data;\n\tint Bytes;\n\tListHead Frames;\n\tAudioFormat * Format;\n\tAudioAttribs * Attribs;\n\tint Reserved;\n};\n\nstruct AudioChannel;\nstruct AudioDevice;\nstruct AudioSystem;\nstruct AudioChannelDriver;\nstruct AudioDriver;\n\nstruct AudioSearch\n{\n\tvoid * item;\n\tunsigned stamp;\n};\n\nstruct AudioLock\n{\n\tvolatile int count;\n};\n\ntypedef int(__fastcall AudioDeviceCB)(AudioDevice * dev);\n\nstruct AudioDevice\n{\n\tListNode nd;\n\tunsigned flags;\n\tAudioLock lock;\n\tunsigned Reserved1;\n\tAudioSystem * system;\n\tint systemUnit;\n\tunsigned Reserved2;\n\tAudioFormat Format;\n\tAudioFormat DefaultFormat;\n\tunsigned Reserved3;\n\tAudioAttribs Attribs;\n\tAudioAttribs * GroupAttribs;\n\tint Unit;\n\tint channels;\n\tint maxChannels;\n\tListHead channelList;\n\tAudioLock channelAccess;\n\tunsigned Reserved8;\n\tAudioDeviceCB * deviceHandler;\n\tAudioServiceInfo attribsUpdate;\n\tAudioServiceInfo mixerUpdate;\n\tAudioDriver * driver;\n\tunsigned Reserved6;\n\tint frames;\n\tint over_sample;\n\tint frame_lag;\n\tunsigned Reserved7;\n};\n\ntypedef void(__fastcall AudioChannelCB)(AudioChannel * chan);\n\nstruct AudioChannel\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tint ControlPriority;\t\t\t// audchan.h's AudioControl Control\n\tvolatile unsigned Status;\n\tvolatile int ControlLoopCount;\n\tAudioDevice * Device;\n\tvoid * CB_NextFrame;\n\tvoid * CB_NextSample;\n\tvoid * CB_SampleDone;\n\tvoid * CB_Stop;\n\tvoid * Data;\n\tchar padC4[0x10];\n\tAudioChannelDriver * driver;\n\tAudioAttribs attribs;\n\tstruct AudioDriverChannel * drvData;\n\tAudioChannelCB * drvCBNextFrame;\n\tAudioChannelCB * drvCBNextSample;\n\tAudioChannelCB * drvCBSampleDone;\n\tAudioSample * sample;\n\tvoid * frame;\n\tvoid * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tAudioFormat current_format;\n\tint format_changed;\n\tint drv_format_changed;\n\tunsigned pad1A4;\n\tTimeStamp time_min_frame;\n\tTimeStamp time_buffer;\n\tchar pad1B8[8];\n};\n\nstruct AudioSystem\n{\n\tListNode nd;\n\tvoid * master;\n\tAudioLock lock;\n\tunsigned Reserved;\n\tint numUnits;\n};\n\n",
+   "why": "lane Y8: drv_dsnd.cpp's views of wpaudio's structures as their real members at native widths (see yr/README.md lane Y8). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "hdr/audchan.h",
-   "old": "\tchar pad150[0xc];\n",
-   "new": "\tunsigned pad150[2];\n\tstruct AudioDriverChannel * drvData;\t// NATIVE (lane Y8): drv_dsnd.cpp's member inside the padding\n",
-   "why": "lane Y8: the members drv_dsnd.cpp keeps inside AudioChannel's padding, named so that natively they have their own widths."
+   "old": "\tchar pad158[4];\n",
+   "new": "\tstruct AudioDriverChannel * drvData;\t// NATIVE (lane Y8): drv_dsnd.cpp's member inside the padding\n",
+   "why": "lane Y8: the members drv_dsnd.cpp keeps inside AudioChannel's padding, named so that natively they have their own widths. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "hdr/audchan.h",
@@ -978,9 +842,9 @@
   },
   {
    "file": "src/wpaudio/audplay.cpp",
-   "old": "struct AudioChannel\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tchar pad88[8];\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tchar padA0[0x10];\n\tint (__fastcall * CB_NextFrame)(AudioChannel * chan);\n\tchar padB4[4];\n\tint (__fastcall * CB_SampleDone)(AudioChannel * chan);\n\tint (__fastcall * CB_Stop)(AudioChannel * chan);\n\tvoid * Data;\n\tchar padC4[0xac];\n\tchar * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tchar pad17C[0x2c];\n\tTimeStamp frameTime;\n\tTimeStamp bufferTime;\n};\n\n",
-   "new": "struct AudioChannel\t\t// NATIVE (lane Y8): audchan.h's AudioChannel at native widths, this unit's names\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tchar pad88[8];\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tint ControlPriority;\n\tvolatile unsigned ControlStatus;\n\tvolatile int ControlLoopCount;\n\tvoid * Device;\n\tint (__fastcall * CB_NextFrame)(AudioChannel * chan);\n\tvoid * CB_NextSample;\n\tint (__fastcall * CB_SampleDone)(AudioChannel * chan);\n\tint (__fastcall * CB_Stop)(AudioChannel * chan);\n\tvoid * Data;\n\tchar padC4[0x10];\n\tvoid * driver;\n\tAudioAttribs attribs;\n\tunsigned pad150[2];\n\tvoid * drvData;\n\tvoid * drvCBNextFrame;\n\tvoid * drvCBNextSample;\n\tvoid * drvCBSampleDone;\n\tvoid * sample;\n\tvoid * frame;\n\tchar * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tAudioFormat current_format;\n\tint format_changed;\n\tint drv_format_changed;\n\tunsigned pad1A4;\n\tTimeStamp frameTime;\n\tTimeStamp bufferTime;\n\tchar pad1B8[8];\n};\n\n",
-   "why": "lane Y8: audplay.cpp's own view of AudioChannel spelled the members it does not use as 32-bit byte pads, so natively its CB_Stop, Data and the frame fields sat at other offsets than audchan.h's (AudioChannelStop called a heap address once the device opened). Spelled as audchan.h's members at native widths with this unit's names."
+   "old": "struct AudioChannel\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tchar padA0[0x10];\n\tint (__fastcall * CB_NextFrame)(AudioChannel * chan);\n\tchar padB4[4];\n\tint (__fastcall * CB_SampleDone)(AudioChannel * chan);\n\tint (__fastcall * CB_Stop)(AudioChannel * chan);\n\tvoid * Data;\n\tchar padC4[0xac];\n\tunsigned char * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tchar pad17C[0x2c];\n\tTimeStamp frameTime;\n\tTimeStamp bufferTime;\n};\n\n",
+   "new": "struct AudioChannel\t\t// NATIVE (lane Y8): audchan.h's AudioChannel at native widths, this unit's names\n{\n\tListNode nd;\n\tint Type;\n\tAudioAttribs ChannelAttribs;\n\tAudioAttribs * SfxAttribs;\n\tAudioAttribs * GroupAttribs;\n\tAudioAttribs * CompAttribs;\n\tAudioAttribs * FadeAttribs;\n\tint ControlPriority;\n\tvolatile unsigned ControlStatus;\n\tvolatile int ControlLoopCount;\n\tvoid * Device;\n\tint (__fastcall * CB_NextFrame)(AudioChannel * chan);\n\tvoid * CB_NextSample;\n\tint (__fastcall * CB_SampleDone)(AudioChannel * chan);\n\tint (__fastcall * CB_Stop)(AudioChannel * chan);\n\tvoid * Data;\n\tchar padC4[0x10];\n\tvoid * driver;\n\tAudioAttribs attribs;\n\tvoid * drvData;\n\tvoid * drvCBNextFrame;\n\tvoid * drvCBNextSample;\n\tvoid * drvCBSampleDone;\n\tvoid * sample;\n\tvoid * frame;\n\tunsigned char * frameData;\n\tint bytesInFrame;\n\tint bytesRemaining;\n\tAudioFormat current_format;\n\tint format_changed;\n\tint drv_format_changed;\n\tunsigned pad1A4;\n\tTimeStamp frameTime;\n\tTimeStamp bufferTime;\n\tchar pad1B8[8];\n};\n\n",
+   "why": "lane Y8: audplay.cpp's own view of AudioChannel spelled the members it does not use as 32-bit byte pads, so natively its CB_Stop, Data and the frame fields sat at other offsets than audchan.h's (AudioChannelStop called a heap address once the device opened). Spelled as audchan.h's members at native widths with this unit's names. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "hdr/shapeset.h",
@@ -1174,77 +1038,6 @@
    "why": "Show_Who_Was_Responsible (0x004C3E30, the credits: the main menu's Credits and the end of a campaign) is unmatched in the YR tree; a native draft from the RA2 draft's text and gamemd.exe's code (lane Y12), appended to the egos unit."
   },
   {
-   "file": "hdr/progress.h",
-   "old": "void Set_Graphic_Data(char const * progbar, char const * background, int string);",
-   "new": "void Set_Graphic_Data(char const * progbar, char const * background, intptr_t string);",
-   "why": "Native: ProgressScreenClass::Set_Graphic_Data's third argument and Field74 carry the load bar's drawer (Start_Scenario passes FUN_0072B380()'s ConvertClass pointer; Draw_Bar draws through it); as int they cut the pointer to 32 bits and the campaign's load bar faulted in Draw_Shape (lane Y12). Pointer-wide here; gamemd.exe's 32-bit ints are the same width as its pointers."
-  },
-  {
-   "file": "hdr/progress.h",
-   "old": "\t\tint Field74;",
-   "new": "\t\tintptr_t Field74;",
-   "why": "Native: ProgressScreenClass::Set_Graphic_Data's third argument and Field74 carry the load bar's drawer (Start_Scenario passes FUN_0072B380()'s ConvertClass pointer; Draw_Bar draws through it); as int they cut the pointer to 32 bits and the campaign's load bar faulted in Draw_Shape (lane Y12). Pointer-wide here; gamemd.exe's 32-bit ints are the same width as its pointers."
-  },
-  {
-   "file": "src/progress.cpp",
-   "old": "void ProgressScreenClass::Set_Graphic_Data(char const * progbar, char const * background, int string)",
-   "new": "void ProgressScreenClass::Set_Graphic_Data(char const * progbar, char const * background, intptr_t string)",
-   "why": "Native: ProgressScreenClass::Set_Graphic_Data's third argument and Field74 carry the load bar's drawer (Start_Scenario passes FUN_0072B380()'s ConvertClass pointer; Draw_Bar draws through it); as int they cut the pointer to 32 bits and the campaign's load bar faulted in Draw_Shape (lane Y12). Pointer-wide here; gamemd.exe's 32-bit ints are the same width as its pointers."
-  },
-  {
-   "file": "src/scenario.cpp",
-   "old": "Progress.Set_Graphic_Data(\"SPLDBR.SHP\", NULL, FUN_0072B380());",
-   "new": "Progress.Set_Graphic_Data(\"SPLDBR.SHP\", NULL, (intptr_t)FUN_0072B380());",
-   "why": "Native: ProgressScreenClass::Set_Graphic_Data's third argument and Field74 carry the load bar's drawer (Start_Scenario passes FUN_0072B380()'s ConvertClass pointer; Draw_Bar draws through it); as int they cut the pointer to 32 bits and the campaign's load bar faulted in Draw_Shape (lane Y12). Pointer-wide here; gamemd.exe's 32-bit ints are the same width as its pointers."
-  },
-  {
-   "file": "src/scenario.cpp",
-   "old": "int __fastcall FUN_0072B380(void);",
-   "new": "class ConvertClass;\nConvertClass * FUN_0072B380(void);",
-   "why": "Native: scenario.cpp declares FUN_0072B380 (txtlabel2.cpp, the load bar's drawer) as returning int; the ConvertClass pointer it returns was cut to 32 bits before Set_Graphic_Data kept it, and the campaign's load bar faulted in Draw_Shape (lane Y12). Declared as txtlabel2.cpp defines it."
-  },
-  {
-   "file": "src/ship.cpp",
-   "append": "ship_native.inc",
-   "why": "ShipLocomotionClass::Draw_Matrix and While_Moving (and its track tables) are unmatched in the YR tree; gamemd.exe's ship locomotor is a clone of the drive locomotor, so the drive drafts' text under the ship's name (lane Y12)."
-  },
-  {
-   "file": "hdr/rocket.h",
-   "old": "\t\tvirtual HRESULT STDMETHODCALLTYPE Save(IStream * stream, BOOL cleardirty) override;\n",
-   "new": "",
-   "why": "gamemd.exe's RocketLocomotionClass vtables (ILocomotion 0x007F0A90.., IPersistStream 0x007F0BE8) hold LocomotionClass's own Save (0x0055AA60), Do_Turn (0x0055AC30) and Mark_All_Occupation_Bits (0x004B6620): the rocket does not override them. The tree declared overrides it never defines (link-closure traps; a Soviet mission's save reached Save, lane Y12); the declarations go, so the class inherits them as the original does."
-  },
-  {
-   "file": "hdr/rocket.h",
-   "old": "\t\tvirtual void STDMETHODCALLTYPE Do_Turn(DirStruct coord) override;\n",
-   "new": "",
-   "why": "gamemd.exe's RocketLocomotionClass vtables (ILocomotion 0x007F0A90.., IPersistStream 0x007F0BE8) hold LocomotionClass's own Save (0x0055AA60), Do_Turn (0x0055AC30) and Mark_All_Occupation_Bits (0x004B6620): the rocket does not override them. The tree declared overrides it never defines (link-closure traps; a Soviet mission's save reached Save, lane Y12); the declarations go, so the class inherits them as the original does."
-  },
-  {
-   "file": "hdr/rocket.h",
-   "old": "\t\tvirtual void STDMETHODCALLTYPE Mark_All_Occupation_Bits(int mark) override;\n",
-   "new": "",
-   "why": "gamemd.exe's RocketLocomotionClass vtables (ILocomotion 0x007F0A90.., IPersistStream 0x007F0BE8) hold LocomotionClass's own Save (0x0055AA60), Do_Turn (0x0055AC30) and Mark_All_Occupation_Bits (0x004B6620): the rocket does not override them. The tree declared overrides it never defines (link-closure traps; a Soviet mission's save reached Save, lane Y12); the declarations go, so the class inherits them as the original does."
-  },
-  {
-   "file": "src/map.cpp",
-   "old": "extern int DAT_00ABDE88;\n",
-   "new": "#define DAT_00ABDE88 LEVEL_LEPTON_H   // the map unit's own copy of geometry.h's LEVEL_LEPTON_H (gamemd.exe 0x00ABDE88, set by its initialiser 0x005617E0)\n",
-   "why": "DAT_00ABDE88 is the map unit's copy of geometry.h's LEVEL_LEPTON_H (gamemd.exe's initialiser 0x005617E0 stores (int)(tan(RAD_90 - RAD_60) * CELL_LEPTON_DIAG * 0.5) there). Natively nothing set it: Is_Shrouded and the cell-height reads divided by zero (0 on arm64, a fault on x86-64; lane Y13)."
-  },
-  {
-   "file": "src/team.cpp",
-   "old": "void __fastcall LightningStorm_Start(int duration, int deferment, int center, bool flag);",
-   "new": "void __fastcall FUN_00539EB0(int duration, int deferment, Cell cell, HouseClass * owner);",
-   "why": "The team script's ion storm actions (TMission_ION_STORM_START 0x006EE0A0, _END 0x006EE0E0) call gamemd.exe's LightningStorm::Start (0x00539EB0) and ::RequestStop (0x0053A090), which ion.cpp matches as FUN_00539EB0(int, int, Cell, HouseClass *) and FUN_0053A090; team.cpp declared them under other names (link-closure traps on a campaign's play path) and Start with (int center, bool flag), where gamemd.exe pushes the cell DAT_00B0E948 as a dword and a null owner. The calls name the matched functions with their types (lane Y14)."
-  },
-  {
-   "file": "src/team.cpp",
-   "old": "LightningStorm_Start(mission->Data.Value, Rule->LightningDeferment, DAT_00B0E948, false);",
-   "new": "FUN_00539EB0(mission->Data.Value, Rule->LightningDeferment, *(Cell const *)&DAT_00B0E948, NULL);",
-   "why": "The team script's ion storm actions (TMission_ION_STORM_START 0x006EE0A0, _END 0x006EE0E0) call gamemd.exe's LightningStorm::Start (0x00539EB0) and ::RequestStop (0x0053A090), which ion.cpp matches as FUN_00539EB0(int, int, Cell, HouseClass *) and FUN_0053A090; team.cpp declared them under other names (link-closure traps on a campaign's play path) and Start with (int center, bool flag), where gamemd.exe pushes the cell DAT_00B0E948 as a dword and a null owner. The calls name the matched functions with their types (lane Y14)."
-  },
-  {
    "file": "src/netdlg2.cpp",
    "old": "Get_Serial_From_Registry(serial, \"SOFTWARE\\\\Westwood\\\\Yuri's Revenge\");",
    "new": "Get_Serial_From_Registry(serial, \"SOFTWARE\\\\Westwood\\\\Yuri's Revenge\");\n\tif (serial[0] == 0) { void Yr_Installation_Serial(char * serial); Yr_Installation_Serial(serial); }",
@@ -1258,9 +1051,9 @@
   },
   {
    "file": "src/queue.cpp",
-   "old": "void __fastcall FUN_0064DAB0(void);\n",
-   "new": "void __fastcall FUN_0064DAB0(void);\nvoid Yr_Native_Log_Frame_CRC(int frame, unsigned int crc);\n",
-   "why": "The declaration of the CRC log above (lane YW2)."
+   "old": "void __fastcall Compute_Game_CRC(void);\n",
+   "new": "void __fastcall Compute_Game_CRC(void);\nvoid Yr_Native_Log_Frame_CRC(int frame, unsigned int crc);\n",
+   "why": "The declaration of the CRC log above (lane YW2). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/init.cpp",
@@ -1275,49 +1068,14 @@
    "why": "gamemd.exe's table at 0x00822774 holds 3 pointers followed by the strings they point to (TXT_EASY, TXT_NORMAL, TXT_HARD). Declared without a bound, yr_data.py gave it the extent to the next known global and loaded those strings as pointer slots too, so the elements pointing at the strings reached the converted (doubled) pointer storage instead of the text: the skirmish setup's difficulty label. The bound is the table's own (lane Y15)."
   },
   {
-   "file": "src/capturemanager.cpp",
-   "old": "extern char const * DAT_0081B538[];",
-   "new": "extern char const * DAT_0081B538[6];",
-   "why": "gamemd.exe's table at 0x0081B538 holds 6 pointers followed by the strings they point to (the AI capture decisions' log names). Declared without a bound, yr_data.py gave it the extent to the next known global and loaded those strings as pointer slots too, so the elements pointing at the strings reached the converted (doubled) pointer storage instead of the text. The bound is the table's own (lane Y15)."
-  },
-  {
-   "file": "src/goptions.cpp",
-   "old": "extern char const * DAT_00823FD4[];",
-   "new": "extern char const * DAT_00823FD4[4];",
-   "why": "gamemd.exe's table at 0x00823FD4 holds 4 pointers followed by the strings they point to (TXT_WORST_CONNECTION .. TXT_BEST_CONNECTION). Declared without a bound, yr_data.py gave it the extent to the next known global and loaded those strings as pointer slots too, so the elements pointing at the strings reached the converted (doubled) pointer storage instead of the text: the network options' connection label. The bound is the table's own (lane Y15)."
-  },
-  {
-   "file": "src/init.cpp",
-   "old": "qsort(DAT_00B0E840, DAT_00B0E844, 8, FUN_0041C610);",
-   "new": "qsort(DAT_00B0E840, DAT_00B0E844, sizeof(TargetEntryStruct), FUN_0041C610);\t// NATIVE (lane Y15): the entry's native size",
-   "why": "Delete_All_Objects sorts TargetTracker's index table through raw names (DAT_00B0E840 the table, DAT_00B0E844 its count); gamemd.exe's 8-byte entry is 16 bytes natively (an int and a pointer). With the count now TargetTracker's own (yr_member_aliases.py) the sort ran with the 32-bit size and scrambled the table: the next scenario's Clear_Scenario faulted deleting a garbage pointer (lane Y15, the campaign chain)."
-  },
-  {
-   "file": "src/init.cpp",
-   "old": "extern int DAT_00B0E850;",
-   "new": "extern void * DAT_00B0E850;\t// NATIVE (lane Y15): TargetTracker's Archive, a pointer",
-   "why": "DAT_00B0E850 is TargetTracker's Archive (the last search's entry, a pointer); declared int it could not be bound to the member (yr_member_aliases.py), so Delete_All_Objects' reset after its sort missed the real Archive (lane Y15)."
-  },
-  {
    "file": "src/uicmnds.cpp",
    "append": "uicmnds_native.inc",
    "why": "lane N3: FUN_00732950 (gamemd.exe 0x00732950, select all units of the selected types) is unmatched in the YR tree and was a link-closure trap: the command bar's TypeSelect button and the TypeSelect key crashed the game (the user's Duo report, 2026-11-19). A NON-EXACT stand-in from gamemd.exe's instructions in its sibling FUN_00732280's shape, appended to the unit."
   },
   {
-   "file": "src/beacon.cpp",
-   "append": "beacon_native.inc",
-   "why": "lane N3: BeaconManagerClass::PlaceBeacon (gamemd.exe 0x00430BA0) and Drawing::Intersect are unmatched in the YR tree and were link-closure traps on the command bar's Beacon button (place a beacon, then every frame's beacon draw). NON-EXACT stand-ins: PlaceBeacon from gamemd.exe's instructions on Red Alert 2's accepted twin's shape; Intersect through the tree's template."
-  },
-  {
    "file": "src/planmgr.cpp",
    "append": "planmgr_planning_native.inc",
    "why": "lane N3: planning mode's functions unmatched in the YR tree (gamemd.exe 0x00637E00, 0x00638120, 0x00634E10, 0x00639CB0, 0x0063B550, 0x0063C690, 0x0063CAE0) were link-closure traps: the command bar's PlanningMode button with units selected stopped the game. NON-EXACT stand-ins from gamemd.exe's instructions on Red Alert 2's drafts' and the tree's filled twin's shapes."
-  },
-  {
-   "file": "src/planmgr.cpp",
-   "old": "\tDAT_00AC4C28 = 0;\n\tif (DAT_00AC4C1C && DAT_00AC4C25) {\n\t\tdelete DAT_00AC4C1C;\n\t\tDAT_00AC4C1C = 0;\n\t}\n\tDAT_00AC4C25 = false;\n\tDAT_00AC4C20 = 0;\n",
-   "new": "\tPlanningNodeClass::Unknown2.Clear();\n",
-   "why": "lane N3: FUN_0063B0A0 (planning mode's draw) empties the list of nodes drawn last frame through gamemd.exe's names for PlanningNodeClass::Unknown2's fields (DAT_00AC4C1C Vector, DAT_00AC4C20 VectorMax, DAT_00AC4C25 IsAllocated, DAT_00AC4C28 ActiveCount: 0x00AC4C18 + 4, 8, 0xD, 0x10), which natively are separate storage: the list was never emptied, each frame's Draw_Lead_Box added every node again, a node's destructor took out one copy only, and the next frame's hover test (FUN_00638E60) read a deleted node after a plan was committed. The same clear, on the list itself (what FUN_00638E20 does)."
   },
   {
    "file": "src/loaddlg.cpp",
@@ -1333,9 +1091,9 @@
   },
   {
    "file": "src/display.cpp",
-   "old": "\tDSurface::ViewBounds = dimensions;\n",
-   "new": "\tRect Yr_Map_View(Rect const &rect);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\tDSurface::ViewBounds = Yr_Map_View(dimensions);\n",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): DisplayClass::Set_View_Dimensions 0x004A8960 keeps the view rectangle Yr_Map_View answers: the tactical rectangle divided by the game's zoom (unchanged at 1x). The tactical view, its depth and alpha buffers, its button, tool tip and message list take it as they take any screen size; the host shows it over the whole tactical area."
+   "old": "\tTacticalRect = dimensions;\n",
+   "new": "\tRect Yr_Map_View(Rect const &rect);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\tTacticalRect = Yr_Map_View(dimensions);\n",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): DisplayClass::Set_View_Dimensions 0x004A8960 keeps the view rectangle Yr_Map_View answers: the tactical rectangle divided by the game's zoom (unchanged at 1x). The tactical view, its depth and alpha buffers, its button, tool tip and message list take it as they take any screen size; the host shows it over the whole tactical area. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/scenario.cpp",
@@ -1381,9 +1139,9 @@
   },
   {
    "file": "src/sidebar.cpp",
-   "old": "// FUNCTION: GAMEMD 0x006A70E0\n",
-   "new": "int Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\nint Yr_Sidebar_Bottom(int view_bottom);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n// FUNCTION: GAMEMD 0x006A70E0\n",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): declarations for the sidebar's sites below."
+   "old": "#include \"scenario.h\"\n",
+   "new": "#include \"scenario.h\"\nint Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\nint Yr_Sidebar_Bottom(int view_bottom);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): declarations for the sidebar's sites below. P113 (pin 3b739e32): anchored after the includes (upstream moved FUN_006A5130, a user, ahead of 0x006A70E0)."
   },
   {
    "file": "src/tactical.cpp",
@@ -1417,9 +1175,9 @@
   },
   {
    "file": "src/sidebar.cpp",
-   "old": "(Options.IsSidebarOnRight ? DSurface::ViewBounds.Width : 0)",
-   "new": "(Options.IsSidebarOnRight ? Yr_Sidebar_X(DSurface::ViewBounds.Width) : 0)",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the sidebar's blits to the screen (SidebarClass::Draw) take the view's width as the sidebar's x: the tactical rectangle's right edge while zoomed (the tactical rectangle starts at x 0)."
+   "old": "(Options.IsSidebarOnRight ? TacticalRect.Width : 0)",
+   "new": "(Options.IsSidebarOnRight ? Yr_Sidebar_X(TacticalRect.Width) : 0)",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the sidebar's blits to the screen (SidebarClass::Draw) take the view's width as the sidebar's x: the tactical rectangle's right edge while zoomed (the tactical rectangle starts at x 0). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/radar.cpp",
@@ -1429,9 +1187,9 @@
   },
   {
    "file": "src/radar.cpp",
-   "old": "\tint offset = Options.IsSidebarOnRight ? DAT_00886FA8 : 0;\n",
-   "new": "\tint offset = Options.IsSidebarOnRight ? Yr_Sidebar_X(DAT_00886FA8) : 0;\n",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): RadarClass::AI 0x00653850 and Reposition_Sidebar take the view's width (TacticalRect.Width) as the sidebar's x: the tactical rectangle's right edge while zoomed."
+   "old": "\tint offset = Options.IsSidebarOnRight ? TacticalRect.Width : 0;\n",
+   "new": "\tint offset = Options.IsSidebarOnRight ? Yr_Sidebar_X(TacticalRect.Width) : 0;\n",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): RadarClass::AI 0x00653850 and Reposition_Sidebar take the view's width (TacticalRect.Width) as the sidebar's x: the tactical rectangle's right edge while zoomed. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/radar.cpp",
@@ -1441,15 +1199,15 @@
   },
   {
    "file": "src/tab.cpp",
-   "old": "\tRect area(DAT_00B0FC58->X, DAT_00B0FC58->Y, DAT_00886FA8, DAT_007F5BFC - 2);\n",
-   "new": "\tint Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\tRect area(DAT_00B0FC58->X, DAT_00B0FC58->Y, Yr_Sidebar_X(DAT_00886FA8), DAT_007F5BFC - 2);\n",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the command bar's area (TabClass::AI) is the view's width wide: the tactical rectangle's while zoomed."
+   "old": "\tRect area(DAT_00B0FC58->X, DAT_00B0FC58->Y, TacticalRect.Width, DAT_007F5BFC - 2);\n",
+   "new": "\tint Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\tRect area(DAT_00B0FC58->X, DAT_00B0FC58->Y, Yr_Sidebar_X(TacticalRect.Width), DAT_007F5BFC - 2);\n",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the command bar's area (TabClass::AI) is the view's width wide: the tactical rectangle's while zoomed. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/wwmous.cpp",
-   "old": "\t\t\t\txoffset = -DSurface::ViewBounds.Width;\n",
-   "new": "\t\t\t\tint Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\t\t\t\txoffset = -Yr_Sidebar_X(DSurface::ViewBounds.Width);\n",
-   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the mouse drawn on the sidebar surface is offset by the view's width (the sidebar's x): the tactical rectangle's right edge while zoomed."
+   "old": "\t\t\t\txoffset = -TacticalRect.Width;\n",
+   "new": "\t\t\t\tint Yr_Sidebar_X(int view_right);   // NATIVE (lane N18): glue/yr_map_zoom.cpp\n\t\t\t\txoffset = -Yr_Sidebar_X(TacticalRect.Width);\n",
+   "why": "Native addition (lane N18, Map zoom and Zoom gestures, Red Alert 2's lanes C4/C16 carried to Yuri's Revenge; not original behaviour): the mouse drawn on the sidebar surface is offset by the view's width (the sidebar's x): the tactical rectangle's right edge while zoomed. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/cctooltip.cpp",
@@ -1518,10 +1276,10 @@
    "why": "Native addition (lane N19, Game interface size, Red Alert 2's lanes C3/C7 carried to Yuri's Revenge; not original behaviour): SidebarClass 0x006A5130's full layout sizes the sidebar from the tactical rectangle's bottom edge (the command bar's top, the sidebar running to the screen's bottom): Yr_Sidebar_Bottom answers it less the rows the sidebar surface is shorter than the screen (Game interface size), so the cameo strips and the scroll buttons are laid out inside the surface (as its other branch, lane N18's fixup)."
   },
   {
-   "file": "src/blowfish.cpp",
+   "file": "src/blit.cpp",
    "old": "// FUNCTION: GAMEMD 0x004373B0\nbool Bit_Blit(Surface & dest, Rect const & dcliprect",
    "new": "// FUNCTION: GAMEMD 0x004373B0 (NATIVE, lane N19: renamed; glue/yr_hd_vehicles.cpp's Bit_Blit calls it)\nbool Bit_Blit_Core_Native(Surface & dest, Rect const & dcliprect",
-   "why": "Native addition (lane N19, HD vehicles, Red Alert 2's lanes C16/C17 carried to Yuri's Revenge; not original behaviour): Bit_Blit 0x004373B0 is the core of glue/yr_hd_vehicles.cpp's Bit_Blit, which calls it unchanged and, with HD vehicles on, runs the same blitter (and tint) over the Nx rows of a source holding an Nx image."
+   "why": "Native addition (lane N19, HD vehicles, Red Alert 2's lanes C16/C17 carried to Yuri's Revenge; not original behaviour): Bit_Blit 0x004373B0 is the core of glue/yr_hd_vehicles.cpp's Bit_Blit, which calls it unchanged and, with HD vehicles on, runs the same blitter (and tint) over the Nx rows of a source holding an Nx image. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/voxdrsys.cpp",
@@ -1650,18 +1408,6 @@
    "why": "Native addition (lane N20, Map zoom below 1x, Red Alert 2's lane C16 carried to Yuri's Revenge; not original behaviour): the declaration for the rows above."
   },
   {
-   "file": "src/conquer.cpp",
-   "old": "struct CallBackObject { virtual void V0(); virtual void V1(); virtual void V2(); };\n",
-   "new": "#include \"movies.h\"   /* NATIVE (lane P18): MovieHandle, for Call_Back's poll below */\nstruct CallBackObject { virtual void V0(); virtual void V1(); virtual void V2(); };\n",
-   "why": "lane P18: Call_Back 0x0048D080 polls the first in-game movie (IngameVQ[0]) through its vtable's third slot (gamemd.exe: call [edx+8]), which in MSVC's layout is MovieHandle::Waiting (BinkMovieHandle 0x005C0590, BinkHandle::Check_Frame_Ready: only asks BinkWait whether the next frame is due). The tree calls it through a placeholder struct (CallBackObject, V0..V2), and natively a virtual destructor takes two vtable slots (Itanium ABI: Mac, iPhone, the MinGW Windows build) where MSVC's takes one, so V2 landed on AdvanceFrame: every Call_Back decoded and played the radar's movie from the moment a trigger queued it, under the radar's EVA_IncomingTransmission and before the radar opened, and the radar then found it finished (the user's Duo report, 2026-11-24, Yuri's Revenge Allied 1: the transmission voice and the video on top of each other, events running fast). The call is made through the real class, so it reaches Waiting in every ABI."
-  },
-  {
-   "file": "src/conquer.cpp",
-   "old": "\t\tDAT_00B45B5C[0]->V2();\n",
-   "new": "\t\t((MovieHandle *)DAT_00B45B5C[0])->Waiting();   /* NATIVE (lane P18): the vtable's third slot in MSVC's layout (see the row's why) */\n",
-   "why": "lane P18: Call_Back 0x0048D080 polls the first in-game movie (IngameVQ[0]) through its vtable's third slot (gamemd.exe: call [edx+8]), which in MSVC's layout is MovieHandle::Waiting (BinkMovieHandle 0x005C0590, BinkHandle::Check_Frame_Ready: only asks BinkWait whether the next frame is due). The tree calls it through a placeholder struct (CallBackObject, V0..V2), and natively a virtual destructor takes two vtable slots (Itanium ABI: Mac, iPhone, the MinGW Windows build) where MSVC's takes one, so V2 landed on AdvanceFrame: every Call_Back decoded and played the radar's movie from the moment a trigger queued it, under the radar's EVA_IncomingTransmission and before the radar opened, and the radar then found it finished (the user's Duo report, 2026-11-24, Yuri's Revenge Allied 1: the transmission voice and the video on top of each other, events running fast). The call is made through the real class, so it reaches Waiting in every ABI."
-  },
-  {
    "file": "hdr/getcpu.h",
    "old": "extern char VendorID;",
    "new": "extern char VendorID[14];",
@@ -1698,11 +1444,11 @@
    "why": "Lane P44 (AddressSanitizer): the rules' AnimTypeClass::Read_INI loads theater images before a scenario has set Scen->Theater, so Fetch_Normal_Image reads Theaters[THEATER_NONE].Suffix, 34 bytes before the table (0x007E1B56 in gamemd.exe: 0x40 0x00, the extension \"@\"), and natively the bytes after the previous global. The original's \"@\" (no file has that extension)."
   },
   {
-   "file": "src/gdlgsupp.cpp",
-   "old": "(DAT_008B3F30\\[\\d\\]\\.Name = )\"(\\d)\";",
+   "file": "src/gdlglabels.cpp",
+   "old": "(char DAT_00822B(?:A4|A8|AC|B0|B4|B8|BC|C0|C4)\\[\\] = )\"(\\d)\";",
    "regex": true,
    "new": "\\1\"\\2\\\\0\\\\0\";",
-   "why": "Lane P44 (AddressSanitizer): FUN_004E4F50 names the start-position combo's rows \"1\" to \"8\" and \"0\", which FUN_004E50C0 adds with message 0x4C2 (read as wide characters, as the colour rows above). In gamemd.exe each is four bytes (0x00822BA4..C4: the digit and three zeros, a wide string); the native two-byte literal let the read take the next string's bytes. The two added zeros (with the literal's own) give the original's four bytes."
+   "why": "Lane P44 (AddressSanitizer): FUN_004E4F50 names the start-position combo's rows \"1\" to \"8\" and \"0\", which FUN_004E50C0 adds with message 0x4C2 (read as wide characters, as the colour rows above). In gamemd.exe each is four bytes (0x00822BA4..C4: the digit and three zeros, a wide string); the native two-byte literal let the read take the next string's bytes. The two added zeros (with the literal's own) give the original's four bytes. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/mission.cpp",
@@ -1711,10 +1457,10 @@
    "why": "Lane P44 (lane P35's Red Alert 2 row, ra2/fixups.json, on Yuri's Revenge): MissionClass::Current_Mission_Control (0x005B3A00) returns MissionControl[CurrentMission], and an object whose CurrentMission is MISSION_NONE (-1; a paratrooper falling, an object just made) reads the 32-byte record before the table; TechnoClass::Evaluate_Object asks it IsNoThreat, mission handlers its delays. In gamemd.exe the bytes before MissionControl (0x00A8E3A8) are the last word of a coordinate at 0x00A8E380 (zeroed by 0x004E6480), four bytes of .bss padding with no reference, then the Aircraft vector (0x00A8E390, initialised at 0x004E6BE0: vtable 0x007E9E64, Vector, VectorMax, IsValid=1, IsAllocated, ActiveCount, GrowthStep=10). So IsNoThreat, IsZombie, IsRecruitable and IsParalyzed are false, IsRetaliate and IsScatter true (the vtable's low bytes), and Rate and AARate subnormal doubles (Normal_Delay() and AA_Delay() 0). The port read whatever its linker put before globals.cpp's MissionControl. The row returns that record for MISSION_NONE on every platform and build; every other mission reads the table as before."
   },
   {
-   "file": "src/blowfish.cpp",
+   "file": "src/blit.cpp",
    "old": "\tstatic char _temp_buf[256];",
    "new": "\tstatic char _temp_buf[65536];   /* native (lane P44): one zero byte for every pixel of the widest line */",
-   "why": "Lane P44 (AddressSanitizer, yr-native-skirmish-long: global-buffer-overflow read in RLEBlitTransXlatAlphaZRead, an animation drawn by AnimClass::Draw_It; lane P35's Red Alert 2 row, ra2/fixups.json): with no z-shape RLE_Blit (0x00437A10) hands the blitter _temp_buf (static, 256 zero bytes, 0x0089C568 in gamemd.exe) as the z-shape, and the z-reading RLE blitters read one byte of it for each pixel of the line, from its start on every line, so a line wider than 256 pixels reads past it: in gamemd.exe into the Bombs vector (0x0089C668) and its .bss neighbours, never meant as depths; natively whatever the linker put next. The intent is a flat z-shape: the buffer now holds a zero for every pixel a shape line can have (widths are 16-bit); lines up to 256 pixels read what they always read."
+   "why": "Lane P44 (AddressSanitizer, yr-native-skirmish-long: global-buffer-overflow read in RLEBlitTransXlatAlphaZRead, an animation drawn by AnimClass::Draw_It; lane P35's Red Alert 2 row, ra2/fixups.json): with no z-shape RLE_Blit (0x00437A10) hands the blitter _temp_buf (static, 256 zero bytes, 0x0089C568 in gamemd.exe) as the z-shape, and the z-reading RLE blitters read one byte of it for each pixel of the line, from its start on every line, so a line wider than 256 pixels reads past it: in gamemd.exe into the Bombs vector (0x0089C668) and its .bss neighbours, never meant as depths; natively whatever the linker put next. The intent is a flat z-shape: the buffer now holds a zero for every pixel a shape line can have (widths are 16-bit); lines up to 256 pixels read what they always read. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ccini.cpp",
@@ -1724,9 +1470,9 @@
   },
   {
    "file": "src/wstring.cpp",
-   "old": "\tBit_Unstuff_String(text.get(), wide, count);",
-   "new": "\tchar * padded = new char[len + 64];   /* native (lane P44): the bit reader's tail reads zeros past the text */\n\tmemset(padded, 0, len + 64);\n\tif (len) memcpy(padded, text.get(), len);\n\tBit_Unstuff_String(padded, wide, count);\n\tdelete[] padded;",
-   "why": "Lane P44 (AddressSanitizer, yr-native-lan-lobby: heap-buffer-overflow read in Bits_Read from Bit_Unstuff_String, decoding the host's scenario name in a LAN game's options, DecodePubGameopt): FUN_007B83E0 (0x007B83E0) unstuffs count wide characters from the text's bytes, and with the seventh-bit skips the bit reader can step a byte or two past the text and its NUL before the count is reached. gamemd.exe reads whatever the Windows heap holds there, which cannot be recovered; those bits reach only the end of the decoded name (Bit_Unstuff_String then writes its terminator, dest[count - 1] = 0). The row decodes from a copy followed by zeros (the text's own NUL continued), so the bits read past the text are the same on every platform."
+   "old": "\tBit_Unstuff_String((unsigned char *)text.get(), wide, count);",
+   "new": "\tchar * padded = new char[len + 64];   /* native (lane P44): the bit reader's tail reads zeros past the text */\n\tmemset(padded, 0, len + 64);\n\tif (len) memcpy(padded, text.get(), len);\n\tBit_Unstuff_String((unsigned char *)padded, wide, count);\n\tdelete[] padded;",
+   "why": "Lane P44 (AddressSanitizer, yr-native-lan-lobby: heap-buffer-overflow read in Bits_Read from Bit_Unstuff_String, decoding the host's scenario name in a LAN game's options, DecodePubGameopt): FUN_007B83E0 (0x007B83E0) unstuffs count wide characters from the text's bytes, and with the seventh-bit skips the bit reader can step a byte or two past the text and its NUL before the count is reached. gamemd.exe reads whatever the Windows heap holds there, which cannot be recovered; those bits reach only the end of the decoded name (Bit_Unstuff_String then writes its terminator, dest[count - 1] = 0). The row decodes from a copy followed by zeros (the text's own NUL continued), so the bits read past the text are the same on every platform. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "hdr/face.h",
@@ -1739,12 +1485,6 @@
    "old": "const Cell CELL_NONE(0, 0);",
    "new": "alignas(4) const Cell CELL_NONE(0, 0);   /* native (lane P54): every unit's copy 4-byte aligned */",
    "why": "Lane P54 (the float-cast-overflow build's link): geometry.h defines CELL_NONE (a Cell, two shorts, 2-byte aligned) in every unit that includes it, and tools/weaken_duplicates.py keeps one definition (astar.cpp's). clang may raise the alignment of a unit's own copy to 4 and load the Cell with one 32-bit LDR (logic.cpp's LogicClass::AI under -fsanitize=float-cast-overflow), which ld64 refuses when the kept copy lands on a 2-byte boundary (arm64_lo12 fixup error); the release build linked by where the kept copy happened to fall. With every copy declared 4-byte aligned the kept one is too. The value and the layout of Cell are unchanged."
-  },
-  {
-   "file": "src/map.cpp",
-   "old": "#include \"cast.h\"\n",
-   "new": "#include \"cast.h\"\ntemplate<> bool HashTableClass<unsigned int, SubzoneConnectionStruct>::Add_Object(int bucket_index, ObjectType const & object);   // NATIVE: declared before its first use\n",
-   "why": "P64: VC6 accepts an explicit specialization defined after the member was used (map.cpp defines HashTableClass<unsigned, SubzoneConnectionStruct>::Add_Object at 0x00589E20 after the zone code calls it); clang requires it declared first. The declaration changes nothing else."
   },
   {
    "file": "src/srfcache.cpp",
@@ -1772,9 +1512,9 @@
   },
   {
    "file": "src/init.cpp",
-   "old": "\tif (!CCFileClass::Is_There_Search_Drives()) {\n\t\tFUN_004068E0(\"Calling Force_CD_Available\\n\");",
-   "new": "\tif (!CCFileClass::Is_There_Search_Drives() && !CD::Is_Override_Swap()) {   /* NATIVE: -CD. (lane P64) */\n\t\tFUN_004068E0(\"Calling Force_CD_Available\\n\");",
-   "why": "P64: upstream matches Init_Game (0x0052BA60) with Init_CDROM_Access inline, which retired the port's draft. The native host passes -CD. (user decision 2026-11-08: no CD check); natively \".\" adds no search drive, so the original would ask for the disk. With -CD given (CD::Override_Swap), the -CD branch runs, as the retired draft did; --cd-check (no -CD) keeps the original check."
+   "old": "\tif (!CCFileClass::Is_There_Search_Drives()) {\n\t\tDebugString(\"Calling Force_CD_Available\\n\");",
+   "new": "\tif (!CCFileClass::Is_There_Search_Drives() && !CD::Is_Override_Swap()) {   /* NATIVE: -CD. (lane P64) */\n\t\tDebugString(\"Calling Force_CD_Available\\n\");",
+   "why": "P64: upstream matches Init_Game (0x0052BA60) with Init_CDROM_Access inline, which retired the port's draft. The native host passes -CD. (user decision 2026-11-08: no CD check); natively \".\" adds no search drive, so the original would ask for the disk. With -CD given (CD::Override_Swap), the -CD branch runs, as the retired draft did; --cd-check (no -CD) keeps the original check. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/egos.cpp",
@@ -1812,9 +1552,9 @@
   {
    "file": "src/uicmnds.cpp",
    "regex": true,
-   "old": "\\(TechnoClass \\* techno, int (unused|context)\\)",
+   "old": "\\(TechnoClass \\* techno, int (unused|context|arg)\\)",
    "new": "(TechnoClass * techno, intptr_t \\1)",
-   "why": "P64: the techno-list helpers (FUN_00731EB0 .. FUN_007321D0, gamemd.exe 0x00731EB0-0x007321D0) pass their test callbacks a context the callers fill with a pointer cast to int (the name list of FUN_00732950's type select, the type name of 0x00733xxx); natively that cut the pointer to 32 bits (yr-native-type-select faulted in Is_Named_Selectable). The context is pointer-sized in every helper, callback and cast of the unit, which keeps the value whole."
+   "why": "P64: the techno-list helpers (FUN_00731EB0 .. FUN_007321D0, gamemd.exe 0x00731EB0-0x007321D0) pass their test callbacks a context the callers fill with a pointer cast to int (the name list of FUN_00732950's type select, the type name of 0x00733xxx); natively that cut the pointer to 32 bits (yr-native-type-select faulted in Is_Named_Selectable). The context is pointer-sized in every helper, callback and cast of the unit, which keeps the value whole. P113 (pin 3b739e32): Select_Combatant's arg too (upstream's For_Each caller)."
   },
   {
    "file": "src/uicmnds.cpp",
@@ -1856,9 +1596,9 @@
   },
   {
    "file": "src/queue.cpp",
-   "old": "\tFUN_0064DAB0();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n",
-   "new": "\tFUN_0064DAB0();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n\tYr_Native_Log_Frame_CRC(Frame, DAT_00AC51FC);   // NATIVE: RA2_NATIVE_CRC_LOG (glue/queue_native.inc)\n",
-   "why": "Native diagnostic only (lane YW2, LAN tests), carried by lane P64 to upstream's matched Queue_AI_Multiplayer (0x006475F0; the port's draft logged it before): with RA2_NATIVE_CRC_LOG set each network frame's game CRC goes to the log, so two games' logs compare frame by frame. The game state is untouched."
+   "old": "\tCompute_Game_CRC();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n",
+   "new": "\tCompute_Game_CRC();\n\tDAT_00B04474[Frame & 255] = DAT_00AC51FC;\n\tYr_Native_Log_Frame_CRC(Frame, DAT_00AC51FC);   // NATIVE: RA2_NATIVE_CRC_LOG (glue/queue_native.inc)\n",
+   "why": "Native diagnostic only (lane YW2, LAN tests), carried by lane P64 to upstream's matched Queue_AI_Multiplayer (0x006475F0; the port's draft logged it before): with RA2_NATIVE_CRC_LOG set each network frame's game CRC goes to the log, so two games' logs compare frame by frame. The game state is untouched. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ion.cpp",
@@ -1868,9 +1608,9 @@
   },
   {
    "file": "src/ion.cpp",
-   "old": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C_Surface->Lock(Point2D(0, 0));\n",
-   "new": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C_Surface->Lock(Point2D(0, 0));\n\tYr_Chrono_Swirl_Area(&dest, &source, &width, &height, &dest_pad, source_stride);   /* NATIVE (lane P96) */\n",
-   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). Yr_Chrono_Swirl_Area (glue/yr_map_zoom.cpp) makes the swirl over the view (TacticalRect: the rest of the surface is never shown) about the shown part's centre, out to the radius of the original's (the tactical rectangle's half diagonal) divided by the zoom; unzoomed without a render scale it changes nothing (the original's whole surface)."
+   "old": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C->Lock(Point2D(0, 0));\n",
+   "new": "\tunsigned short const * source = (unsigned short const *)DAT_00A9FA9C->Lock(Point2D(0, 0));\n\tYr_Chrono_Swirl_Area(&dest, &source, &width, &height, &dest_pad, source_stride);   /* NATIVE (lane P96) */\n",
+   "why": "Native addition (lane P96, Map zoom, Zoom gestures and Game interface size; not original behaviour): the chrono screen effect (TAction_SET_CHRONO_SCREEN_EFFECT 0x006E2F90, the time warp Allied 1's trigger plays after its first objective) swirls the compositing surface about its centre (FUN_0053BBA0 0x0053BBA0, FUN_0053C0A0 0x0053C0A0). With the zoom or the render scale the surface is larger than what the host shows (the view at its top left), so the swirl's centre lay at the shown part's bottom right (the user's Duo report, 2026-12-03). Yr_Chrono_Swirl_Area (glue/yr_map_zoom.cpp) makes the swirl over the view (TacticalRect: the rest of the surface is never shown) about the shown part's centre, out to the radius of the original's (the tactical rectangle's half diagonal) divided by the zoom; unzoomed without a render scale it changes nothing (the original's whole surface). P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ion.cpp",
@@ -1892,15 +1632,15 @@
   },
   {
    "file": "src/options.cpp",
-   "old": "\tAllowHiResModes = INI_RA2MD.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n",
-   "new": "\tAllowHiResModes = INI_RA2MD.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n\tAllowHiResModes = true;   /* NATIVE (lane P100): every mode the port lists, for the session */\n",
-   "why": "Native addition (lane P100, codex1's real-PC check of 0.1.1, 2026-12-03; not original behaviour): the Options dialog's Set Game Resolution lists modes wider than 1024 or taller than 768 only with RA2MD.INI's [Video] AllowHiResModes (the Options dialog's mode list in mainopt.cpp, as the original). On Windows (and the Mac with widescreen off) the port's driver offers 12 modes (lane P99: the usual 16:9 and 16:10 ones) but only 640x480, 800x600 and 1024x768 reached the list unless the player's INI set the key. Set for the session after the settings are read, on every platform; Save_Settings never writes the key, so the player's INI is untouched."
+   "old": "\tAllowHiResModes = RA2MDINI.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n",
+   "new": "\tAllowHiResModes = RA2MDINI.Get_Bool(\"Video\", \"AllowHiResModes\", AllowHiResModes);\n\tAllowHiResModes = true;   /* NATIVE (lane P100): every mode the port lists, for the session */\n",
+   "why": "Native addition (lane P100, codex1's real-PC check of 0.1.1, 2026-12-03; not original behaviour): the Options dialog's Set Game Resolution lists modes wider than 1024 or taller than 768 only with RA2MD.INI's [Video] AllowHiResModes (the Options dialog's mode list in mainopt.cpp, as the original). On Windows (and the Mac with widescreen off) the port's driver offers 12 modes (lane P99: the usual 16:9 and 16:10 ones) but only 640x480, 800x600 and 1024x768 reached the list unless the player's INI set the key. Set for the session after the settings are read, on every platform; Save_Settings never writes the key, so the player's INI is untouched. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/ownrdraw.cpp",
-   "old": "\t\t\tRECT update_rect;\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);\n\t\t\t\tint index = 0;",
-   "new": "\t\t\tRECT update_rect;\n\t\t\t/* NATIVE (lane P103): the port keeps no update regions (its GetUpdateRect answers none), and every\n\t\t\t   WM_PAINT it sends repaints the whole window: with no region the client area is the region. */\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE) || GetClientRect(window, &update_rect)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);\n\t\t\t\tint index = 0;",
-   "why": "PR #8 (aquasock; the owner's report, 2026-12-09: Options' Movies list in Yuri's Revenge was empty, while Red Alert 2's shows 'Intro Movie'): OwnerDraw::ListBoxHandler (0x00618D40) draws its rows only inside if (GetUpdateRect(window, &update_rect, FALSE)), which begins its WM_PAINT. The port keeps no update regions and repaints a window whole on every WM_PAINT it sends, so GetUpdateRect (port/src/user32.cpp) answers 0 and the row loop never ran: Fill_Movie_List added its rows (OD_ADDSTRINGW 0x4CD, LB_SETITEMDATA 0x19A, count 3 from the installation's own MovieUnlockableInfo tables) and the paint drew the bevel and the dimmed backing over nothing. Every YR owner-draw list box is affected, not only the movie list. The same port behaviour row exists for RA2's List_Proc (ra2/fixups.json, lane P12); with no region reported the client rectangle is taken as the region. Port behaviour, not the original's own text: Windows always hands a WM_PAINT a non-empty update region for a control the game invalidated."
+   "old": "\t\t\tRECT update_rect;\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);\n",
+   "new": "\t\t\tRECT update_rect;\n\t\t\t/* NATIVE (lane P103): the port keeps no update regions (its GetUpdateRect answers none), and every\n\t\t\t   WM_PAINT it sends repaints the whole window: with no region the client area is the region. */\n\t\t\tif (GetUpdateRect(window, &update_rect, FALSE) || GetClientRect(window, &update_rect)) {\n\t\t\t\tint count = SendMessage(window, LB_GETCOUNT, 0, 0);\n",
+   "why": "PR #8 (aquasock; the owner's report, 2026-12-09: Options' Movies list in Yuri's Revenge was empty, while Red Alert 2's shows 'Intro Movie'): OwnerDraw::ListBoxHandler (0x00618D40) draws its rows only inside if (GetUpdateRect(window, &update_rect, FALSE)), which begins its WM_PAINT. The port keeps no update regions and repaints a window whole on every WM_PAINT it sends, so GetUpdateRect (port/src/user32.cpp) answers 0 and the row loop never ran: Fill_Movie_List added its rows (OD_ADDSTRINGW 0x4CD, LB_SETITEMDATA 0x19A, count 3 from the installation's own MovieUnlockableInfo tables) and the paint drew the bevel and the dimmed backing over nothing. Every YR owner-draw list box is affected, not only the movie list. The same port behaviour row exists for RA2's List_Proc (ra2/fixups.json, lane P12); with no region reported the client rectangle is taken as the region. Port behaviour, not the original's own text: Windows always hands a WM_PAINT a non-empty update region for a control the game invalidated. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "*",
@@ -1928,34 +1668,28 @@
    "why": "PR #8, as above: the list's item data is the MovieUnlockableInfo * that Fill_Movie_List stored (LB_SETITEMDATA 0x19A), so the row the player picked reaches the dialog's caller whole."
   },
   {
-   "file": "src/radar.cpp",
-   "old": "\tDAT_00B04A20.X = RadOffX;\n\tDAT_00B04A20.Y = RadIHeight;\n\tDAT_00B04A20.Width = RadPWidth;\n\tDAT_00B04A30 = 223;",
-   "new": "\t/* NATIVE (the minimap that took no click, 2026-12-09): the original's four stores land on\n\t   RadarClass::RadarButton itself. RTacticalClass is at 0x00B04A10, its X at +0x0C (written by\n\t   Init_For_House), and Y, Width, Height at +0x10, +0x14, +0x18 with Flags at +0x20; the stores\n\t   here are 0x00B04A20, 0x00B04A24, 0x00B04A28 (Y = RadOffX, Width = RadIHeight, Height =\n\t   RadPWidth) and 0x00B04A30 (Flags = 0xDF). The decompiler read that memory as two unrelated\n\t   globals, a Rect and an int, so this tree assigned a Rect nothing reads and left the gadget\n\t   no size at all. Extract_Gadget_At (gadget.cpp) builds a Rect from X, Y, Width and Height and\n\t   tests Is_Point_Within, and a zero-area rectangle holds no point, so no press, release or\n\t   hover on the radar ever reached RTacticalClass::Action: the minimap was inert (no click to\n\t   recentre the view, no right-click order). The values are the original's own; the flags are\n\t   LEFTPRESS|LEFTHELD|LEFTRELEASE|LEFTUP|RIGHTPRESS|RIGHTRELEASE|RIGHTUP, as Red Alert 2's\n\t   RadarClass::One_Time sets them. X is left to Reposition_Sidebar, which sets it already with\n\t   the widescreen sidebar's offset (see Yr_Sidebar_X); setting it here as well would drop that\n\t   offset. */\n\tRadarButton.Y = RadOffX;\n\tRadarButton.Width = RadIHeight;\n\tRadarButton.Height = RadPWidth;\n\tRadarButton.Set_Flags(0xDF);",
-   "why": "The YR minimap takes no click: the radar's click gadget is added to the button list with a zero-width, zero-height rectangle, so Extract_Gadget_At never selects it and RTacticalClass::Action never runs -- verified in the owner's gamemd.exe 1.001, where the same stores write RadarButton's Y, Width, Height and Flags directly and the decompiler split them into a phantom Rect (DAT_00B04A20) and int (DAT_00B04A30) that nothing reads. Restores the original's gadget geometry and flags. Red Alert 2's rebuild tree sets the same fields by name (src/radar.cpp One_Time), which is why its minimap works."
+   "file": "src/dsurface.cpp",
+   "old": "void * DSurface::Lock(Point2D point) const\n{\n",
+   "new": "extern HANDLE DAT_00B78168;   /* the mouse thread's MouseMutex (wwmous.cpp) */\n// NATIVE (RA2's lane C23, carried over for issue 16): a primary surface's Lock/Unlock bookkeeping runs under the mouse mutex.\nstruct YR_Primary_Lock_Guard {\n\tHANDLE mutex;\n\texplicit YR_Primary_Lock_Guard(bool primary) : mutex(primary ? DAT_00B78168 : NULL) {\n\t\tif (mutex != NULL && WaitForSingleObject(mutex, INFINITE) != WAIT_OBJECT_0) mutex = NULL;\n\t}\n\t~YR_Primary_Lock_Guard() { if (mutex != NULL) ReleaseMutex(mutex); }\n};\nstatic const bool YR_Primary_Lock_On = getenv(\"RA2_NATIVE_TEST_NO_SURFACE_LOCK\") == NULL;   /* off: the A/B test */\n// Test scaffolding (issue 16): the screen surface's lock count, which should be 0 between frames.\nstruct YR_Lock_Peek : DSurface { static int Of(XSurface const * s) { return s->*(&YR_Lock_Peek::LockCount); } };\nextern Surface * VisibleSurface;\nextern \"C\" int yr_primary_lock_count(void) { return VisibleSurface != NULL ? YR_Lock_Peek::Of((XSurface const *)VisibleSurface) : -1; }\n\nvoid * DSurface::Lock(Point2D point) const\n{\n\tYR_Primary_Lock_Guard guard(IsPrimary && YR_Primary_Lock_On);   /* native (issue 16) */\n",
+   "why": "Issue 16 (a Mac crash in WWMouseClass::Save_Background's blit with the cursor moving, and a frozen picture): Red Alert 2's lane C23 rows, never carried over to Yuri's Revenge. The mouse thread locks and blits the primary surface while the main thread locks it for its own copies; LockCount and LockPtr are plain fields, so one thread can take LockPtr just as the other's last Unlock sets it to null (the crash), or a lost LockCount decrement leaves the primary locked for good and nothing is presented again (the freeze). In the original DirectDraw's lock serialises the two threads. Natively a primary surface's Lock and Unlock run under the mouse mutex (recursive in the port). RA2_NATIVE_TEST_NO_SURFACE_LOCK=1 turns the guard off, for an A/B. This row: DSurface::Lock."
   },
-{
- "file": "src/dsurface.cpp",
- "old": "void * DSurface::Lock(Point2D point) const\n{\n",
- "new": "extern HANDLE DAT_00B78168;   /* the mouse thread's MouseMutex (wwmous.cpp) */\n// NATIVE (RA2's lane C23, carried over for issue 16): a primary surface's Lock/Unlock bookkeeping runs under the mouse mutex.\nstruct YR_Primary_Lock_Guard {\n\tHANDLE mutex;\n\texplicit YR_Primary_Lock_Guard(bool primary) : mutex(primary ? DAT_00B78168 : NULL) {\n\t\tif (mutex != NULL && WaitForSingleObject(mutex, INFINITE) != WAIT_OBJECT_0) mutex = NULL;\n\t}\n\t~YR_Primary_Lock_Guard() { if (mutex != NULL) ReleaseMutex(mutex); }\n};\nstatic const bool YR_Primary_Lock_On = getenv(\"RA2_NATIVE_TEST_NO_SURFACE_LOCK\") == NULL;   /* off: the A/B test */\n// Test scaffolding (issue 16): the screen surface's lock count, which should be 0 between frames.\nstruct YR_Lock_Peek : DSurface { static int Of(XSurface const * s) { return s->*(&YR_Lock_Peek::LockCount); } };\nextern Surface * VisibleSurface;\nextern \"C\" int yr_primary_lock_count(void) { return VisibleSurface != NULL ? YR_Lock_Peek::Of((XSurface const *)VisibleSurface) : -1; }\n\nvoid * DSurface::Lock(Point2D point) const\n{\n\tYR_Primary_Lock_Guard guard(IsPrimary && YR_Primary_Lock_On);   /* native (issue 16) */\n",
- "why": "Issue 16 (a Mac crash in WWMouseClass::Save_Background's blit with the cursor moving, and a frozen picture): Red Alert 2's lane C23 rows, never carried over to Yuri's Revenge. The mouse thread locks and blits the primary surface while the main thread locks it for its own copies; LockCount and LockPtr are plain fields, so one thread can take LockPtr just as the other's last Unlock sets it to null (the crash), or a lost LockCount decrement leaves the primary locked for good and nothing is presented again (the freeze). In the original DirectDraw's lock serialises the two threads. Natively a primary surface's Lock and Unlock run under the mouse mutex (recursive in the port). RA2_NATIVE_TEST_NO_SURFACE_LOCK=1 turns the guard off, for an A/B. This row: DSurface::Lock."
-},
-{
- "file": "src/dsurface.cpp",
- "old": "bool DSurface::Unlock(void) const\n{\n",
- "new": "bool DSurface::Unlock(void) const\n{\n\tYR_Primary_Lock_Guard guard(IsPrimary && YR_Primary_Lock_On);   /* native (issue 16) */\n",
- "why": "Issue 16: as DSurface::Lock, DSurface::Unlock under the mouse mutex for a primary surface."
-},
-{
- "file": "src/wwmous.cpp",
- "old": "extern MouseThreadInfo DAT_00B78138;\n",
- "new": "extern MouseThreadInfo DAT_00B78138;\n// Test scaffolding (issue 16; RA2's link/app_hooks.cpp twin): RA2_NATIVE_TEST_CURSOR_JITTER asks for the mouse thread's\n// turns every millisecond instead of every 16 (port/src/user32.cpp calls this; its weak default does nothing).\nextern \"C\" void ra2_native_test_mouse_delay(int ms) { DAT_00B78138.Delay = ms; }\n",
- "why": "Issue 16's stress test: RA2_NATIVE_TEST_CURSOR_JITTER's fast mouse thread reached Red Alert 2 only (its app hooks define ra2_native_test_mouse_delay); Yuri's Revenge's mouse thread kept its 16 ms turns, which makes the surface-lock race far rarer in a test. Test runs only: nothing calls it without the switch."
-},
   {
-   "file": "src/lcwstraw.cpp",
+   "file": "src/dsurface.cpp",
+   "old": "bool DSurface::Unlock(void) const\n{\n",
+   "new": "bool DSurface::Unlock(void) const\n{\n\tYR_Primary_Lock_Guard guard(IsPrimary && YR_Primary_Lock_On);   /* native (issue 16) */\n",
+   "why": "Issue 16: as DSurface::Lock, DSurface::Unlock under the mouse mutex for a primary surface."
+  },
+  {
+   "file": "src/wwmous.cpp",
+   "old": "MouseThreadInfo MouseThread;\n",
+   "new": "MouseThreadInfo MouseThread;\n// Test scaffolding (issue 16; RA2's link/app_hooks.cpp twin): RA2_NATIVE_TEST_CURSOR_JITTER asks for the mouse thread's\n// turns every millisecond instead of every 16 (port/src/user32.cpp calls this; its weak default does nothing).\nextern \"C\" void ra2_native_test_mouse_delay(int ms) { MouseThread.Delay = ms; }\n",
+   "why": "Issue 16's stress test: RA2_NATIVE_TEST_CURSOR_JITTER's fast mouse thread reached Red Alert 2 only (its app hooks define ra2_native_test_mouse_delay); Yuri's Revenge's mouse thread kept its 16 ms turns, which makes the surface-lock race far rarer in a test. Test runs only: nothing calls it without the switch. P113 (pin 3b739e32): re-anchored on upstream's text."
+  },
+  {
+   "file": "src/lcwuncmp.cpp",
    "old": "\t\t\t\t\tcopy_ptr = dest_ptr + 4 - ((unsigned) dest_ptr & 0x3);\n\t\t\t\t\tcount -= (copy_ptr - dest_ptr);\n\t\t\t\t\twhile (dest_ptr < copy_ptr) *dest_ptr++ = data;\n\n\t\t\t\t\tword_dest_ptr = (unsigned*) dest_ptr;\n\n\t\t\t\t\tdest_ptr += (count & 0xfffffffc);\n\n\t\t\t\t\twhile (word_dest_ptr < (unsigned*) dest_ptr) {\n\t\t\t\t\t\t*word_dest_ptr\t\t= word_data;\n\t\t\t\t\t\t*(word_dest_ptr + 1) = word_data;\n\t\t\t\t\t\tword_dest_ptr += 2;\n\t\t\t\t\t}\n\n\t\t\t\t\tcopy_ptr = dest_ptr + (count & 0x3);\n\t\t\t\t\twhile (dest_ptr < copy_ptr) *dest_ptr++ = data;\n",
    "new": "\t\t\t\t\t(void)word_dest_ptr; (void)word_data;\n\t\t\t\t\twhile (count--) *dest_ptr++ = data;\n",
-   "why": "LCW_Uncompress's fill (0xFE): the C version aligns the destination to four bytes first and takes the alignment bytes off the count unsigned, so a fill shorter than the alignment (Mental Omega's maps have them in their OverlayPack) wraps the count and writes past the buffer (the game's own is x86 assembly, rep stosb). A plain byte fill."
+   "why": "LCW_Uncompress's fill (0xFE): the C version aligns the destination to four bytes first and takes the alignment bytes off the count unsigned, so a fill shorter than the alignment (Mental Omega's maps have them in their OverlayPack) wraps the count and writes past the buffer (the game's own is x86 assembly, rep stosb). A plain byte fill. P113 (pin 3b739e32): re-anchored on upstream's text."
   },
   {
    "file": "src/lcw.cpp",
@@ -2030,22 +1764,155 @@
    "why": "StripClass::Add took a 76th item into its 75 (<= for <): the last strip's write ran past its array into the sidebar's own fields, IsSidebarActive among them, and the next item switched the sidebar on again, adding buttons already listed: the button list looped and the game hung (Mental Omega, whose tabs can fill, at about frame 3500 of an AI game). A full strip now leaves the item off, as the game meant."
   },
   {
-   "file": "src/super.cpp",
-   "old": "\tDAT_00B0C038[8] = Cell(1, 1);\n}\n",
-   "new": "\tDAT_00B0C038[8] = Cell(1, 1);\n}\n// The C runtime ran this at start-up (one of the game's _$E initialisers): the table was left all (0,0), and the\n// Iron Curtain, Chronosphere and Genetic Mutator took only the centre cell, nine times.\nstatic struct Init_006CAE00_At_Start { Init_006CAE00_At_Start() { Init_006CAE00(); } } init_006CAE00_at_start;\n",
-   "why": "The nine-cell offset table the Iron Curtain, Chronosphere and Genetic Mutator walk is filled by one of the game's start-up initialisers (GAMEMD 0x006CAE00), which nothing ran: each of those superweapons acted on the target cell nine times and not on the eight around it. Seen as a Mental Omega Iron Curtain protecting a terror drone nine times and the tank beside it not at all."
-  },
-  {
    "file": "src/astar.cpp",
-   "old": "\t\t\tif (abs_diff > FACING_E && abs_diff < FACING_W && face != FACING_COUNT) {\n\t\t\t\tCellClass * & neighbor = from_pptr[_offsets[face]];\n",
-   "new": "\t\t\tif (abs_diff > FACING_E && abs_diff < FACING_W && face != FACING_COUNT && from_pptr[_offsets[face]] != NULL) {   /* native: no cell past the map's edge */\n\t\t\t\tCellClass * & neighbor = from_pptr[_offsets[face]];\n",
-   "why": "A train (IsTrain=yes) next to the map's edge: Find_Path_Regular marks the cells behind it as visited and read each neighbour of the start cell through Map.Array without a check; past the edge the slot is null and the read faulted (address 0x32, CellID). Mental Omega's trains hit it in an autopilot skirmish (map 3, frame 4695). A missing neighbour is skipped: there is nothing there to mark."
+   "old": "\t\t\tif (abs_diff > FACING_E && abs_diff < FACING_W && face != TUNNEL) {\n\t\t\t\tCellClass * & neighbor = from_pptr[_offsets[face]];\n",
+   "new": "\t\t\tif (abs_diff > FACING_E && abs_diff < FACING_W && face != TUNNEL && from_pptr[_offsets[face]] != NULL) {   /* native: no cell past the map's edge */\n\t\t\t\tCellClass * & neighbor = from_pptr[_offsets[face]];\n",
+   "why": "A train (IsTrain=yes) next to the map's edge: Find_Path_Regular marks the cells behind it as visited and read each neighbour of the start cell through Map.Array without a check; past the edge the slot is null and the read faulted (address 0x32, CellID). Mental Omega's trains hit it in an autopilot skirmish (map 3, frame 4695). A missing neighbour is skipped: there is nothing there to mark. P113 (pin 3b739e32): re-anchored on upstream's text (FACING_COUNT spelled TUNNEL)."
   },
   {
    "file": "src/partsys.cpp",
    "old": "\t\tdelete SystemParticles[0];\n\t\tObjectsToDelete.Delete(SystemParticles[0]);\n\t\tSystemParticles.Delete(SystemParticles[0]);",
    "new": "\t\tParticleClass * particle = SystemParticles[0];   // NATIVE: one particle per pass (gamemd.exe re-read [0] after the delete)\n\t\tSystemParticles.Delete(particle);\n\t\tObjectsToDelete.Delete(particle);\n\t\tdelete particle;",
    "why": "Bug fix (original bug, gamemd.exe 0x0062E070 has it): ~ParticleSystemClass deleted SystemParticles[0], whose ~ParticleClass already takes it off this system's list (Detach_This_From_All -> ParticleSystemClass::Detach), then dropped the new SystemParticles[0] from ObjectsToDelete and the list without deleting it. Every second particle of a system destroyed while it still had particles (Clear_Scenario's Delete_All_Objects when a game is loaded or a scenario is cleared) was leaked, still in Particles with System pointing at the freed system; anything that later reaches particle->System (a mod's particle code, or the leaked particle's own deletion) reads freed memory. Now each particle is taken off the lists and deleted once, with its system still alive."
+  },
+  {
+   "file": "src/ldprgmgr.cpp",
+   "old": "\t\t\tif (entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "new": "\t\t\tif (entry != NULL && entry->Text48.length() != 0 && entry->Text44.length() != 0) {",
+   "why": "the owner's crash of 2026-12-12: any skirmish whose game mode is not plain Battle dereferences a null pointer here and dies with SIGSEGV at 0x70. LoadProgressMgr::Draw's non-campaign branch asks the co-op campaign table for the scenario (CoopCampSource_0049E4F0::FUN_0049E400, src/coopcamp.cpp) and treats the answer as an entry even when the lookup found nothing: the function leaves its out pointer alone and returns false, so `entry` is still NULL and `entry->Text48` is 0x70. The branch is entered whenever Session.MPGameMode->vt_entry_08() is true, which is MultiplayerGameMode's own default (src/multiplayer.cpp) and true for every mode but MultiplayerBattle, so a skirmish started in any other mode reads past a null entry; the campaign path returns earlier and the Battle mode skips the block, which is why plain skirmishes and campaign missions play. Skipping the block when nothing was found is what the code already does for a map that is not a co-op map (`if (found == false)` below it), so the check only removes the fault. Lane P111: that default was the tree's mislabel (the row on MultiplayerGameMode::vt_entry_04/vt_entry_08 above); with gamemd.exe's false there the branch is entered only by MPCooperative, and this check stays as a safety net for a co-op game on a map the co-op table does not list."
+  },
+  {
+   "file": "src/dsurface.cpp",
+   "old": "\t\tLockPtr = Description->lpSurface;\n\t}\n\tBASECLASS::Lock();\n",
+   "new": "\t\tLockPtr = Description->lpSurface;\n\t}\n\t/* NATIVE (lane P109): a surface with no buffer is a failed lock, never a base of null. The port's\n\t   Lock answers DDERR_SURFACELOST when the buffer is empty (port/src/ddraw_dsound.cpp), which returns\n\t   above; this catches the rest -- a stale LockPtr while LockCount is not zero, which skips the port's\n\t   Lock altogether. Null plus a pixel offset is a small non-null address and the callers accept it as\n\t   memory: the owner's mouse crash read 0xa3636, which is 174 * 3840 + 539 * 2, the cursor's own y and\n\t   x on a 1920-wide 16bpp surface added to a null base. Prep_For_Blit treats a null buffer as a failed\n\t   blit, so returning null here gives up before any pixel is read. */\n\tif (LockPtr == NULL) return(NULL);\n\tBASECLASS::Lock();\n",
+   "why": "Lane P109: DSurface::Lock turns a null surface base into a small non-null pointer by adding the pixel offset, and every caller then treats it as memory. The port's Lock already refuses to report DD_OK for an empty buffer, but that only runs when LockCount is zero; this makes the invariant hold on every lock. It changes no behaviour for a valid surface and turns the owner's crash (0xa3636 = null + the cursor's offset) into a failed blit."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tif (message == OD_GETTIPTEXT || message == WM_TIMER || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "new": "\t\tint Yr_Bug_Fixes(void);   // NATIVE: glue/yr_enhancements.cpp (the Bug fixes enhancement)\n\t\tif (message == OD_GETTIPTEXT || (message == WM_TIMER && !Yr_Bug_Fixes()) || message == OD_GETCELLTIP) {\n\t\t\tforward = FALSE;\n\t\t}",
+   "why": "The skirmish setup's bottom status line (control 0x695) stopped typing while a country combo's drop list was open: DefaultHandler (0x00610CA0) drops WM_TIMER for every window not under the open drop list (hwndarray), so the 0x695 static's 15 ms reveal timer was swallowed and the text advanced only on mouse moves over the list. WM_TIMER is no longer forced to forward = FALSE, so the typewriter's own timer reaches StaticHandler and the line finishes on its own. Found by the owner in the native build; same code and fix in the RA2 tree. Behind the Bug fixes enhancement (off by default and in the Original preset, on in the Enhanced preset): with it off the original drop stays (owner review of PR 39)."
+  },
+  {
+   "file": "src/wave.cpp",
+   "old": "unsigned int zoff = DepthBuffer->Get_Buffer_Offset(",
+   "new": "uintptr_t zoff = DepthBuffer->Get_Buffer_Offset(",
+   "why": "P64: the laser wave's draw (WaveClass::Draw_Laser, Options.DetailLevel 2) keeps the depth buffer's address (ZBuffer::Get_Buffer_Offset) in an unsigned int, as the sonic wave's did (the fixups above) and as Red Alert 2's fixup already corrects; natively the address is cut to 32 bits and the first read faults (iPad, 2026-12-18: SIGSEGV in WaveClass::Draw_Laser+0x2bc, ldrh through the truncated address, in a skirmish with a laser unit)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "int data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);",
+   "new": "intptr_t data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, index, 0);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "int data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, selected, 0);",
+   "new": "intptr_t data = SendDlgItemMessage(dialog, id, CB_GETITEMDATA, selected, 0);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "void __fastcall Select_Combo_By_Data(HWND dialog, int id, int data)",
+   "new": "void __fastcall Select_Combo_By_Data(HWND dialog, int id, intptr_t data)",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "Select_Combo_By_Data(dialog, id, (int)node);",
+   "new": "Select_Combo_By_Data(dialog, id, (intptr_t)node);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "Select_Combo_By_Data(dialog, other, (int)LobbyClosedEntry);",
+   "new": "Select_Combo_By_Data(dialog, other, (intptr_t)LobbyClosedEntry);",
+   "why": "P64: the LAN lobby's slot combos (Open, Closed, the AI levels, Observer) keep NodeNameType pointers as their item data (AddEntry, CB_SETITEMDATA); the getter FUN_005E9B20 (netdlg2.cpp declares it NodeNameType *), Slots_Need_Confirm, Save_Lobby_Options and Select_Combo_By_Data carry it in an int, cutting it to 32 bits natively; a host changing a slot then read the cut pointer (FUN_005EC9F0, wanted->Slot.SpectatorFlag): a crash on arm64. Red Alert 2's rebuild already uses intptr_t here. Found by a -Wshorten-64-to-32 scan after the Draw_Laser crash (2026-12-18)."
+  },
+  {
+   "file": "src/movies.cpp",
+   "old": "\tstrcpy(ext, \".VQA\");\n\tif (CCFileClass(buffer).Is_Available()) {",
+   "new": "\tstrcpy(ext, \".VQA\");\n\tif (sizeof(void *) > 4 && CCFileClass(buffer).Is_Available()) {   /* NATIVE (P64): the VQA player keeps pointers in 32 bits */\n\t\tfprintf(stderr, \"movie: %s skipped: VQA movies are not played natively (no .BIK of that name)\\n\", buffer);\n\t\treturn(false);\n\t}\n\tif (sizeof(void *) == 4 && CCFileClass(buffer).Is_Available()) {",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/grphmenu.cpp",
+   "old": "if (CCFileClass(vqa).Is_Available(false)) {",
+   "new": "if (sizeof(void *) == 4 && CCFileClass(vqa).Is_Available(false)) {   /* NATIVE (P64): no VQA natively; the .BIK, then the .PCX below */",
+   "why": "P64 guard: the VQA movie player (vqalib) is 32-bit throughout (VQA_Memory_Handler returns malloc as RA2_LONG, the loader keeps chunk pointers in RA2_LONG), so natively a .VQA would crash it. Movie_Find_Movie_File tries NAME.BIK first and the .VQA only without one; the stock data ships Bink only (2026-12-18 scan of its MIX files). Natively a .VQA alone is now logged and skipped (as a missing movie); the graphic menu's VQA backdrop falls through to its .BIK or .PCX. 32-bit Windows builds are unchanged."
+  },
+  {
+   "file": "src/movie.cpp",
+   "old": "Session.Messages.Add_Message(NULL, 0, ((wchar_t **)data)[5], 0, (TextPrintType)0x4046, ((int *)data)[1], false);",
+   "new": "Session.Messages.Add_Message(NULL, 0, ((SubTitle *)data)->Get_Caption(), 0, (TextPrintType)0x4046, (int)((SubTitle *)data)->Get_Display_Duration(), false);",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): Ingame_Movie_Subtitle read the SubTitle's caption as its sixth 32-bit word (gamemd.exe's offset 20); natively that is byte 40, past the 32-byte SubTitle (mCaption at 24): a wild text pointer when an in-radar campaign movie shows a subtitle (subtitlemd.txt present). Read by name, as Red Alert 2's rebuild does."
+  },
+  {
+   "file": "src/ipxmgr.cpp",
+   "old": "*(IPXAddressRaw *)((char *)LobbyChannel + 0x4c) = *(IPXAddressRaw *)address;",
+   "new": "LobbyChannel->Address = *address;   /* NATIVE (P64): by name, not gamemd.exe's offset 0x4C */",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): Set_Lobby_Address wrote the lobby channel's address at gamemd.exe's offset 0x4C; natively Address is at 88 and 76-87 hold NumSendAck/LastSeqID/LastReadID, so every LAN game start (Session::Create_Connections) overwrote those counters and never set the address. By name, as Red Alert 2's rebuild does."
+  },
+  {
+   "file": "src/radar.cpp",
+   "old": "int side = *(int *)((char *)Scen + 0x34b8);",
+   "new": "int side = Scen->PlayerSideIndex;   /* NATIVE (P64): by name, not gamemd.exe's offset 0x34B8 */",
+   "why": "P64 (found by the 2026-12-18 ABI audit: per-unit LLVM IR signatures compared across units and aliases): RadarClass::Init_For_House read the player's side at gamemd.exe's ScenarioClass offset 0x34B8; natively that is four map flags (IsNoMapSel..IsTiberiumDeathToVisceroid) and PlayerSideIndex is at 0x34C0, so the radar's height and the briefing/options button rectangles followed the map flags."
+  },
+  {
+   "file": "src/movie.cpp",
+   "old": "#include \"movie.h\"\n",
+   "new": "#include \"movie.h\"\n#include \"subtitle.h\"   /* NATIVE (P64): Ingame_Movie_Subtitle reads SubTitle by name */\n",
+   "why": "For the Ingame_Movie_Subtitle row (P64): SubTitle's Get_Caption/Get_Display_Duration."
+  },
+  {
+   "file": "src/radar.cpp",
+   "old": "#include \"always.h\"\n#include \"multiplayer.h\"\n",
+   "new": "#include \"always.h\"\n#include \"multiplayer.h\"\n#include \"scenario.h\"   /* NATIVE (P64): Init_For_House reads Scen->PlayerSideIndex by name (the file's own include is near its end) */\n",
+   "why": "For the RadarClass::Init_For_House row (P64): ScenarioClass's layout before its use."
+  },
+  {
+   "file": "hdr/lcw.h",
+   "old": "extern \"C\" {\nint __cdecl LCW_Comp(void const * source, void * dest, int length);\n}",
+   "new": "int __cdecl LCW_Comp(void const * source, void * dest, int length);   /* NATIVE (P64): C++ linkage, as yr/glue/yr_asm.cpp defines it */",
+   "why": "P64 (2026-12-18 ABI audit): lcw.h declared LCW_Comp extern \"C\" outside MSVC, but the native build defines it in C++ (yr/glue/yr_asm.cpp), so LCWPipe::Put (and LCWStraw, cell.cpp) linked to a link-closure trap (_LCW_Comp) that aborts. Reached by OverlayClass::Write_INI and MapClass::Write_Binary (Write_Scenario_INI, Debug_Map)."
+  },
+  {
+   "file": "src/scenario.cpp",
+   "old": "\t\tif (VisibleRect.Width != Options.ShellWidth && VisibleRect.Height != Options.ShellHeight) {\n",
+   "new": "\t\tif (VisibleRect.Width != Options.ShellWidth || VisibleRect.Height != Options.ShellHeight) {   /* NATIVE (lane A3) */\n",
+   "why": "Bug fix (original quirk, gamemd.exe 0x006842F0 has it): Toggle_Display_Mode going back to the menus switched to the shell's 800x600 only when both the width and the height differed (&&). The original's modes never shared a side with 800x600, but a phone plays at a width by 600 (lane A3, Android: 1200x600 on a Xiaomi Mi 9, 1376x600 at 21:9), so after a game the menus stayed at the play size with their controls laid out for 800x600 at the left and the backdrop missing. Either side differing switches back (||)."
+  },
+  {
+   "file": "src/globals.cpp",
+   "old": "\nint LParam;\n",
+   "new": "\nintptr_t LParam;   /* NATIVE: as hdr/globals.h's row */\n",
+   "why": "The definition of hdr/globals.h's LParam row (a window message's lparam kept whole natively); upstream 3b739e32 defines it in globals.cpp (lane P113)."
+  },
+  {
+   "file": "src/int.cpp",
+   "old": "bignum bignum::Remainder;",
+   "new": "template<> bignum bignum::Remainder{};",
+   "why": "ISO C++ needs template<> on the explicit specialisation of a class template's static member, and with template<> a member without initialiser is only declared, so the definition gets an empty initialiser (the default constructor, as VC6 ran); as ra2/fixups.json's BigInt::Remainder row. Upstream 3b739e32 defines it here (lane P113)."
+  },
+  {
+   "file": "*",
+   "regex": true,
+   "old": "(?<![\\w])wcsdup\\(",
+   "new": "_wcsdup(",
+   "why": "Upstream 3b739e32 spells VC6's OLDNAMES alias wcsdup (session.cpp, netshare.cpp), which VC6 links to _wcsdup; the port's C runtime has _wcsdup (lane P113)."
+  },
+  {
+   "file": "src/netshare.cpp",
+   "old": "sprintf(buffer, \"O%d%s\", DAT_008316A4, Wstring_Narrow(name.get()));",
+   "new": "sprintf(buffer, \"O%d%s\", DAT_008316A4, Wstring_Narrow(name.get()).c_str());",
+   "why": "A Wstring object passed to %s: VC6 pushed the object's bytes and the format read the first four as its value, which is the Wstring's text pointer (its first member). clang refuses a class through varargs; c_str() passes that pointer (as worlddom.cpp's row; lane P113, upstream 3b739e32's Format_Slot inlined)."
+  },
+  {
+   "file": "src/beacon.cpp",
+   "old": "extern template Rect const Intersect<int>(Rect const &, Rect const &, int *, int *);",
+   "new": "/* NATIVE: Intersect<int> instantiated here (trect.h's template); see the row's why */",
+   "why": "Upstream 3b739e32 declares Intersect<int> an explicit instantiation declaration (extern template) so VC6 calls the one instance another object holds; the native build has no explicit instantiation of it anywhere, so the declaration left beacon.cpp's two calls (BeaconClass::Draw, the radar's last-draw rectangle) a link-closure trap (the retired glue/beacon_native.inc defined the old Drawing::Intersect for them). Without it the unit instantiates trect.h's template itself: the same function (lane P113)."
   },
   {
    "file": "src/sidebar.cpp",
@@ -2065,5 +1932,5 @@
    "new": "\treturn Yr_Cameo_Rows((SidebarRect.Y - DAT_00B0B4F8 - reserved + SidebarRect.Height - 7) / 50) * 2;\n",
    "why": "Native addition (lane A3, Phone sidebar: Native touch; not original behaviour): the cameo rows the strip uses keep to the rows the host's touch panel shows (glue/yr_app_hooks.cpp Yr_Cameo_Rows, 0 from the host: the game's own count), so scrolling reaches every cameo with fewer rows shown. Only the sidebar's interface: no game state."
   }
-]
+ ]
 }

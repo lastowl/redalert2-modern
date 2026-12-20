@@ -7,9 +7,6 @@
 #include "geometry.h"
 #include "_script.h"
 #include "vector.h"
-#include "stimer.h"
-#include "mstimer.h"
-#include "timer.h"
 
 // SYNTHETIC: GAMEMD 0x0040E580 SYMBOL
 // _$E2
@@ -47,7 +44,6 @@ DynamicVectorClass<ScriptClass *> Scripts;
 
 // TEMPLATE: GAMEMD 0x0040E7F0
 // ?Clear@?$DynamicVectorClass@PAVScriptClass@@@@UAEXXZ
-template class DynamicVectorClass<ScriptClass *>;
 
 // TEMPLATE: GAMEMD 0x0040E820
 // ?ID@?$DynamicVectorClass@PAVScriptClass@@@@UAEHPBQAVScriptClass@@@Z
@@ -72,21 +68,3 @@ template class DynamicVectorClass<ScriptClass *>;
 // ??_G?$VectorClass@PAVScriptClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x0040EB00
 // ??_G?$DynamicVectorClass@PAVScriptClass@@@@UAEPAXI@Z
-
-// SYNTHETIC: GAMEMD 0x0040EB50 SYMBOL
-// _$E48
-// SYNTHETIC: GAMEMD 0x0040EB80 SYMBOL
-// _$E46
-CDTimerClass<SystemTimerClass> FrameTimer;
-
-// SYNTHETIC: GAMEMD 0x0040EB90 SYMBOL
-// _$E53
-// SYNTHETIC: GAMEMD 0x0040EBC0 SYMBOL
-// _$E51
-CDTimerClass<MillisecondSystemTimerClass> NetFrameTimer;
-
-// SYNTHETIC: GAMEMD 0x0040EBD0 SYMBOL
-// _$E58
-// SYNTHETIC: GAMEMD 0x0040EC00 SYMBOL
-// _$E56
-CDTimerClass<SystemTimerClass> DAT_00887338;

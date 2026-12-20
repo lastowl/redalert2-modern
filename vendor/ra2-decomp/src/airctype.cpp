@@ -5,9 +5,9 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "_mixfile.h"
 #include "geometry.h"
 #include "airctype.h"
-#include "_mixfile.h"
 #include "_rules.h"
 #include "aircraft.h"
 #include "findmake.h"
@@ -50,10 +50,7 @@
 // SYNTHETIC: GAMEMD 0x0041C870 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0041C890 SYMBOL
-// _$E41
-
-extern char DAT_00889F64[];
-
+// _$E52
 #include "filesystem.h"
 
 void const * AircraftTypeClass::LRotorData = NULL;
@@ -149,8 +146,7 @@ Cell const * AircraftTypeClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x0041CBD0 SYMBOL
-// _$E79
-
+// _$E75
 // FUNCTION: GAMEMD 0x0041CBE0
 bool AircraftTypeClass::Create_And_Place(Cell const &, HouseClass *) const
 {
@@ -175,12 +171,7 @@ bool AircraftTypeClass::Read_INI(CCINIClass & ini)
 		IsCarryall = ini.Get_Bool(Name(), "Carryall", IsCarryall);
 		IsRotorEquipped = ArtINI.Get_Bool(Graphic_Name(), "Rotors", IsRotorEquipped);
 		IsRotorCustom = ArtINI.Get_Bool(Graphic_Name(), "CustomRotor", IsRotorCustom);
-		char buffer[128];
-		AnimTypeClass * trailer = Trailer;
-		if (ArtINI.Get_String(Graphic_Name(), "Trailer", DAT_00889F64, buffer, sizeof(buffer))) {
-			trailer = AnimTypeClass::Find_Or_Make(buffer);
-		}
-		Trailer = trailer;
+		Trailer = TGet_Class(ArtINI, Graphic_Name(), "Trailer", Trailer);
 		SpawnDelay = ArtINI.Get_Int(Graphic_Name(), "SpawnDelay", SpawnDelay);
 		IsFlyBy = ini.Get_Bool(Name(), "FlyBy", IsFlyBy);
 		IsFlyBack = ini.Get_Bool(Name(), "FlyBack", IsFlyBack);
@@ -253,10 +244,7 @@ AircraftTypeClass * AircraftTypeClass::Find_Or_Make(char const * name)
 // AircraftTypeClass::Fetch_RTTI
 
 // FUNCTION: GAMEMD 0x0041CFC0
-int AircraftTypeClass::Fetch_Object_Size(void) const
-{
-	return(sizeof(AircraftTypeClass));
-}
+// AircraftTypeClass::Fetch_Object_Size
 
 // FUNCTION: GAMEMD 0x0041CFD0
 // AircraftTypeClass::Fetch_Heap_ID

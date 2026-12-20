@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "teamtype.h"
 #include "_rules.h"
@@ -15,7 +16,6 @@
 #include "ddist.h"
 #include "findmake.h"
 #include "foot.h"
-#include "globals.h"
 #include "house.h"
 #include "notify.h"
 #include "houstype.h"
@@ -60,8 +60,7 @@
 // SYNTHETIC: GAMEMD 0x006F0640 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006F0660 SYMBOL
-// _$E59
-
+// _$E52
 // FUNCTION: GAMEMD 0x006F0680
 int _ahtoi(const char *string)
 {
@@ -131,7 +130,7 @@ TeamTypeClass::TeamTypeClass(char const * name) :
 	TeamTypes.Add(this);
 
 	HeapID = TeamTypes.ID(this);
-	PointerExpiredNotification::NotifyInvalidType.Add(this);
+	AbstractTypePtrTracker.Add(this);
 }
 
 // FUNCTION: GAMEMD 0x006F08F0
@@ -139,10 +138,10 @@ TeamTypeClass::~TeamTypeClass(void)
 {
 	Detach_This_From_All(this, true);
 	TeamTypes.Delete(this);
-	PointerExpiredNotification::NotifyInvalidType.Delete(this);
+	AbstractTypePtrTracker.Delete(this);
 }
 
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 bool FUN_00510F60(int index);
 HouseClass * FUN_00510ED0(int index);
 int __fastcall Find_Compatible_Passability_Row(int zone, int other);
@@ -150,7 +149,7 @@ int __fastcall Find_Compatible_Passability_Row(int zone, int other);
 // FUNCTION: GAMEMD 0x006F09C0
 TeamClass * TeamTypeClass::Create_One_Of(HouseClass * house) const
 {
-	FUN_004068E0("Create_One_Of...\n");
+	DebugString("Create_One_Of...\n");
 	if (house == NULL) {
 		house = House;
 		if (house == NULL) {
@@ -163,7 +162,7 @@ TeamClass * TeamTypeClass::Create_One_Of(HouseClass * house) const
 		((Session.Type == GAME_NORMAL && Number < MaxAllowed) ||
 		 (Session.Type != GAME_NORMAL && house->Owned_Team_Count(this) < MaxAllowed))) {
 
-		FUN_004068E0("Creating a new team named '%s'.\n", (char const *)GivenName);
+		DebugString("Creating a new team named '%s'.\n", (char const *)GivenName);
 		return(new TeamClass(this, house));
 	}
 	return(NULL);
@@ -341,7 +340,7 @@ bool TeamTypeClass::Read_INI(CCINIClass & ini)
 			idxHouse = house;
 			House = NULL;
 		} else if (house != HOUSE_NONE) {
-			House = House_From_HousesType(house);
+			House = HouseClass::FindByCountryIndex(house);
 			idxHouse = -1;
 		}
 
@@ -731,7 +730,6 @@ typedef DiscreteDistributionClass<AITriggerTypeClass>::DIST_OBJ TRIGGER_DIST_OBJ
 
 // TEMPLATE: GAMEMD 0x006F21B0
 // ?Clear@?$DynamicVectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAEXXZ
-template class DynamicVectorClass<TRIGGER_DIST_OBJ>;
 
 // TEMPLATE: GAMEMD 0x006F21F0
 // ?ID@?$DynamicVectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAEHPBV?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@Z
@@ -740,7 +738,6 @@ template class DynamicVectorClass<TRIGGER_DIST_OBJ>;
 
 // TEMPLATE: GAMEMD 0x006F2230
 // ??0?$DynamicVectorClass@PBVTeamTypeClass@@@@QAE@IPBQBVTeamTypeClass@@@Z
-template class DynamicVectorClass<TeamTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x006F2290
 // ??8?$VectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UBE_NABV0@@Z
@@ -748,7 +745,6 @@ template class DynamicVectorClass<TeamTypeClass const *>;
 // ?Resize@?$VectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAE_NHPBV?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@Z
 // TEMPLATE: GAMEMD 0x006F2400
 // ?Clear@?$VectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAEXXZ
-template class VectorClass<TRIGGER_DIST_OBJ>;
 
 // TEMPLATE: GAMEMD 0x006F2440
 // ?ID@?$VectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAEHABV?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@Z
@@ -771,6 +767,5 @@ template class VectorClass<TRIGGER_DIST_OBJ>;
 // ??_G?$DynamicVectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@UAEPAXI@Z
 // TEMPLATE: GAMEMD 0x006F2780
 // ??4?$VectorClass@PBVTeamTypeClass@@@@QAEAAV0@ABV0@@Z
-template class VectorClass<TeamTypeClass const *>;
 // TEMPLATE: GAMEMD 0x006F27F0
 // ??0?$VectorClass@V?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@@QAE@HPBV?$DistributionObject@PAVAITriggerTypeClass@@@?$DiscreteDistributionClass@VAITriggerTypeClass@@@@@Z

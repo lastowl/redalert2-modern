@@ -4,15 +4,15 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 #pragma once
 
+class CCINIClass;
+class OverlayTypeClass;
+
 #include "isun.h"
 #include "object.h"
 #include "vector.h"
 
 #include "overlay.hh"
 #include "tiberium.hh"
-
-class CCINIClass;
-class OverlayTypeClass;
 
 class OverlayClass : public ObjectClass
 {
@@ -30,7 +30,7 @@ class OverlayClass : public ObjectClass
 
 		virtual int Fetch_Object_Size(void) const override {return(sizeof(*this));}
 
-		virtual HRESULT STDMETHODCALLTYPE GetClassID(CLSID * retval) override;
+		virtual HRESULT STDMETHODCALLTYPE GetClassID(CLSID * retval) override {if (retval == NULL) return(E_POINTER);*retval = CLSID_OverlayClass;return(S_OK);}
 		virtual HRESULT STDMETHODCALLTYPE Load(IStream * stream) override;
 		virtual HRESULT STDMETHODCALLTYPE Save(IStream * stream, BOOL cleardirty) override;
 

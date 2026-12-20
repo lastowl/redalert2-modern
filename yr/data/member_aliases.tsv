@@ -2,40 +2,7 @@
 # global object a YR unit defines; yr_units.py makes each name an alias of owner + the member's native
 # offset (offset_arm64 on the Mac and iPhone, offset_win64 on Windows). Names and offsets only.
 symbol	name	address	owner_symbol	owner	unit	offset32	offset_arm64	offset_win64	member	kind
-_DAT_00A8ECC8	DAT_00A8ECC8	0x00A8ECC8	_CurrentObject	CurrentObject	globals.cpp	16	24	24	ActiveCount	exact
 _DAT_00A8022C	DAT_00A8022C	0x00A8022C	_Houses	Houses	globals.cpp	4	8	8	base:VectorClass<HouseClass*>.Vector	exact
 _DAT_00A80238	DAT_00A80238	0x00A80238	_Houses	Houses	globals.cpp	16	24	24	ActiveCount	exact
-_DAT_00B45B5C	DAT_00B45B5C	0x00B45B5C	_IngameVQ	IngameVQ	vqa.cpp	4	8	8	base:VectorClass<MovieHandle*>.Vector	exact
-_DAT_00B45B68	DAT_00B45B68	0x00B45B68	_IngameVQ	IngameVQ	vqa.cpp	16	24	24	ActiveCount	exact
-_DAT_00880978	DAT_00880978	0x00880978	_Map	Map	_map.cpp	4496	4672	4672	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.CurrentBuildingCopy	exact
-_DAT_00880980	DAT_00880980	0x00880980	_Map	Map	_map.cpp	4504	4688	4688	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.CurrentBuildingOwnerArrayIndexCopy	exact
-_DAT_00880994	DAT_00880994	0x00880994	_Map	Map	_map.cpp	4524	4720	4720	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.PendingHouse	exact
-_DAT_0088099A	DAT_0088099A	0x0088099A	_Map	Map	_map.cpp	4530	4726	4726	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsPowerMode	exact
-_DAT_0088099B	DAT_0088099B	0x0088099B	_Map	Map	_map.cpp	4531	4727	4727	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsWaypointMode	exact
-_DAT_0088099C	DAT_0088099C	0x0088099C	_Map	Map	_map.cpp	4532	4728	4728	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.PlaceBeaconMode	exact
-_CurrentSWType	CurrentSWType	0x008809A0	_Map	Map	_map.cpp	4536	4732	4732	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.base:DisplayClass.IsTargettingMode	exact
-_DAT_008809D8	DAT_008809D8	0x008809D8	_Map	Map	_map.cpp	4592	4792	4792	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.RadHeight	exact
-_DAT_008809DC	DAT_008809DC	0x008809DC	_Map	Map	_map.cpp	4596	4796	4796	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.RadOffX	exact
-_DAT_008809F4	DAT_008809F4	0x008809F4	_Map	Map	_map.cpp	4620	4820	4820	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.LastDrawRect	object
-_DAT_00880A04	DAT_00880A04	0x00880A04	_Map	Map	_map.cpp	4636	4840	4840	base:ScrollClass.base:TabClass.base:SidebarClass.base:PowerClass.base:RadarClass.RadarSurface	exact
-_DAT_00884B8C	DAT_00884B8C	0x00884B8C	_Map	Map	_map.cpp	21412	25448	25448	base:ScrollClass.base:TabClass.base:SidebarClass.IsCameoText	exact
-_DAT_00884B8D	DAT_00884B8D	0x00884B8D	_Map	Map	_map.cpp	21413	25449	25449	base:ScrollClass.base:TabClass.base:SidebarClass.IsSidebarActive	exact
-_DAT_00884B8E	DAT_00884B8E	0x00884B8E	_Map	Map	_map.cpp	21414	25450	25450	base:ScrollClass.base:TabClass.base:SidebarClass.IsToRedraw	exact
-_DAT_00884CF8	DAT_00884CF8	0x00884CF8	_Map	Map	_map.cpp	21776	25876	25876	base:ScrollClass.base:TabClass.base:SidebarClass.DiplomacyNumHouses	exact
-_DAT_00884D2C	DAT_00884D2C	0x00884D2C	_Map	Map	_map.cpp	21828	25936	25936	base:ScrollClass.base:TabClass.ThumbActive	exact
-_DAT_00884D2E	DAT_00884D2E	0x00884D2E	_Map	Map	_map.cpp	21830	25938	25938	base:ScrollClass.base:TabClass.unknown_byte_5546	exact
-_DAT_00884D34	DAT_00884D34	0x00884D34	_Map	Map	_map.cpp	21836	25944	25944	base:ScrollClass.IsCoastScrollAllowed	exact
-_DAT_00884D44	DAT_00884D44	0x00884D44	_Map	Map	_map.cpp	21852	25959	25959	IsSmall	exact
-_DAT_00B04964	DAT_00B04964	0x00B04964	__ZN12RadarStatics12DAT_00B04910E	RadarStatics::DAT_00B04910	radar.cpp	84	112	112	IsDrawn	exact
-_DAT_00B049CC	DAT_00B049CC	0x00B049CC	__ZN12RadarStatics12DAT_00B04978E	RadarStatics::DAT_00B04978	radar.cpp	84	112	112	IsDrawn	exact
-_DAT_00ABE260	DAT_00ABE260	0x00ABE260	_RandomMapGen	RandomMapGen	mapgen.cpp	648	800	800	RMGVegetationMinimums.base:DynamicVectorClass<int>.base:VectorClass<int>.Vector	exact
-_DAT_00ABE27C	DAT_00ABE27C	0x00ABE27C	_RandomMapGen	RandomMapGen	mapgen.cpp	676	840	840	RMGVegetationMaximums.base:DynamicVectorClass<int>.base:VectorClass<int>.Vector	exact
-__ZN20GameModeOptionsClass8InstanceE	GameModeOptionsClass::Instance	0x00A8B250	_Session	Session	globals.cpp	24	32	32	Options.MPModeIndex	exact
-__ZN8Unsorted9SWAllowedE	Unsorted::SWAllowed	0x00A8B263	_Session	Session	globals.cpp	43	51	51	Options.SWAllowed	exact
-__ZN4Game11PlayerColorE	Game::PlayerColor	0x00A8B394	_Session	Session	globals.cpp	348	356	356	PrefColor	exact
 __ZN8Unsorted14MuteSWLaunchesE	Unsorted::MuteSWLaunches	0x00A8B538	_Session	Session	globals.cpp	768	776	776	MultiplayerObserver	exact
 __ZN4Game13RecordingFlagE	Game::RecordingFlag	0x00A8D5F8	_Session	Session	globals.cpp	9152	9208	9208	Record	exact (bit-field byte)
-_DAT_00B0E844	DAT_00B0E844	0x00B0E844	_TargetTracker	TargetTracker	target.cpp	4	8	8	IndexCount	exact
-_DAT_00B0E84C	DAT_00B0E84C	0x00B0E84C	_TargetTracker	TargetTracker	target.cpp	12	16	16	IsSorted	exact
-_DAT_00B0E850	DAT_00B0E850	0x00B0E850	_TargetTracker	TargetTracker	target.cpp	16	24	24	Archive	exact
-_DAT_00B1D4B0	DAT_00B1D4B0	0x00B1D4B0	_VoxArray	VoxArray	vox.cpp	16	24	24	ActiveCount	exact

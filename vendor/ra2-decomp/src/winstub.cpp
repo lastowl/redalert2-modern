@@ -4,6 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include <windows.h>
+#include <imm.h>
+#include "ftimer.h"
 #include "winstub.h"
 #include "_keyboar.h"
 #include "_map.h"
@@ -39,71 +42,75 @@
 #include <math.h>
 #include "geometry.h"
 
+HINSTANCE ProgramInstance;
+
+HWND MainWindow;
+
 // SYNTHETIC: GAMEMD 0x007771B0 SYMBOL
 // _$E2
 
 // SYNTHETIC: GAMEMD 0x007771D0 SYMBOL
-// _$E67
+// _$E9
 // SYNTHETIC: GAMEMD 0x00777200 SYMBOL
-// _$E70
+// _$E12
 // SYNTHETIC: GAMEMD 0x00777220 SYMBOL
-// _$E73
+// _$E15
 // SYNTHETIC: GAMEMD 0x00777240 SYMBOL
-// _$E76
+// _$E18
 // SYNTHETIC: GAMEMD 0x00777260 SYMBOL
-// _$E79
+// _$E21
 // SYNTHETIC: GAMEMD 0x00777280 SYMBOL
-// _$E82
+// _$E24
 // SYNTHETIC: GAMEMD 0x007772A0 SYMBOL
-// _$E85
+// _$E27
 // SYNTHETIC: GAMEMD 0x007772E0 SYMBOL
-// _$E88
+// _$E30
 // SYNTHETIC: GAMEMD 0x00777310 SYMBOL
-// _$E91
+// _$E33
 // SYNTHETIC: GAMEMD 0x00777340 SYMBOL
-// _$E94
+// _$E36
 // SYNTHETIC: GAMEMD 0x00777370 SYMBOL
-// _$E97
+// _$E39
 // SYNTHETIC: GAMEMD 0x00777380 SYMBOL
-// _$E100
+// _$E42
 
-namespace Game { extern void * hIMC; }
-namespace Unsorted { extern bool ScenarioStarted; extern int CurrentFrame; extern bool ArmageddonMode; }
+namespace Game { HIMC hIMC; }
 
-void __cdecl FUN_004068E0(char const * format, ...);
-void __fastcall FUN_005BF500(bool state);
+void __cdecl DebugString(char const * format, ...);
+void __fastcall Pause_Ingame_Movie(bool state);
 void Audio_Focus_Lose(void);
 void Audio_Focus_Regain(void);
 
-extern WWMouseClass * DAT_00887640;
-extern bool DAT_00B73560;
+extern Mouse * MouseCursor;
+bool DAT_00B73560;
+int DAT_00849E68 = 1;
+ThemeType OldTheme = THEME_NONE;
 
 // SYNTHETIC: GAMEMD 0x007773A0 SYMBOL
-// _$E103
+// _$E45
 
 // FUNCTION: GAMEMD 0x007773C0
 void Focus_Loss(void)
 {
-	FUN_004068E0("Focus_Loss()\n");
-	FUN_005BF500(true);
+	DebugString("Focus_Loss()\n");
+	Pause_Ingame_Movie(true);
 	Audio_Focus_Lose();
-	if (DAT_00887640) {
-		DAT_00B73560 = DAT_00887640->Is_Captured();
-		FUN_004068E0("Focus_Loss(): _MouseCaptured = %s\n", DAT_00B73560 ? "true" : "false");
-		DAT_00887640->Release_Mouse();
+	if (MouseCursor) {
+		DAT_00B73560 = MouseCursor->Is_Captured();
+		DebugString("Focus_Loss(): _MouseCaptured = %s\n", DAT_00B73560 ? "true" : "false");
+		MouseCursor->Release_Mouse();
 	}
 }
 
-HWND FUN_00775B10(void);
 
 // FUNCTION: GAMEMD 0x00777420
 void Focus_Restore(void)
 {
-	FUN_004068E0("Focus_Restore()\n");
+	DebugString("Focus_Restore()\n");
 	Audio_Focus_Regain();
-	FUN_004068E0("Focus_Restore(): _MouseCaptured = %s\n", DAT_00B73560 ? "true" : "false");
-	if (DAT_00887640 && DAT_00B73560 == true && !Unsorted::ArmageddonMode) {
-		DAT_00887640->Capture_Mouse();
+	DebugString("Focus_Restore(): _MouseCaptured = %s\n", DAT_00B73560 ? "true" : "false");
+	if (MouseCursor && DAT_00B73560 == true && !Debug_Map) {
+		MouseCursor->Capture_Mouse();
 	}
 	if (!WindowedMode) {
 		if (AlternateSurface != NULL) {
@@ -113,33 +120,33 @@ void Focus_Restore(void)
 			((DSurface *)HiddenSurface)->Restore_Check();
 		}
 		if (CompositeSurface != NULL && ((DSurface *)CompositeSurface)->Restore_Check()) {
-			if (!Unsorted::ScenarioStarted || Unsorted::CurrentFrame > 16) {
+			if (!ScenarioActive || ::Frame > 16) {
 				CompositeSurface->Fill(0);
 			}
 		}
 		if (TileSurface != NULL && ((DSurface *)TileSurface)->Restore_Check()) {
-			if (!Unsorted::ScenarioStarted || Unsorted::CurrentFrame > 16) {
+			if (!ScenarioActive || ::Frame > 16) {
 				TileSurface->Fill(0);
 			}
 		}
 		if (SidebarSurface != NULL && ((DSurface *)SidebarSurface)->Restore_Check()) {
 			Map.IsForceCompleteRedraw = true;
-			if (!Unsorted::ScenarioStarted || Unsorted::CurrentFrame > 16) {
+			if (!ScenarioActive || ::Frame > 16) {
 				SidebarSurface->Fill(0);
 			}
 		}
 		if (VisibleSurface != NULL && ((DSurface *)VisibleSurface)->Restore_Check()) {
-			if (!Unsorted::ScenarioStarted || Unsorted::CurrentFrame > 16) {
+			if (!ScenarioActive || ::Frame > 16) {
 				VisibleSurface->Fill_Rect(VisibleRect, 0);
 			}
 		}
 	}
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 	InvalidateRect(MainWindow, 0, 0);
-	FUN_005BF500(false);
-	if (FUN_00775B10()) {
-		SetActiveWindow(FUN_00775B10());
-		SetFocus(FUN_00775B10());
+	Pause_Ingame_Movie(false);
+	if (WS_Top_Window()) {
+		SetActiveWindow(WS_Top_Window());
+		SetFocus(WS_Top_Window());
 	}
 }
 
@@ -150,13 +157,11 @@ namespace Game { bool __fastcall IsMoviePlaying(void); void __fastcall BlitMovie
 #ifndef GET_WHEEL_DELTA_WPARAM
 #define GET_WHEEL_DELTA_WPARAM(wParam) ((short)HIWORD(wParam))
 #endif
-extern int DAT_00822D1C;
-extern bool _MouseWheel;
-extern bool DAT_00884D34;
+bool _MouseWheel;
 extern bool DAT_00A8ED81;
-extern int IMEResult;
-extern wchar_t IMEResultString[];
-extern WWMouseClass * DAT_00887640;
+int IMEResult;
+wchar_t IMEResultString[257];
+extern Mouse * MouseCursor;
 
 namespace OwnerDraw { int __fastcall ServiceIMEMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
 
@@ -180,7 +185,7 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 	}
 
 	if (OwnerDraw::ServiceIMEMessage(hwnd, message, wParam, lParam)) {
-		FUN_004068E0("Default\n");
+		DebugString("Default\n");
 		return(IMEResult);
 	}
 
@@ -191,9 +196,9 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 		case WM_PAINT:
 			if (SpecialDialog == 0) {
 				if (GameInFocus == true || WindowedMode == true) {
-					if (DAT_00887640 != NULL && VisibleSurface != NULL && HiddenSurface != NULL && CompositeSurface != NULL) {
-						if (Unsorted::ScenarioStarted == true) {
-							Update_Visible_Surface(DAT_00887640->Is_Captured(), CompositeSurface);
+					if (MouseCursor != NULL && VisibleSurface != NULL && HiddenSurface != NULL && CompositeSurface != NULL) {
+						if (ScenarioActive == true) {
+							Update_Visible_Surface(MouseCursor->Is_Captured(), CompositeSurface);
 							Map.Blit_Sidebar(true);
 							ValidateRect(hwnd, NULL);
 							break;
@@ -202,7 +207,7 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 							ValidateRect(hwnd, NULL);
 							break;
 						} else if (!Is_Web_Browser_Visible()) {
-							Update_Visible_Surface(DAT_00887640->Is_Captured(), HiddenSurface);
+							Update_Visible_Surface(MouseCursor->Is_Captured(), HiddenSurface);
 						}
 					}
 				}
@@ -218,8 +223,8 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 			break;
 
 		case WM_MOVE:
-			if (WindowedMode == true && DAT_00887640 != NULL) {
-				DAT_00887640->Calc_Confining_Rect();
+			if (WindowedMode == true && MouseCursor != NULL) {
+				((WWMouseClass *)MouseCursor)->Calc_Confining_Rect();
 			}
 			break;
 
@@ -263,17 +268,17 @@ LRESULT CALLBACK Windows_Procedure(HWND hwnd, UINT message, UINT wParam, LONG lP
 				GameInFocus = (wParam != 0);
 				if (!GameInFocus) {
 					Focus_Loss();
-					FUN_004068E0("Focus lost\n");
+					DebugString("Focus lost\n");
 				} else {
 					Focus_Restore();
-					FUN_004068E0("Focus gained\n");
+					DebugString("Focus gained\n");
 				}
 				SurfacesRestored = true;
 			}
 			return(0);
 
 		case WM_RBUTTONUP:
-			DAT_00884D34 = false;
+			Map.Set_Scroll_Coasting_Allowed(false);
 			break;
 
 		case WM_MOVING:
@@ -342,7 +347,7 @@ char *Build_Number_String(char * buffer, int buflen)
 // FUNCTION: GAMEMD 0x00777B50
 int Channel_Version(void)
 {
-	return(DAT_00822D1C);
+	return(*(unsigned int *)&BuildNumber[28]);
 }
 
 // FUNCTION: GAMEMD 0x00777B60
@@ -376,22 +381,16 @@ char *Build_Version_String(char * buffer, int buflen)
 	return(buffer);
 }
 
-extern HICON ProgramIcon;
-extern HCURSOR ProgramCursor;
-extern int ShowCommand;
-extern wchar_t IMECompositionTerminator;
-void * __stdcall FUN_007C8A22(HWND window);
-void * __stdcall FUN_007C8A1C(HWND window, void * context);
-int __stdcall FUN_007C8A28(void * context, int action, int index, int value);
-unsigned int __stdcall FUN_007C8A2E(void * context, unsigned int index, void * list, unsigned int length);
-int __stdcall FUN_007C8A34(void * context, unsigned int type, void * buffer, unsigned int length);
+HICON ProgramIcon;
+HCURSOR ProgramCursor;
+int ShowCommand;
 extern "C" unsigned int __cdecl _mbsnccnt(const unsigned char * string, unsigned int count);
 
 namespace OwnerDraw {
-	extern wchar_t IMECompositionString[];
-	extern int IMECompositionStringLength;
-	extern int IMECompositionCursorPos;
-	extern int IMEComposing;
+	wchar_t IMECompositionString[257];
+	int IMECompositionStringLength;
+	int IMECompositionCursorPos;
+	int IMEComposing;
 	void CancelIMEComposition(void);
 	void UpdateIMECompositionString(void);
 }
@@ -429,8 +428,8 @@ void Create_Main_Window(HINSTANCE instance, int command_show, int width, int hei
 		MainWindow = CreateWindowEx(WS_EX_TOPMOST, "Yuri's Revenge", "Yuri's Revenge", WS_POPUP|WS_CLIPCHILDREN, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, instance, NULL);
 	}
 
-	Game::hIMC = FUN_007C8A22(MainWindow);
-	FUN_007C8A1C(MainWindow, NULL);
+	Game::hIMC = ImmGetContext(MainWindow);
+	ImmAssociateContext(MainWindow, NULL);
 
 	ShowWindow(MainWindow, SW_NORMAL);
 	ShowCommand = command_show;
@@ -451,7 +450,7 @@ void OwnerDraw::CancelIMEComposition(void)
 	IMEComposing = 0;
 	IMEResultString[0] = 0;
 	if (Game::hIMC) {
-		FUN_007C8A28(Game::hIMC, 0x15, 4, 0);
+		ImmNotifyIME(Game::hIMC, 0x15, 4, 0);
 	}
 }
 
@@ -466,10 +465,10 @@ struct IMECandidateList {
 };
 
 // FUNCTION: GAMEMD 0x00777E40
-void __fastcall IME_Get_Candidate_Text(void * context, unsigned int index, char * buffer, int length)
+void __fastcall IME_Get_Candidate_Text(HIMC context, unsigned int index, char * buffer, int length)
 {
 	if (context) {
-		unsigned int size = FUN_007C8A2E(context, index, NULL, 0);
+		unsigned int size = ImmGetCandidateListA(context, index, NULL, 0);
 		if (size) {
 			IMECandidateList * list = (IMECandidateList *)malloc(size);
 			if (list) {
@@ -491,16 +490,16 @@ void OwnerDraw::UpdateIMECompositionString(void)
 	IMECompositionCursorPos = 0;
 	if (Game::hIMC) {
 		char buffer[513];
-		int size = FUN_007C8A34(Game::hIMC, 8, buffer, 512);
+		int size = ImmGetCompositionStringA(Game::hIMC, 8, buffer, 512);
 		if (size > 0) {
 			buffer[size] = 0;
 			int wide = MultiByteToWideChar(0, 0, buffer, -1, IMECompositionString, 256);
-			IMECompositionTerminator = 0;
+			IMECompositionString[256] = 0;
 			int length;
 			if (wide < 0) {
 				length = 0;
 			} else {
-				IMECompositionCursorPos = FUN_007C8A34(Game::hIMC, 0x80, NULL, 0) & 0xFFFF;
+				IMECompositionCursorPos = ImmGetCompositionStringA(Game::hIMC, 0x80, NULL, 0) & 0xFFFF;
 				length = wcslen(IMECompositionString);
 			}
 			int cursor = _mbsnccnt((unsigned char *)buffer, IMECompositionCursorPos);
@@ -521,7 +520,7 @@ void __fastcall IME_Send_Result(HWND window)
 {
 	if (Game::hIMC) {
 		char buffer[513];
-		int size = FUN_007C8A34(Game::hIMC, 0x800, buffer, 512);
+		int size = ImmGetCompositionStringA(Game::hIMC, 0x800, buffer, 512);
 		if (size > 0) {
 			buffer[size] = 0;
 			wchar_t wide[257];
@@ -573,10 +572,9 @@ int __fastcall OwnerDraw::ServiceIMEMessage(HWND hwnd, UINT message, WPARAM wPar
 	return(0);
 }
 
-extern int WideScreenThreshold;
-extern bool __fastcall Fill_Surface_Rect(Surface * surface, Rect const & rect, int color);
+extern const int WideScreenThreshold;
+void __fastcall Fill_Surface_Rect(Surface * surface, Rect const * rect, bool flag);
 extern Rect __fastcall Get_Title_Screen_Area(void);
-int __stdcall FUN_007C8A3A(void * context, int enable);
 
 namespace OwnerDraw {
 	int GetIMEResult(void);
@@ -593,7 +591,7 @@ int OwnerDraw::GetIMEResult(void)
 void IME_Close(void)
 {
 	if (Game::hIMC) {
-		FUN_007C8A3A(Game::hIMC, 0);
+		ImmSetOpenStatus(Game::hIMC, 0);
 	}
 }
 
@@ -601,7 +599,7 @@ void IME_Close(void)
 void IME_Close_Alt(void)
 {
 	if (Game::hIMC) {
-		FUN_007C8A3A(Game::hIMC, 1);
+		ImmSetOpenStatus(Game::hIMC, 1);
 	}
 }
 
@@ -614,14 +612,14 @@ void FUN_00778170(void)
 void FUN_00778180(void)
 {
 	if (Game::hIMC) {
-		FUN_007C8A1C(MainWindow, Game::hIMC);
+		ImmAssociateContext(MainWindow, Game::hIMC);
 	}
 }
 
 // FUNCTION: GAMEMD 0x007781A0
 void FUN_007781A0(void)
 {
-	FUN_007C8A1C(MainWindow, NULL);
+	ImmAssociateContext(MainWindow, NULL);
 }
 
 // FUNCTION: GAMEMD 0x007781B0
@@ -652,7 +650,7 @@ void __fastcall Load_Title_Screen(char const * name, Surface * surface, PaletteC
 		int surface_height = surface->Get_Height();
 		Rect screen(0, 0, surface_width, surface_height);
 		BSurface * black = new BSurface(surface_width, surface_height, 2);
-		Fill_Surface_Rect(black, screen, 0);
+		Fill_Surface_Rect(black, &screen, false);
 		surface->Blit_From(*black, false, true);
 		delete black;
 
@@ -678,3 +676,7 @@ void __fastcall Load_Title_Screen(char const * name, Surface * surface, PaletteC
 
 // SYNTHETIC: GAMEMD 0x007784A0
 // ??_GCCToolTip@@UAEPAXI@Z
+
+HWND	UnusedWindow;
+
+HANDLE	MainThread;

@@ -22,6 +22,7 @@
 #include "combat.h"
 #include "conquer.h"
 #include "dsurface.h"
+#include "_rect.h"
 #include "foot.h"
 #include "infantry.h"
 #include "infatype.h"
@@ -42,6 +43,8 @@
 #include "tracker.h"
 #include "vector.h"
 #include "voc.h"
+
+extern bool Debug_Map;
 
 // SYNTHETIC: GAMEMD 0x005F36F0 SYMBOL
 // _$E2
@@ -70,8 +73,7 @@
 // SYNTHETIC: GAMEMD 0x005F38C0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x005F38E0 SYMBOL
-// _$E47
-namespace Unsorted { extern bool ArmageddonMode; }
+// _$E41
 void __fastcall SetNavCycleMode(int mode);
 #include "msanim.h"
 
@@ -173,18 +175,6 @@ bool ObjectClass::Is_Type_Named(char const * name) const
 	return(*Class_Of() == name);
 }
 
-// FUNCTION: GAMEMD 0x005F6060
-void ObjectClass::Set_Height(int z)
-{
-	if (IsDown) {
-		Mark(MARK_UP);
-		Position.Z = z;
-		Mark(MARK_DOWN);
-	} else {
-		Position.Z = z;
-	}
-}
-
 // FUNCTION: GAMEMD 0x005F3E70
 void ObjectClass::AI(void)
 {
@@ -234,8 +224,8 @@ void ObjectClass::AI(void)
 					AnimClass * anim = (AnimClass *)this;
 					if (anim->Type->IsFlamingGuy) {
 						anim->FlamingGuyExpire = true;
-						anim->Animation.Set_Rate(1);
-						anim->Animation.Set_Stage(FACING_COUNT * anim->Type->RunningFrames + 1);
+						anim->Set_Rate(1);
+						anim->Set_Stage(FACING_COUNT * anim->Type->RunningFrames + 1);
 						if (Map[Get_Coord()].Land_Type() == LAND_WATER) {
 							new AnimClass(Rule->SplashList[0], Get_Coord() + Coord(0, 0, 3));
 						}
@@ -448,12 +438,12 @@ void ObjectClass::Unselect(void)
 // FUNCTION: GAMEMD 0x005F4520
 bool ObjectClass::Select(void)
 {
-	if (!Unsorted::ArmageddonMode && (IsInLimbo || IsSelected || !CanBeSelected())) {
+	if (!Debug_Map && (IsInLimbo || IsSelected || !CanBeSelected())) {
 		return(false);
 	}
 
 	TechnoClass * techno = Dynamic_Cast<TechnoClass *>(this);
-	if (!Unsorted::ArmageddonMode && Can_Player_Move() && techno && techno->IsALoaner) {
+	if (!Debug_Map && Can_Player_Move() && techno && techno->IsALoaner) {
 		return(false);
 	}
 	if (techno && techno->IsBeingWarpedOut()) {
@@ -502,7 +492,7 @@ Rect ObjectClass::Get_Visual_Rect(void) const
 		shape_rect.Width,
 		shape_rect.Height);
 
-	if (DSurface::ViewBounds.Is_Overlapping(visual_rect + DSurface::ViewBounds.TopLeft)) {
+	if (TacticalRect.Is_Overlapping(visual_rect + TacticalRect.TopLeft)) {
 		return(visual_rect);
 	}
 
@@ -547,19 +537,19 @@ bool ObjectClass::Render(Rect & cliprect, bool forced, bool extras_only) const
 {
 	Point2D point;
 
-	if (Unsorted::ArmageddonMode || !MainWindow || (forced || IsToDisplay) && !IsInLimbo) {
+	if (Debug_Map || !MainWindow || (forced || IsToDisplay) && !IsInLimbo) {
 		IsToDisplay = false;
 
 		if (TacticalMap->Coord_To_Pixel(Render_Coord(), point) || RTTI == RTTI_PARTICLESYSTEM) {
 
-			cliprect = Intersect(cliprect, DSurface::ViewBounds);
+			cliprect = Intersect(cliprect, TacticalRect);
 
-			if (cliprect.X > DSurface::ViewBounds.X) {
-				point.X += DSurface::ViewBounds.X - cliprect.X;
+			if (cliprect.X > TacticalRect.X) {
+				point.X += TacticalRect.X - cliprect.X;
 			}
 
-			if (cliprect.Y > DSurface::ViewBounds.Y) {
-				point.Y += DSurface::ViewBounds.Y - cliprect.Y;
+			if (cliprect.Y > TacticalRect.Y) {
+				point.Y += TacticalRect.Y - cliprect.Y;
 			}
 
 			Draw_It(point, cliprect);
@@ -759,7 +749,7 @@ RadioMessageType ObjectClass::Receive_Message(RadioClass *, RadioMessageType mes
 			return(RADIO_ROGER);
 
 		case RADIO_NEED_REPAIR:
-			if ((double)Strength / Class_Of()->MaxStrength >= Rule->ConditionGreen) {
+			if (HealthRatio >= Rule->ConditionGreen) {
 				return(RADIO_NEGATIVE);
 			}
 			return(RADIO_ROGER);
@@ -1047,8 +1037,7 @@ Cell const * ObjectClass::Occupy_List(bool placement) const
 }
 
 // SYNTHETIC: GAMEMD 0x005F5C10 SYMBOL
-// _$E166
-
+// _$E159
 // FUNCTION: GAMEMD 0x005F5C20
 BuildingClass * ObjectClass::Who_Can_Build_Me(bool intheory, bool legal) const
 {
@@ -1155,6 +1144,18 @@ void ObjectClass::Set_Height_AGL(int height)
 		Mark(MARK_DOWN);
 	} else {
 		Position.Z = height + Map.Get_Height_GL(PositionCoord);
+	}
+}
+
+// FUNCTION: GAMEMD 0x005F6060
+void ObjectClass::Set_Height(int z)
+{
+	if (IsDown) {
+		Mark(MARK_UP);
+		Position.Z = z;
+		Mark(MARK_DOWN);
+	} else {
+		Position.Z = z;
 	}
 }
 

@@ -14,6 +14,8 @@
 #include "dbgprint.h"
 #include "gametime.h"
 #include "vqaplayp.h"
+
+int AudioGetLogVolume(int volume);
 #ifndef DSBCAPS_GETCURRENTPOSITION2
 #define DSBCAPS_GETCURRENTPOSITION2	0x00010000
 #endif
@@ -21,17 +23,15 @@
 // SYNTHETIC: GAMEMD 0x00411680 SYMBOL
 // _$E2
 
-LPDIRECTSOUND FUN_0040A7A0(void);
+LPDIRECTSOUND GetDirectSoundObject(void);
 int FUN_00407000(void);
 
 
-Ahandle _handles[Ahandle::MAX_HANDLES];
-
+WAVEFORMATEX _restore_format = {0};
+AHANDLE_CALLBACK_1 _AHandleCallbackFunc1 = NULL;
+AHANDLE_CALLBACK_2 _AHandleCallbackFunc2 = NULL;
+Ahandle _handles[Ahandle::MAX_HANDLES] = {0};
 bool _restore_primary = false;
-WAVEFORMATEX _restore_format;
-
-AHANDLE_CALLBACK_1 _AHandleCallbackFunc1;
-AHANDLE_CALLBACK_2 _AHandleCallbackFunc2;
 
 long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, long);
 long __cdecl Close_Audio_Handler(VQAHandleP *vqap);
@@ -235,7 +235,7 @@ long __cdecl Stream_Audio_Handler(VQAHandle *vqa, long action, void *buffer, lon
 long __cdecl Open_Audio_Handler(VQAHandleP *vqap, AhandleInitParams *params, long b)
 {
 	DSCAPS dscaps;
-	LPDIRECTSOUND sound = FUN_0040A7A0();
+	LPDIRECTSOUND sound = GetDirectSoundObject();
 
 	DebugString("Opening VQ audio handler\n");
 	DebugString("Current thread ID is %08x\n", GetCurrentThreadId());
@@ -370,7 +370,7 @@ long __cdecl Start_Audio_Handler(VQAHandleP *vqap)
 	audio->DsBuffFormat.nBlockAlign		= (short) ((audio->DsBuffFormat.wBitsPerSample/8) * audio->DsBuffFormat.nChannels);
 	audio->DsBuffFormat.nAvgBytesPerSec	= audio->DsBuffFormat.nSamplesPerSec * audio->DsBuffFormat.nBlockAlign;
 
-	FUN_0040A7A0()->CreateSoundBuffer (&audio->BufferDesc , &audio->SecondaryBufferPtr , NULL);
+	GetDirectSoundObject()->CreateSoundBuffer (&audio->BufferDesc , &audio->SecondaryBufferPtr , NULL);
 
 	if (audio->SecondaryBufferPtr == NULL) {
 		LeaveCriticalSection(&audio->CriticalSection);
@@ -385,7 +385,7 @@ long __cdecl Start_Audio_Handler(VQAHandleP *vqap)
 	audio->SecondaryBufferPtr->SetCurrentPosition (0);
 	audio->Volume = (int)(Options.VoiceVolume * 255.0f);
 
-	audio->SecondaryBufferPtr->SetVolume(Convert_HMI_To_Direct_Sound_Volume(audio->Volume & 255));
+	audio->SecondaryBufferPtr->SetVolume(AudioGetLogVolume(audio->Volume & 255));
 
 	HRESULT return_code = audio->SecondaryBufferPtr->Play(0, 0, DSBPLAY_LOOPING);
 	LeaveCriticalSection(&audio->CriticalSection);
@@ -397,7 +397,7 @@ inline void Update_Volume(Ahandle *audio)
 	if (audio != NULL && audio->SecondaryBufferPtr != NULL) {
 		if ((double)audio->Volume != Options.VoiceVolume * 256.0f) {
 			audio->Volume = (int)(Options.VoiceVolume * 255.0f);
-			audio->SecondaryBufferPtr->SetVolume(Convert_HMI_To_Direct_Sound_Volume(audio->Volume & 255));
+			audio->SecondaryBufferPtr->SetVolume(AudioGetLogVolume(audio->Volume & 255));
 		}
 	}
 }

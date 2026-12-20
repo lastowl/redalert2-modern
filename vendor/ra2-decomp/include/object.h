@@ -12,6 +12,7 @@
 #include "globals.h"
 #include "point.h"
 #include "rect.h"
+#include "geometry.h"
 #include "tag.h"
 
 #include "action.hh"
@@ -134,16 +135,14 @@ class ObjectClass : public AbstractClass
 		virtual ActionType What_Action(ObjectClass const *, bool disallow_force = false) const;
 		virtual ActionType What_Action(Cell const &, bool check_fog = false, bool disallow_force = false) const;
 		virtual LayerType In_Which_Layer(void) const;
-		bool Not_Underground(void) const;
 		virtual bool Considered_Vehicle(void) const;
-		virtual bool IsStrange(void) const;
+		virtual bool IsStrange(void) const {return(false);}
 		virtual TechnoTypeClass const * Techno_Type_Class(void) const;
 		__declspec( property( get=Techno_Type_Class) ) TechnoTypeClass const * TClass;
 		virtual ObjectTypeClass const * Class_Of(void) const {return(0);}
 		bool Is_Type_Named(char const * name) const;
 		void Clear_Line_Trail(void);
 		bool Is_Infantry(void) const {return(Fetch_RTTI() == RTTI_INFANTRY);}
-		bool Is_Foot(void) const { if (this == NULL) return(false); unsigned char flag = ((unsigned char)AbstractFlags >> 2) & 1; return(flag != 0); }
 		virtual int Get_Ownable(void) const;
 		virtual wchar_t const * Full_Name(void) const {return(L"No name");}
 		virtual bool Can_Repair(void) const;
@@ -175,7 +174,7 @@ class ObjectClass : public AbstractClass
 		int Relative_Distance(AbstractClass const * target) const;
 		int Relative_Distance(Coord const & coord) const;
 
-		DirType Direction(Coord const & coord) const;
+		DirType Direction(Coord const & coord) const {return(DirType().Direction(Center_Coord(), coord));}
 
 		virtual bool Limbo(void);
 		virtual bool Unlimbo(Coord const & , Dir256 facing = DIR_N);
@@ -282,11 +281,11 @@ class ObjectClass : public AbstractClass
 		__declspec( property( get=Get_Height_AGL, put=Set_Height_AGL ) ) int HeightAGL;
 
 		virtual int Get_Height(void) const;
-		virtual bool IsBeingWarpedOut(void) const;
-		virtual bool IsWarpingIn(void) const;
-		virtual bool IsWarpingSomethingOut(void) const;
-		virtual bool IsNotWarping(void) const;
-		virtual LightConvertClass * GetRemapColour(void) const;
+		virtual bool IsBeingWarpedOut(void) const {return(false);}
+		virtual bool IsWarpingIn(void) const {return(false);}
+		virtual bool IsWarpingSomethingOut(void) const {return(false);}
+		virtual bool IsNotWarping(void) const {return(true);}
+		virtual LightConvertClass * GetRemapColour(void) const {return(NULL);}
 		void Set_Height(int height);
 		void Set_Ambient_Sound(int sound);
 
@@ -317,9 +316,10 @@ inline ObjectClass const * AbstractClass::As_ObjectClass(void) const
 
 inline ObjectClass * As_Object(AbstractClass * target)
 {
-	return(target != NULL && (target->AbstractFlags & 2) ? (ObjectClass *)target : NULL);
+	if (target == NULL) return(NULL);
+	if (target->AbstractFlags & 2) return((ObjectClass *)target);
+	return(NULL);
 }
 
-Rect Vector_Rect(DynamicVectorClass<ObjectClass *> const & list);
 Coord Vector_Center(DynamicVectorClass<ObjectClass *> const & list);
 ObjectClass * Vector_Closest_Object(DynamicVectorClass<ObjectClass *> const & list, Coord const & coord);

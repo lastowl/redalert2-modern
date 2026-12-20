@@ -8,10 +8,10 @@
 struct _EXCEPTION_POINTERS;
 void Dump_Exception_Info(_EXCEPTION_POINTERS *) {}
 
-// FUN_004A4AC0, YR 0x004A4AC0 (1 byte: `ret`): the release build's debug print without the
-// prefix (the tree's DebugStringNoPrefix, which it calls by this address name too); gamemd.exe's
-// body is empty, and so is this one (lane Y3).
-void __cdecl FUN_004A4AC0(const char *)
+// DebugStringNoPrefix, YR 0x004A4AC0 (1 byte: `ret`): the release build's debug print without the
+// prefix; gamemd.exe's body is empty, and so is this one (lane Y3; named by upstream since 3b739e32,
+// lane P113).
+void __cdecl DebugStringNoPrefix(char const *, ...)
 {
 }
 

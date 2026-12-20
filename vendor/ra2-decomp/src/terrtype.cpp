@@ -5,7 +5,10 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "data.h"
+#include "rect.h"
 #include "geometry.h"
+#include "ini.h"
 #include "terrtype.h"
 #include "_map.h"
 #include "_mixfile.h"
@@ -13,7 +16,6 @@
 #include "_theater.h"
 #include "ccfile.h"
 #include "ccini.h"
-#include "data.h"
 #include "findmake.h"
 #include "globals.h"
 #include "incdec.h"
@@ -28,35 +30,35 @@
 #include <math.h>
 
 // SYNTHETIC: GAMEMD 0x0071D370 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x0071D390 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x0071D3C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D390 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x0071D3E0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D3C0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x0071D400 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D3E0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x0071D420 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D400 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x0071D440 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D420 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x0071D460 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D440 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x0071D4A0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D460 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x0071D4D0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D4A0 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x0071D500 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D4D0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x0071D530 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D500 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x0071D540 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D530 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x0071D560 SYMBOL
+// SYNTHETIC: GAMEMD 0x0071D540 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x0071D560 SYMBOL
+// _$E41
 // SYNTHETIC: GAMEMD 0x0071D580 SYMBOL
-// _$E115
+// _$E109
 static Cell const _OccupyLists[BSIZE_COUNT][10] = {
 	{ Cell(0, 0), REFRESH_EOL },
 	{ Cell(0, 0), Cell(1, 0), REFRESH_EOL },
@@ -68,7 +70,6 @@ static Cell const _OccupyLists[BSIZE_COUNT][10] = {
 	{ Cell(0, 0), Cell(1, 0), Cell(2, 0), Cell(3, 0), Cell(0, 1), Cell(1, 1), Cell(2, 1), Cell(3, 1), REFRESH_EOL },
 };
 
-#include "filesystem.h"
 
 // FUNCTION: GAMEMD 0x0071DA80
 TerrainTypeClass::TerrainTypeClass(char const * ininame) :
@@ -182,7 +183,11 @@ Cell const * TerrainTypeClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x0071DE90 SYMBOL
-// _$E118
+// _$E112
+#include "msanim.h"
+
+#include "filesystem.h"
+
 // FUNCTION: GAMEMD 0x0071DEA0
 bool TerrainTypeClass::Read_INI(CCINIClass & ini)
 {
@@ -212,9 +217,9 @@ bool TerrainTypeClass::Read_INI(CCINIClass & ini)
 			ImageData = FileSystem::LoadFile(filename, false);
 		}
 
-		ShapeSet const * image = (ShapeSet const *)Get_Image_Data();
+		SHPStruct const * image = (SHPStruct const *)Get_Image_Data();
 		if (image) {
-			RadarColor = image->Get_Color(0);
+			RadarColor = image->GetColor(0);
 		}
 
 		RadarColor = ini.Get_RGBClass(Name(), "RadarColor", RadarColor);
@@ -237,24 +242,6 @@ Coord const TerrainTypeClass::Coord_Fixup(Coord const & coord) const
 		tmp.Z = Map.Get_Height_GL(tmp);
 	}
 	return(tmp);
-}
-
-// FUNCTION: GAMEMD 0x0071E240
-HRESULT STDMETHODCALLTYPE TerrainTypeClass::Save(IStream * stream, BOOL cleardirty)
-{
-	HRESULT result = BASECLASS::Save(stream, cleardirty);
-	if (SUCCEEDED(result)) {
-		result = S_OK;
-	}
-	return(result);
-}
-
-// FUNCTION: GAMEMD 0x0071E260
-HRESULT STDMETHODCALLTYPE TerrainTypeClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_TerrainTypeClass;
-	return(S_OK);
 }
 
 // FUNCTION: GAMEMD 0x0071E140
@@ -285,6 +272,24 @@ HRESULT STDMETHODCALLTYPE TerrainTypeClass::Load(IStream * stream)
 		result = S_OK;
 	}
 	return(result);
+}
+
+// FUNCTION: GAMEMD 0x0071E240
+HRESULT STDMETHODCALLTYPE TerrainTypeClass::Save(IStream * stream, BOOL cleardirty)
+{
+	HRESULT result = BASECLASS::Save(stream, cleardirty);
+	if (SUCCEEDED(result)) {
+		result = S_OK;
+	}
+	return(result);
+}
+
+// FUNCTION: GAMEMD 0x0071E260
+HRESULT STDMETHODCALLTYPE TerrainTypeClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_TerrainTypeClass;
+	return(S_OK);
 }
 
 // FUNCTION: GAMEMD 0x0071E2A0

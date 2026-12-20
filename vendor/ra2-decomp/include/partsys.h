@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 #pragma once
 
+#include "geometry.h"
 #include "globals.h"
 #include "noinit.h"
 #include "object.h"
@@ -33,7 +34,7 @@ class ParticleSystemClass : public ObjectClass
 		virtual HRESULT STDMETHODCALLTYPE Load(IStream * stream) override;
 		virtual HRESULT STDMETHODCALLTYPE Save(IStream * stream, BOOL cleardirty) override;
 
-		virtual void Delete_Me(void) override { IsMarkedForDeletion = true; }
+		virtual void Delete_Me(void) override;
 
 		virtual void Compute_CRC(CRCEngine & crc) const override;
 

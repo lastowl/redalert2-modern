@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "ebolt.h"
 #include "_convert.h"
@@ -13,7 +14,6 @@
 #include "_tactica.h"
 #include "convert.h"
 #include "dsurface.h"
-#include "globals.h"
 #include "partsys.h"
 #include "random.h"
 #include "rules.h"
@@ -50,16 +50,14 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x004C1D70 SYMBOL
 // _$E42
-
 DynamicVectorClass<EBolt *> EBoltArray;
 
 #include "ccrand.h"
 
 // SYNTHETIC: GAMEMD 0x004C1D90 SYMBOL
-// _$E102
+// _$E95
 // SYNTHETIC: GAMEMD 0x004C1DD0 SYMBOL
-// _$E100
-
+// _$E93
 // FUNCTION: GAMEMD 0x004C1E10
 EBolt::EBolt(void)
 {
@@ -91,7 +89,7 @@ void __stdcall FUN_004C1E70(Coord start, Coord end, int color, int start_depth, 
 	TacticalMap->Coord_To_Pixel(end, p2);
 	int d1 = start_depth - Tactical::Z_Lepton_To_Pixel(start.Z) - 2;
 	int d2 = end_depth - Tactical::Z_Lepton_To_Pixel(end.Z) - 2;
-	DSurface::Composite->Draw_Depth_Shaded_Line(DSurface::ViewBounds, p1, p2, NormalDrawer->Convert_Pixel(color), d1, d2);
+	CompositeSurface->Draw_Depth_Shaded_Line(TacticalRect, p1, p2, NormalDrawer->Convert_Pixel(color), d1, d2);
 }
 
 struct BoltSegment
@@ -209,7 +207,7 @@ void EBolt::Draw(void)
 		Point2D p2;
 		TacticalMap->Coord_To_Pixel(Point1, p1);
 		TacticalMap->Coord_To_Pixel(Point2, p2);
-		if (Clip_Line_To_Rect(p1, p2, DSurface::ViewBounds)) {
+		if (Clip_Line_To_Rect(p1, p2, TacticalRect)) {
 			Draw_Bolt(Point1, Point2, AlternateColor ? 5 : 10);
 		}
 		Random++;
@@ -285,7 +283,6 @@ EBolt::~EBolt(void)
 
 // TEMPLATE: GAMEMD 0x004C2C40
 // ?Clear@?$DynamicVectorClass@PAVEBolt@@@@UAEXXZ
-template class DynamicVectorClass<EBolt *>;
 
 // TEMPLATE: GAMEMD 0x004C2C70
 // ?ID@?$DynamicVectorClass@PAVEBolt@@@@UAEHPBQAVEBolt@@@Z
@@ -301,7 +298,6 @@ template class DynamicVectorClass<EBolt *>;
 
 // TEMPLATE: GAMEMD 0x004C2D90
 // ?Clear@?$VectorClass@PAVEBolt@@@@UAEXXZ
-template class VectorClass<EBolt *>;
 
 // TEMPLATE: GAMEMD 0x004C2DC0
 // ?ID@?$VectorClass@PAVEBolt@@@@UAEHABQAVEBolt@@@Z

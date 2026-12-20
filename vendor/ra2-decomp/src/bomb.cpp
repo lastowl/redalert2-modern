@@ -4,8 +4,10 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "bomb.h"
+#include "ftimer.h"
+#include "globals.h"
+#include "geometry.h"
 #include "_map.h"
 #include "_rules.h"
 #include "anim.h"
@@ -15,7 +17,6 @@
 #include "cell.h"
 #include "combat.h"
 #include "crc.h"
-#include "globals.h"
 #include "house.h"
 #include "isotype.h"
 #include "map.h"
@@ -53,10 +54,7 @@
 // SYNTHETIC: GAMEMD 0x00438510 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00438530 SYMBOL
-// _$E47
-
-namespace Unsorted { extern int CurrentFrame; }
-
+// _$E41
 AudioEvent * __fastcall FUN_00750D40(Coord const & coord, AudioController * controller);
 
 extern "C" const CLSID CLSID_BombClass;
@@ -64,11 +62,9 @@ extern "C" const CLSID CLSID_BombClass;
 DynamicVectorClass<BombClass *> Bombs;
 
 // SYNTHETIC: GAMEMD 0x00438550 SYMBOL
-// _$E194
-
+// _$E187
 // SYNTHETIC: GAMEMD 0x00438590 SYMBOL
-// _$E192
-
+// _$E185
 // FUNCTION: GAMEMD 0x004385D0
 BombClass::BombClass(void) :
 	BASECLASS(),
@@ -108,7 +104,7 @@ void BombClass::Detonate(void)
 			Target->BombVisible = false;
 			Harmless = true;
 			Coord coord = Target->Position;
-			MapClass::DamageArea(coord, Rule->IvanDamage, Owner, Rule->IvanWarhead, true, NULL);
+			Explosion_Damage(coord, Rule->IvanDamage, Owner, Rule->IvanWarhead, true, NULL);
 			new AnimClass(Combat_Anim(Rule->IvanDamage, Rule->IvanWarhead, Map[Cell(coord)].Land_Type(), coord), coord, 0, 1, ShapeFlags_Type(0x2600), Get_Explosion_Z(coord));
 			if (Target != NULL && Target->Fetch_RTTI() == RTTI_BUILDING && ((BuildingClass *)Target)->Class->IsBridgeRepairHut) {
 				bool found = false;
@@ -162,9 +158,9 @@ int BombClass::Get_Current_Flicker_Frame(void) const
 {
 	if (DeathBomb == 1) return(12);
 	int rate = Rule->IvanIconFlickerRate;
-	int stage = (Unsorted::CurrentFrame - PlantingFrame) / (Rule->IvanTimedDelay / 6);
+	int stage = (::Frame - PlantingFrame) / (Rule->IvanTimedDelay / 6);
 	stage *= 2;
-	if (Unsorted::CurrentFrame % (rate * 2) >= rate) stage++;
+	if (::Frame % (rate * 2) >= rate) stage++;
 	if (stage >= 12) stage = 11;
 	return(stage);
 }
@@ -172,7 +168,7 @@ int BombClass::Get_Current_Flicker_Frame(void) const
 // FUNCTION: GAMEMD 0x00438A70
 bool BombClass::Time_To_Explode(void) const
 {
-	if (DeathBomb == 0 && Unsorted::CurrentFrame > DetonationFrame && !Harmless) return(true);
+	if (DeathBomb == 0 && ::Frame > DetonationFrame && !Harmless) return(true);
 	return(false);
 }
 
@@ -292,7 +288,7 @@ void BombListClass::Plant(TechnoClass * source, ObjectClass * target)
 			bomb->OwnerHouse = source->Owner_HouseClass();
 			bomb->Owner = source;
 			bomb->Target = target;
-			bomb->PlantingFrame = Unsorted::CurrentFrame;
+			bomb->PlantingFrame = ::Frame;
 			bomb->DetonationFrame = Rule->IvanTimedDelay + bomb->PlantingFrame;
 			bomb->DeathBomb = false;
 			target->AttachedBomb = bomb;

@@ -4,51 +4,50 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "session.h"
 #include "geometry.h"
 #include "rect.h"
-#include "session.h"
 
 // SYNTHETIC: GAMEMD 0x0077B070 SYMBOL
-// _$E41
-
+// _$E9
 // SYNTHETIC: GAMEMD 0x0077B090 SYMBOL
-// _$E2
+// _$E13
 
 // SYNTHETIC: GAMEMD 0x0077B0C0 SYMBOL
-// _$E5
+// _$E16
 
 // SYNTHETIC: GAMEMD 0x0077B0E0 SYMBOL
-// _$E8
+// _$E19
 
 // SYNTHETIC: GAMEMD 0x0077B100 SYMBOL
-// _$E11
+// _$E22
 
 // SYNTHETIC: GAMEMD 0x0077B120 SYMBOL
-// _$E14
+// _$E25
 
 // SYNTHETIC: GAMEMD 0x0077B140 SYMBOL
-// _$E17
+// _$E28
 
 // SYNTHETIC: GAMEMD 0x0077B160 SYMBOL
-// _$E20
+// _$E31
 
 // SYNTHETIC: GAMEMD 0x0077B1A0 SYMBOL
-// _$E23
+// _$E34
 
 // SYNTHETIC: GAMEMD 0x0077B1D0 SYMBOL
-// _$E26
+// _$E37
 
 // SYNTHETIC: GAMEMD 0x0077B200 SYMBOL
-// _$E29
+// _$E40
 
 // SYNTHETIC: GAMEMD 0x0077B230 SYMBOL
-// _$E32
+// _$E43
 
 // SYNTHETIC: GAMEMD 0x0077B240 SYMBOL
-// _$E35
+// _$E46
 
 // SYNTHETIC: GAMEMD 0x0077B260 SYMBOL
-// _$E38
+// _$E49
 
 // FUNCTION: GAMEMD 0x0077B280
 int __fastcall FUN_0077B280(void)
@@ -64,7 +63,7 @@ int __fastcall FUN_0077B280(void)
 #include "wolopt.h"
 #include "wstring.h"
 extern Wstring g_NickName;
-extern int DAT_00B73678;
+int DAT_00B73678;
 Wstring FUN_00779B50(void);
 Wstring FUN_00779DD0(void);
 void Clear_Channel_State(void);
@@ -80,7 +79,7 @@ int FUN_0079FC40(void);
 int FUN_0079F140(bool first_time);
 int WDT_Setup_Game(bool first_time);
 void Open_Buddy_Dialog(void);
-int FUN_00787770(HWND window, bool first_time);
+int Join_WOL_Lobby(HWND window, bool first_time);
 
 // FUNCTION: GAMEMD 0x0077B2A0
 int __fastcall FUN_0077B2A0(bool first_time)
@@ -173,7 +172,7 @@ int __fastcall FUN_0077B2A0(bool first_time)
 			}
 			break;
 		case 4:
-			result = FUN_00787770(0, first_time);
+			result = Join_WOL_Lobby(0, first_time);
 			first_time = false;
 			if (result == 0) {
 				if (Session.WOLWelcomeChoice == 4) {

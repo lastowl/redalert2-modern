@@ -31,34 +31,38 @@
 #include "wincomm.h"
 #include <ctime>
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
+namespace UI { HWND __fastcall BeginDialog(int resource, DLGPROC proc, int param); }
+
 // SYNTHETIC: GAMEMD 0x005EF2D0 SYMBOL
 // _$E9
 // SYNTHETIC: GAMEMD 0x005EF2F0 SYMBOL
-// _$E69
+// _$E13
 // SYNTHETIC: GAMEMD 0x005EF320 SYMBOL
-// _$E72
+// _$E16
 // SYNTHETIC: GAMEMD 0x005EF340 SYMBOL
-// _$E75
+// _$E19
 // SYNTHETIC: GAMEMD 0x005EF360 SYMBOL
-// _$E78
+// _$E22
 // SYNTHETIC: GAMEMD 0x005EF380 SYMBOL
-// _$E81
+// _$E25
 // SYNTHETIC: GAMEMD 0x005EF3A0 SYMBOL
-// _$E84
+// _$E28
 // SYNTHETIC: GAMEMD 0x005EF3C0 SYMBOL
-// _$E87
+// _$E31
 // SYNTHETIC: GAMEMD 0x005EF400 SYMBOL
-// _$E90
+// _$E34
 // SYNTHETIC: GAMEMD 0x005EF430 SYMBOL
-// _$E93
+// _$E37
 // SYNTHETIC: GAMEMD 0x005EF460 SYMBOL
-// _$E96
+// _$E40
 // SYNTHETIC: GAMEMD 0x005EF490 SYMBOL
-// _$E99
+// _$E43
 // SYNTHETIC: GAMEMD 0x005EF4A0 SYMBOL
-// _$E102
+// _$E46
 // SYNTHETIC: GAMEMD 0x005EF4C0 SYMBOL
-// _$E105
+// _$E49
 
 BOOL CALLBACK Select_Serial_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void Select_Serial_On_INITDIALOG(HWND window);
@@ -69,9 +73,6 @@ bool Answer_Modem(SerialSettingsType *settings, bool reconnect);
 static char DialString[CWAITSTRBUF_MAX + PhoneEntryClass::PHONE_MAX_NUM - 1];
 SerialSettingsType *DialSettings;
 
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
 
 static int Test_Null_Modem(void);
 
@@ -82,7 +83,7 @@ GameType Select_Serial_Dialog(void)
 	GameType retval = (GameType)-1;
 	SerialSettingsType *settings;
 
-	HWND dialog = OwnerDraw::Begin_Dialog(IDD_SELECT_SERIAL, Select_Serial_Dialog_Proc, 0);
+	HWND dialog = UI::BeginDialog(IDD_SELECT_SERIAL, Select_Serial_Dialog_Proc, 0);
 
 	if (dialog) {
 		SetWindowLong(dialog, DWL_USER, (LONG)&rc);
@@ -128,7 +129,7 @@ GameType Select_Serial_Dialog(void)
 							if (settings->CallWaitStringIndex == CALL_WAIT_CUSTOM) {
 								strcpy(DialString, settings->CallWaitString);
 							} else {
-								OwnerDraw::WideToCharString(DialString, Session.CallWaitStrings[settings->CallWaitStringIndex], -1);
+								::WideToCharString(DialString, Session.CallWaitStrings[settings->CallWaitStringIndex], -1);
 							}
 							strcat(DialString, Session.PhoneBook[Session.CurPhoneIdx]->Number);
 
@@ -956,4 +957,3 @@ void Modem_Echo(char c)
 
 // TEMPLATE: GAMEMD 0x005F1390
 // ??B?$TTimerClass@VSystemTimerClass@@@@QBEHXZ
-template class TTimerClass<SystemTimerClass>;

@@ -27,6 +27,7 @@ void ImageList_EndDrag(void) {}
 
 // IMM32: East Asian input methods (no IME on the native host yet).
 void *ImmGetContext(HWND) { return nullptr; }
+void *ImmAssociateContext(HWND, void *) { return nullptr; }
 LONG ImmGetCompositionStringA(void *, DWORD, void *, DWORD) { return 0; }
 DWORD ImmGetCandidateListA(void *, DWORD, void *, DWORD) { return 0; }
 BOOL ImmNotifyIME(void *, DWORD, DWORD, DWORD) { return 0; }

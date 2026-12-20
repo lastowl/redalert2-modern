@@ -5,12 +5,12 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "smudge.h"
 #include "_map.h"
 #include "ccini.h"
 #include "cell.h"
-#include "globals.h"
 #include "sun.h"
 #include "swizzle.h"
 #include "tracker.h"
@@ -44,7 +44,7 @@
 // SYNTHETIC: GAMEMD 0x006B4A10 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006B4A30 SYMBOL
-// _$E47
+// _$E41
 
 // FUNCTION: GAMEMD 0x006B4A50
 SmudgeClass::SmudgeClass(SmudgeTypeClass const * type, Coord const & pos, HousesType house) :
@@ -158,6 +158,10 @@ void SmudgeClass::Write_INI(CCINIClass & ini)
 	}
 }
 
+inline SmudgeClass::SmudgeClass(NoInitClass const & x) : BASECLASS(x)
+{
+}
+
 // FUNCTION: GAMEMD 0x006B4EA0
 HRESULT STDMETHODCALLTYPE SmudgeClass::Load(IStream *stream)
 {
@@ -207,3 +211,7 @@ HRESULT STDMETHODCALLTYPE SmudgeClass::GetClassID(CLSID * retval)
 
 // SYNTHETIC: GAMEMD 0x006B4FA0
 // ??_GSmudgeClass@@UAEPAXI@Z
+
+char const * const SmudgeClass::INI_NAME = "Smudge";
+
+HousesType SmudgeClass::ToOwn = HOUSE_NONE;

@@ -4,7 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "wdtnet.h"
+#include "wdtconflict.h"
+#include "wdtcampaign.h"
 #include "geometry.h"
 #include <math.h>
 
@@ -71,4 +72,3 @@ WorldDominationTour::History::~History(void)
 // ??_GHistory@WorldDominationTour@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x00767C50
 // ??_G?$rc_ptr@VWDTState@@@@UAEPAXI@Z
-template class rc_ptr<WDTState>;

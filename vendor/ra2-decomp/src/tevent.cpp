@@ -5,8 +5,8 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "geometry.h"
 #include "tevent.h"
+#include "geometry.h"
 #include "building.h"
 #include "builtype.h"
 #include "globals.h"
@@ -49,14 +49,13 @@
 // SYNTHETIC: GAMEMD 0x0071E5E0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0071E600 SYMBOL
-// _$E47
+// _$E57
 // SYNTHETIC: GAMEMD 0x0071E620 SYMBOL
-// _$E86
+// _$E79
 // SYNTHETIC: GAMEMD 0x0071E660 SYMBOL
-// _$E84
+// _$E77
 DynamicVectorClass<TEventClass *> Events;
 
-namespace Unsorted { extern bool ArmageddonMode; }
 
 // FUNCTION: GAMEMD 0x0071E6A0
 TEventClass::TEventClass(void) :
@@ -195,7 +194,7 @@ bool TEventClass::operator () (TEventType event, HouseClass const * house, Objec
 		Event != TEVENT_BUILD_INFANTRY &&
 		Event != TEVENT_BUILD_AIRCRAFT &&
 		Is_Time_Based()) {
-		if ((event != Event) || Unsorted::ArmageddonMode) {
+		if ((event != Event) || Debug_Map) {
 			return(false);
 		}
 	}
@@ -724,4 +723,3 @@ void TEventClass::Set_Event_House(HouseClass * house)
 // ??_G?$VectorClass@PAVTEventClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x0071FEB0
 // ??_G?$DynamicVectorClass@PAVTEventClass@@@@UAEPAXI@Z
-template class DynamicVectorClass<TEventClass *>;

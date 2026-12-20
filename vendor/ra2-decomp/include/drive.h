@@ -28,8 +28,8 @@ class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 		virtual HRESULT STDMETHODCALLTYPE Save(IStream * stream, BOOL cleardirty) override;
 
 		virtual HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, LPVOID * ppvObject) override;
-		virtual ULONG STDMETHODCALLTYPE AddRef(void) override;
-		virtual ULONG STDMETHODCALLTYPE Release(void) override;
+		virtual ULONG STDMETHODCALLTYPE AddRef(void) override {return(BASECLASS::AddRef());}
+		virtual ULONG STDMETHODCALLTYPE Release(void) override {return(BASECLASS::Release());}
 
 		virtual boolean STDMETHODCALLTYPE Is_Moving(void) override;
 		virtual CoordStruct STDMETHODCALLTYPE Destination(void) override;
@@ -144,8 +144,10 @@ class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 		void Lay_Track(void);
 		Point2D Smooth_Turn(Point2D const & adj, Dir256 & dir);
 
-		static TurnTrackType const TrackControl[67];
-		static RawTrackType const RawTracks[13];
+		static TurnTrackType const TrackControl[72];
+		static RawTrackType const RawTracks[15];
+		static TrackType const BunkerEntryTrack[];
+		static TrackType const BunkerExitTrack[17];
 		static TrackType const Track13[];
 		static TrackType const Track12[];
 		static TrackType const Track11[];

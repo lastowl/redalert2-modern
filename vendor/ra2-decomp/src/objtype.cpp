@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
 #include "objtype.h"
 #include "sun.h"
@@ -16,7 +17,7 @@
 #include "builtype.h"
 #include "ccfile.h"
 #include "coord.h"
-#include "globals.h"
+#include "filesystem.h"
 #include "house.h"
 #include "mixfile.h"
 #include "rules.h"
@@ -57,24 +58,16 @@
 // SYNTHETIC: GAMEMD 0x005F6FB0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x005F6FD0 SYMBOL
-// _$E41
-
-extern char DAT_00889F64[];
-extern int DAT_00AC1474;
-
-extern bool DAT_00AC1488;
-extern bool DAT_00AC1489;
-extern bool DAT_00AC148A;
-extern bool DAT_00AC148B;
-
-struct FileSystem {
-	static void const * LoadFile(char const * name, bool flag);
-};
+// _$E46
+bool DAT_00AC1488;
+bool DAT_00AC1489;
+bool DAT_00AC148A;
+bool DAT_00AC148B;
 
 // SYNTHETIC: GAMEMD 0x005F6FF0 SYMBOL
-// _$E97
+// _$E93
 // SYNTHETIC: GAMEMD 0x005F7030 SYMBOL
-// _$E94
+// _$E90
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::ObjectTypes;
 
 // FUNCTION: GAMEMD 0x005F7090
@@ -113,7 +106,7 @@ ObjectTypeClass::ObjectTypeClass(char const * ininame) :
 	LineTrailColorDecrement(16)
 {
 	GraphicName = IniName;
-	TStringID<24> alpha = TStringID<24>(DAT_00889F64);
+	TStringID<24> alpha = TStringID<24>("");
 	AlphaGraphicName = alpha;
 	ObjectTypes.Add(this);
 }
@@ -159,7 +152,7 @@ Point3D ObjectTypeClass::Pixel_Dimensions(void) const
 // FUNCTION: GAMEMD 0x005F75E0
 Point3D ObjectTypeClass::Lepton_Dimensions(void) const
 {
-	return(Point3D(CELL_LEPTON_W, CELL_LEPTON_H, 2 * DAT_00AC1474));
+	return(Point3D(CELL_LEPTON_W, CELL_LEPTON_H, 2 * LEVEL_LEPTON_H));
 }
 
 // FUNCTION: GAMEMD 0x005F7610
@@ -188,10 +181,9 @@ Cell const * ObjectTypeClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x005F76A0 SYMBOL
-// _$E100
-
+// _$E96
 // FUNCTION: GAMEMD 0x005F76B0
-void FUN_005F76B0(void)
+void ObjectTypeClass::One_Time(void)
 {
 	if (ObjectTypeClass::SelectShapes == NULL) {
 		RawFileClass file("PIPBRD.SHP");
@@ -900,11 +892,9 @@ void ObjectTypeClass::Clear_Voxel_Indexes(void)
 // ?ID@?$DynamicVectorClass@PAVObjectTypeClass@@@@UAEHPBQAVObjectTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x005F9B50
 // ?GetItem@?$VectorClass@PAVObjectTypeClass@@@@UBEPAVObjectTypeClass@@H@Z
-template class DynamicVectorClass<ObjectTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005F9B60
 // ?Clear@?$IndexClass@HPAUEntry@StaticBufferClass@@@@QAEXXZ
-template class IndexClass<int, StaticBufferClass::Entry *>;
 
 // TEMPLATE: GAMEMD 0x005F9B80
 // ??8?$VectorClass@PAVObjectTypeClass@@@@UBE_NABV0@@Z
@@ -912,7 +902,6 @@ template class IndexClass<int, StaticBufferClass::Entry *>;
 // ?Resize@?$VectorClass@PAVObjectTypeClass@@@@UAE_NHPBQAVObjectTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x005F9C70
 // ?Clear@?$VectorClass@PAVObjectTypeClass@@@@UAEXXZ
-template class VectorClass<ObjectTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x005F9CA0
 // ?ID@?$VectorClass@PAVObjectTypeClass@@@@UAEHABQAVObjectTypeClass@@@Z
@@ -926,3 +915,8 @@ template class VectorClass<ObjectTypeClass *>;
 // ??_G?$VectorClass@PAVObjectTypeClass@@@@UAEPAXI@Z
 // SYNTHETIC: GAMEMD 0x005F9E30
 // ??_G?$DynamicVectorClass@PAVObjectTypeClass@@@@UAEPAXI@Z
+
+void const * ObjectTypeClass::SelectShapes = 0;
+void const * ObjectTypeClass::PipShapes = 0;
+void const * ObjectTypeClass::Pip2Shapes = 0;
+void const * ObjectTypeClass::TalkBubbleShapes = 0;

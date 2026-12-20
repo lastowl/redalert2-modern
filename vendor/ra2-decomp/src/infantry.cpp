@@ -16,16 +16,16 @@
 #include "_surface.h"
 #include "_tactica.h"
 #include "aircraft.h"
-#include "anim.h"
 #include "astar.h"
+#include "anim.h"
 #include "bench.h"
 #include "building.h"
 #include "builtype.h"
 #include "ccrand.h"
 #include "cell.h"
 #include "combat.h"
-#include "data.h"
 #include "draw.h"
+#include "data.h"
 #include "dsurface.h"
 #include "fly.h"
 #include "fog.h"
@@ -99,9 +99,59 @@
 // SYNTHETIC: GAMEMD 0x00517A10 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00517A30 SYMBOL
-// _$E47
+// _$E41
 
-extern int __fastcall FUN_0050C170(char const * name);
+
+char const * const InfantryClass::INI_Name = "Infantry";
+
+int const InfantryClass::HumanShape[32] = {7,7,6,6,6,6,5,5,5,5,4,4,4,4,3,3,3,3,2,2,2,2,1,1,1,1,0,0,0,0,7,7};
+
+DoStruct const InfantryClass::MasterDoControls[] = {
+	{true, false, false, 0}, // Ready
+	{true, false, false, 0}, // Guard
+	{true, false, false, 6}, // Prone
+	{true, true, true, 3}, // Walk
+	{true, false, false, 1}, // FireUp
+	{false, true, false, 1}, // Down
+	{true, true, true, 1}, // Crawl
+	{false, false, false, 1}, // Up
+	{true, false, false, 1}, // FireProne
+	{true, false, false, 3}, // Idle1
+	{true, false, false, 3}, // Idle2
+	{false, false, false, 1}, // Die1
+	{false, false, false, 1}, // Die2
+	{false, false, false, 1}, // Die3
+	{false, false, false, 1}, // Die4
+	{false, false, false, 1}, // Die5
+	{true, false, false, 3}, // Tread
+	{true, true, true, 1}, // Swim
+	{true, false, false, 3}, // WetIdle1
+	{true, false, false, 3}, // WetIdle2
+	{false, false, false, 1}, // WetDie1
+	{false, false, false, 1}, // WetDie2
+	{true, false, false, 1}, // WetAttack
+	{true, true, false, 2}, // Hover
+	{true, true, false, 1}, // Fly
+	{true, true, false, 1}, // Tumble
+	{true, true, false, 1}, // FireFly
+	{false, false, false, 1}, // Deploy
+	{true, false, false, 1}, // Deployed
+	{true, false, false, 1}, // DeployedFire
+	{true, false, false, 1}, // DeployedIdle
+	{false, false, false, 1}, // Undeploy
+	{false, false, false, 3}, // Cheer
+	{true, false, false, 1}, // Paradrop
+	{false, false, false, 3}, // AirDeathStart
+	{false, false, false, 1}, // AirDeathFalling
+	{false, false, false, 3}, // AirDeathFinish
+	{true, true, true, 4}, // Panic
+	{true, false, false, 6}, // Shovel
+	{true, true, true, 3}, // Carry
+	{true, false, false, 1}, // SecondaryFire
+	{true, false, false, 1}, // SecondaryProne
+};
+
+extern int const DAT_007EB024 = 16;
 
 // FUNCTION: GAMEMD 0x00517A50
 InfantryClass::InfantryClass(InfantryTypeClass const * type, HouseClass * house) :
@@ -144,14 +194,8 @@ void InfantryClass::Init(void)
 	}
 
 	if (Class != NULL) {
-		if (House != NULL) {
-			TypeList<InfantryTypeClass const *> & list = House->Class->VeteranInfantry;
-			for (int index = 0; index < list.Count(); index++) {
-				if (list[index] == Class) {
-					Veterancy.Set_Veteran(true);
-					break;
-				}
-			}
+		if (House != NULL && House->Class->VeteranInfantry.Is_In_List(Class)) {
+			Veterancy.Set_Veteran(true);
 		}
 
 		if (House != NULL && House->BarracksInfiltrated && Class->IsTrainable) {
@@ -393,7 +437,7 @@ ResultType InfantryClass::Take_Damage(int & damage, int distance, WarheadTypeCla
 	if (res != RESULT_DESTROYED) {
 		Coord source_coord = (source != NULL) ? source->PositionCoord : COORD_NONE;
 
-		if (!House->FUN_0050B730() && Class->IsEngineer && (Get_Mission() == MISSION_GUARD || Get_Mission() == MISSION_GUARD_AREA)) {
+		if (!House->Is_Human_Player() && Class->IsEngineer && (Get_Mission() == MISSION_GUARD || Get_Mission() == MISSION_GUARD_AREA)) {
 			QueueMission(MISSION_HUNT, false);
 		}
 
@@ -420,19 +464,6 @@ ResultType InfantryClass::Take_Damage(int & damage, int distance, WarheadTypeCla
 	return(res);
 }
 
-// FUNCTION: GAMEMD 0x00522100
-bool InfantryClass::Is_JumpJet(void) const
-{
-	if (!Class->JumpJet) {
-		return(false);
-	}
-
-	IPersistPtr persist(Locomotion);
-	CLSID clsid;
-	persist->GetClassID(&clsid);
-	return((clsid == CLSID_JumpjetLocomotion) ? true : false);
-}
-
 // FUNCTION: GAMEMD 0x00518D80
 int InfantryClass::Shape_Number(void) const
 {
@@ -450,7 +481,7 @@ int InfantryClass::Shape_Number(void) const
 		type = (InfantryTypeClass const *)GetDisguise(true);
 	}
 
-	int shapenum = Animation.Fetch_Stage() % MAX(type->DoControls[doit].Count, 1);
+	int shapenum = Fetch_Stage() % MAX(type->DoControls[doit].Count, 1);
 
 	if (Is_JumpJet() && TarCom != NULL && !Class->JumpJetTurn) {
 		if (type->DoControls[doit].Jump > 0) {
@@ -468,7 +499,7 @@ int InfantryClass::Shape_Number(void) const
 
 #include "filesystem.h"
 
-extern ShapeSet const * DAT_00A8F244;
+ShapeSet const * DAT_00A8F244;
 
 
 
@@ -506,7 +537,7 @@ void InfantryClass::Draw_It(Point2D const & xpoint, Rect const & cliprect) const
 			ShapeSet const * shapefile = (ShapeSet const *)FileSystem::LoadFile("POD.SHP", false);
 			Point2D spoint = xpoint + Point2D(Locomotion->Shadow_Point());
 			Draw_Shape(
-				*DSurface::Temp,
+				*LogicalSurface,
 				*NormalDrawer,
 				shapefile,
 				Locomotion->Drawing_Code(),
@@ -569,7 +600,7 @@ void InfantryClass::Draw_It(Point2D const & xpoint, Rect const & cliprect) const
 				}
 				if (DAT_00A8F244 != NULL) {
 					Draw_Shape(
-						*DSurface::Temp,
+						*LogicalSurface,
 						*NormalDrawer,
 						DAT_00A8F244,
 						1,
@@ -886,7 +917,7 @@ void InfantryClass::Per_Cell_Process(PCPType why)
 				return;
 			} else {
 				if (&Map[Center_Coord()] == NavCom) {
-					MapClass::DamageArea(PositionCoord, Rule->BridgeStrength, this, Rule->C4Warhead, true, NULL);
+					Explosion_Damage(PositionCoord, Rule->BridgeStrength, this, Rule->C4Warhead, true, NULL);
 
 					Stop_Driver();
 					Scatter(Adjacent_Cell(PositionCoord, (FacingType)PrimaryFacing.Current().As_Dir8()), true, true);
@@ -895,8 +926,8 @@ void InfantryClass::Per_Cell_Process(PCPType why)
 					if (NavCom == NULL || Map[NavCom->Center_Coord()].Land_Type() == LAND_WATER) {
 						Mark(MARK_DOWN);
 					}
-					MapClass::DamageArea(PositionCoord, Rule->BridgeStrength, NULL, Rule->C4Warhead, true, NULL);
-					MapClass::DamageArea(PositionCoord, Rule->BridgeStrength, NULL, Rule->C4Warhead, true, NULL);
+					Explosion_Damage(PositionCoord, Rule->BridgeStrength, NULL, Rule->C4Warhead, true, NULL);
+					Explosion_Damage(PositionCoord, Rule->BridgeStrength, NULL, Rule->C4Warhead, true, NULL);
 					if (!IsActive) {
 						return;
 					}
@@ -977,7 +1008,7 @@ static inline bool Edge_Of_World(InfantryClass * infantry)
 void InfantryClass::Assign_Destination(
 	AbstractClass *target, bool immediate)
 {
-	if (Owner_HouseClass()->FUN_0050B730()) {
+	if (Owner_HouseClass()->Is_Human_Player()) {
 		if (Doing == (DoType)27 ||
 			Doing == (DoType)28 ||
 			Doing == (DoType)29 ||
@@ -1008,7 +1039,7 @@ void InfantryClass::Assign_Destination(
 		}
 	}
 
-	if (House->FUN_0050B730() &&
+	if (House->Is_Human_Player() &&
 		target != NULL &&
 		NavCom == target &&
 		IsProne &&
@@ -1177,11 +1208,6 @@ static inline double _Tube_Divisor(FacingType dir)
 	return((dir % 2) ? CELL_LEPTON_H * M_SQRT2 : CELL_LEPTON_H);
 }
 
-static inline DirType _Direction(ObjectClass const * from, Coord const & to)
-{
-	return(DirType().Direction(from->Center_Coord(), to));
-}
-
 // FUNCTION: GAMEMD 0x0051B350
 void InfantryClass::Tunnel_AI(void)
 {
@@ -1189,15 +1215,14 @@ void InfantryClass::Tunnel_AI(void)
 	if (!finished) {
 		int distance = Distance(LastTubeCoord);
 		TubeClass * tube = Tubes[CurrentTube];
-		DirType direction = _Direction(this, LastTubeCoord);
+		DirType direction = Direction(LastTubeCoord);
 		int speed = Class->MaxSpeed;
 
 		int height_step;
 		{
 			Coord exit(tube->Get_Exit());
 			Coord enter(Cell(tube->Enter));
-			int count = tube->Get_Count();
-			height_step = (Map.Get_Height_GL(exit) - Map.Get_Height_GL(enter)) / count;
+			height_step = (Map.Get_Height_GL(exit) - Map.Get_Height_GL(enter)) / tube->Get_Count();
 		}
 
 		if (distance <= speed) {
@@ -1208,10 +1233,10 @@ void InfantryClass::Tunnel_AI(void)
 
 			if (!finished) {
 				Coord delta = Map[Adjacent_Cell(LastTubeCoord, tube->Dirs[CurrentTubeDir])].Cell_Coord() - Map[LastTubeCoord].Cell_Coord();
-				LastTubeCoord = LastTubeCoord + TPoint2D<int>(delta.X, delta.Y);
+				LastTubeCoord = LastTubeCoord + (TPoint2D<int> const &)delta;
 				LastTubeCoord.Z += height_step;
 
-				DirType dir = _Direction(this, LastTubeCoord);
+				DirType dir = Direction(LastTubeCoord);
 				Coord new_coord = Move_Coord(PositionCoord, dir, speed - distance);
 				double divisor = _Tube_Divisor(tube_dir);
 				new_coord.Z += (speed - distance) / divisor * height_step;
@@ -1359,7 +1384,7 @@ no_scatter:
 		Mark(MARK_CHANGE);
 	}
 
-	if (IsFiring && Animation.Fetch_Rate() == 0) {
+	if (IsFiring && Fetch_Rate() == 0) {
 		IsFiring = false;
 		if (Doing == 0x1b) goto deploy_fire;
 		if (Doing == 0x1c) goto deploy_fire;
@@ -1463,7 +1488,7 @@ MoveType InfantryClass::Can_Enter_Cell(CellClass const * cellptr, FacingType dir
 	if (cellptr->Overlay != OVERLAY_NONE) {
 		OverlayTypeClass const & otype = *OverlayTypes[cellptr->Overlay];
 
-		if (otype.IsCrate && !House->FUN_0050B730()) {
+		if (otype.IsCrate && !House->Is_Human_Player()) {
 			return(MOVE_NO);
 		}
 
@@ -1682,6 +1707,55 @@ MoveType InfantryClass::Can_Enter_Cell(CellClass const * cellptr, FacingType dir
 	return(retval);
 }
 
+// FUNCTION: GAMEMD 0x0051C8B0
+FireErrorType InfantryClass::Can_Fire(AbstractClass * target, int which, bool check_range) const
+{
+	if (Is_Death_Doing(Doing)) {
+		return FIRE_CANT;
+	}
+	if (Combat_Damage() < 0) {
+		InfantryClass * infantry = As_Infantry(target);
+		if (infantry == NULL || infantry->HealthRatio >= Rule->ConditionGreen) {
+			return FIRE_ILLEGAL;
+		}
+	}
+	UnitClass * unit = As_Unit(target);
+	if (unit != NULL && Techno_Type_Class()->Pushy && unit->DirectRockerLinkedUnit != NULL &&
+		unit->DirectRockerLinkedUnit != As_Techno(this)) {
+		return FIRE_ILLEGAL;
+	}
+	FireErrorType result = TechnoClass::Can_Fire(target, which, check_range);
+	if (result == FIRE_OK) {
+		if (Speed > 0.1 || (NavCom != NULL && Doing != DO_NOTHING && !MasterDoControls[Doing].Interrupt)) {
+			return FIRE_MOVING;
+		}
+		if (Is_JumpJet() && Class->JumpJetTurn && Locomotion->Is_Moving_Now()) {
+			return FIRE_MOVING;
+		}
+		WeaponTypeClass const * weapon = Get_Class_Weapon_Data(which)->Weapon;
+		if (weapon != NULL) {
+			if (weapon->UseFireParticles && NavCom != NULL) {
+				return FIRE_MOVING;
+			}
+			if (weapon->AreaFire && target != Get_Cell_Ptr()) {
+				return FIRE_ILLEGAL;
+			}
+			WarheadTypeClass const * warhead = weapon->WarheadPtr;
+			if (warhead != NULL && warhead->IvanBomb) {
+				ObjectClass * object = As_Object(target);
+				if (object != NULL && object->AttachedBomb != NULL) {
+					return FIRE_ILLEGAL;
+				}
+			}
+		}
+		FireErrorType error = Locomotion->Can_Fire();
+		if (error) {
+			return error;
+		}
+	}
+	return result;
+}
+
 // FUNCTION: GAMEMD 0x0051CBA0
 bool InfantryClass::Enter_Idle_Mode(bool initial, bool resume_waypoint)
 {
@@ -1777,7 +1851,7 @@ bool InfantryClass::Random_Animate(void)
 				break;
 
 			case 6:
-				PrimaryFacing.Set(DirType(DirType(Facing_Dir(Random_Pick(FACING_N, FACING_NW))).As_Dir256()));
+				PrimaryFacing.Set(DirType(DirType(Random_Pick(FACING_N, FACING_NW)).As_Dir256()));
 				break;
 
 			case 1:
@@ -1790,7 +1864,7 @@ bool InfantryClass::Random_Animate(void)
 				break;
 
 			case 8:
-				PrimaryFacing.Set(DirType(DirType(Facing_Dir(Random_Pick(FACING_N, FACING_NW))).As_Dir256()));
+				PrimaryFacing.Set(DirType(DirType(Random_Pick(FACING_N, FACING_NW)).As_Dir256()));
 				if (cow || (!House->Is_Human_Player() && Class->IsFraidyCat)) {
 					Scatter(COORD_NONE, true);
 				}
@@ -1798,7 +1872,7 @@ bool InfantryClass::Random_Animate(void)
 
 			case 9:
 			case 10:
-				PrimaryFacing.Set(DirType(DirType(Facing_Dir(Random_Pick(FACING_N, FACING_NW))).As_Dir256()));
+				PrimaryFacing.Set(DirType(DirType(Random_Pick(FACING_N, FACING_NW)).As_Dir256()));
 				break;
 		}
 		return(true);
@@ -1806,22 +1880,12 @@ bool InfantryClass::Random_Animate(void)
 	return(false);
 }
 
-static inline Point2D Cell_Fraction(Coord const & x, Coord const & y)
-{
-	return Point2D(x.X & (CELL_LEPTON_W - 1), y.Y & (CELL_LEPTON_H - 1));
-}
-
-static inline DirType Coord_Direction(Coord const & coord1, Coord const & coord2)
-{
-	return(fastmath::atan2((double)coord1.Y - (double)coord2.Y, (double)coord2.X - (double)coord1.X));
-}
-
 // FUNCTION: GAMEMD 0x0051D0D0
 void InfantryClass::Scatter(Coord const & threat, bool forced, bool nokidding)
 {
 	if ((Doing == 0x1b || Doing == 0x1c || Doing == 0x1d || Doing == 0x1e) && forced && nokidding) {
 		Do_Action((DoType)0x1f, false, false);
-	} else if (House->FUN_0050B730()) {
+	} else if (House->Is_Human_Player()) {
 		if (Doing == 0x1b || Doing == 0x1c || Doing == 0x1d || Doing == 0x1e) return;
 	}
 
@@ -1833,16 +1897,16 @@ void InfantryClass::Scatter(Coord const & threat, bool forced, bool nokidding)
 
 	if (Doing != DO_NOTHING && Doing != 0x1f && !MasterDoControls[Doing].Interrupt) return;
 
-	if (!Rule->IsScatter && !Has_Ability(ABILITY_SCATTER) && !nokidding && House->FUN_0050B730() && !forced && Team == NULL) return;
+	if (!Rule->IsScatter && !Has_Ability(ABILITY_SCATTER) && !nokidding && House->Is_Human_Player() && !forced && Team == NULL) return;
 
 	if (forced || Class->IsFraidyCat) {
 		FacingType toface;
 
 		if (threat != COORD_NONE) {
-			toface = Dir_Facing(Coord_Direction(threat, PositionCoord));
+			toface = DirType().Direction(threat, PositionCoord).As_Dir8();
 			toface = (FacingType)(toface + Random_Pick(FACING_FIRST, FACING_180) - FACING_90);
 		} else {
-			Point2D coord = Cell_Fraction(Center_Coord(), Center_Coord());
+			Point2D coord = Point2D(Coord_XLepton(Center_Coord()), Coord_YLepton(Center_Coord()));
 
 			if (coord != Point2D(CELL_LEPTON_W / 2, CELL_LEPTON_H / 2)) {
 				toface = ::Direction(Point2D(CELL_LEPTON_W / 2, CELL_LEPTON_H / 2), coord).As_Dir8();
@@ -1981,15 +2045,15 @@ bool InfantryClass::Do_Action(DoType todo, bool force, bool randomize)
 	if (todo == 0x17) goto idle_rate;
 	if (todo == 0x20) {
 idle_rate:
-		Animation.Set_Rate(Options.Normalize_Delay(MasterDoControls[todo].Rate));
+		Set_Rate(Options.Normalize_Delay(MasterDoControls[todo].Rate));
 	} else {
-		Animation.Set_Rate(MasterDoControls[todo].Rate);
+		Set_Rate(MasterDoControls[todo].Rate);
 	}
 
 	if (randomize) {
-		Animation.Set_Stage(Random_Pick(0, MAX((int)Class->DoControls[todo].Count, 1) - 1));
+		Set_Stage(Random_Pick(0, MAX((int)Class->DoControls[todo].Count, 1) - 1));
 	} else {
-		Animation.Set_Stage(0);
+		Set_Stage(0);
 	}
 
 	if (Strength == 0) {
@@ -2042,9 +2106,9 @@ bool InfantryClass::Start_Driver(Coord & headto)
 {
 	Coord old = headto;
 
-	headto = Map[headto].Closest_Free_Spot(Move_Coord(headto, DirType().Direction(Center_Coord(), headto) + ((DIR_S << 8) - 1), CELL_LEPTON / 2 - 4), false, Map[headto].IsUnderBridge, false);
+	headto = Map[headto].Closest_Free_Spot(Move_Coord(headto, Direction(headto) + ((DIR_S << 8) - 1), CELL_LEPTON / 2 - 4), false, Map[headto].IsUnderBridge, false);
 	if (headto == COORD_NONE && Can_Enter_Cell(&Map[old]) == MOVE_OK) {
-		headto = Map[old].Closest_Free_Spot(Move_Coord(old, DirType().Direction(Center_Coord(), headto) + ((DIR_S << 8) - 1), CELL_LEPTON / 2), true, Map[old].IsUnderBridge, false);
+		headto = Map[old].Closest_Free_Spot(Move_Coord(old, Direction(headto) + ((DIR_S << 8) - 1), CELL_LEPTON / 2), true, Map[old].IsUnderBridge, false);
 	}
 
 	if (headto != COORD_NONE && BASECLASS::Start_Driver(headto)) {
@@ -2614,7 +2678,7 @@ int InfantryClass::Do_MISSION_GUARD_AREA(void)
 int InfantryClass::Do_MISSION_MOVE(void)
 {
 	if (Doing == 0x1b || Doing == 0x1c || Doing == 0x1d || Doing == 0x1e) {
-		if (Owner_HouseClass()->FUN_0050B730()) {
+		if (Owner_HouseClass()->Is_Human_Player()) {
 			Assign_Destination(NULL, true);
 			return(1);
 		}
@@ -2758,7 +2822,7 @@ void InfantryClass::Read_INI(CCINIClass & ini)
 		char buf[128];
 		ini.Get_String(INI_Name, entry, NULL, buf, sizeof(buf));
 
-		int inhouse = FUN_0050C170(strtok(buf, ","));
+		int inhouse = HouseClass::FindIndexByName(strtok(buf, ","));
 		if (inhouse != -1) {
 			HouseClass * inhousep = Houses[inhouse];
 			InfantryType classid = InfantryTypeClass::From_Name(strtok(NULL, ","));
@@ -2898,7 +2962,7 @@ void InfantryClass::Fear_AI(void)
 			}
 		} else {
 			if (Fear >= 0x32 && Doing != 0x1b && Doing != 0x1c && Doing != 0x1d && Doing != 0x1e) {
-				if (!House->FUN_0050B730() || (NavCom == NULL && !Locomotion->Is_Moving())) {
+				if (!House->Is_Human_Player() || (NavCom == NULL && !Locomotion->Is_Moving())) {
 					if (!Class->IsFraidyCat) {
 						Do_Action((DoType)5, false, false);
 					}
@@ -3005,7 +3069,7 @@ void InfantryClass::Firing_AI(void)
 deployed:
 						Do_Action((DoType)0x1d);
 					} else if (Airstrike != NULL && (Doing == 0x28 || Doing == 0x29)) {
-						Animation.Set_Stage(0);
+						Set_Stage(0);
 					} else if (primary != 0 && IsProne && Class->DoControls[0x29].Count != 0) {
 						Do_Action((DoType)0x29);
 					} else if (primary != 0 && Class->DoControls[0x28].Count != 0) {
@@ -3034,7 +3098,7 @@ deployed:
 			if (!IsProne && Class->DoControls[0x28].Count != 0) firestage = Class->SecondaryFire;
 		}
 
-		if (IsFiring && Animation.Fetch_Stage() == firestage) {
+		if (IsFiring && Fetch_Stage() == firestage) {
 			primary = What_Weapon_Should_I_Use(TarCom);
 			if (Can_Fire(TarCom, primary, true) == FIRE_OK) {
 				Fire_At(TarCom, primary);
@@ -3071,7 +3135,7 @@ deployed_idle:
 // FUNCTION: GAMEMD 0x00520AE0
 void InfantryClass::Doing_AI(void)
 {
-	if (Doing == -1 || Animation.Fetch_Stage() >= Class->DoControls[Doing].Count) {
+	if (Doing == -1 || Fetch_Stage() >= Class->DoControls[Doing].Count) {
 		switch (Doing) {
 			case 0x1b:
 				Do_Action((DoType)0x1c, true, false);
@@ -3105,7 +3169,7 @@ void InfantryClass::Doing_AI(void)
 			case 0xd:
 			case 0xe:
 			case 0xf:
-				if (Animation.Fetch_Stage() >= Class->DoControls[Doing].Count) {
+				if (Fetch_Stage() >= Class->DoControls[Doing].Count) {
 					if (Class->DeadBodies.Count() > 0) {
 						new AnimClass(Class->DeadBodies.Pick(Scen->RandomNumber), Center_Coord());
 					} else if (!Class->NotHuman) {
@@ -3118,7 +3182,7 @@ void InfantryClass::Doing_AI(void)
 			case 0x14:
 			case 0x15:
 			case 0x24:
-				if (Animation.Fetch_Stage() >= Class->DoControls[Doing].Count) {
+				if (Fetch_Stage() >= Class->DoControls[Doing].Count) {
 					Delete_Me();
 				}
 				break;
@@ -3128,8 +3192,8 @@ void InfantryClass::Doing_AI(void)
 
 			default:
 				if (Doing != -1) {
-					if (Class->DoControls[Doing].Facing != -1) {
-						PrimaryFacing.Set((DirType)(Class->DoControls[Doing].Facing << 13));
+					if (Class->DoControls[Doing].Facing != FACING_NONE) {
+						PrimaryFacing.Set(Class->DoControls[Doing].Facing);
 					}
 				}
 
@@ -3170,8 +3234,8 @@ settle:
 
 	DoInfoStruct const * info = &Class->DoControls[Doing];
 	for (int i = 0; i < info->SoundCount; i++) {
-		if (Animation.Has_Changed()) {
-			if (Animation.Fetch_Stage() % MAX(info->Count, 1) == (&info->Sound1StartFrame)[i * 2]) {
+		if (Has_Changed()) {
+			if (Fetch_Stage() % MAX(info->Count, 1) == (&info->Sound1StartFrame)[i * 2]) {
 				VocClass::PlayAt((&info->Sound1StartFrame)[i * 2 + 1], PositionCoord);
 			}
 		}
@@ -3262,7 +3326,7 @@ deployed:
 		return(-1);
 	}
 
-	if (!Owner_HouseClass()->FUN_0050B730() && Class->Deployer && Class->DeployFire && Class->UndeployDelay <= -1 && NavCom == NULL && CurrentMissionStartTime + Rule->AIAutoDeployFrameDelay[House->Difficulty] < Frame) {
+	if (!Owner_HouseClass()->Is_Human_Player() && Class->Deployer && Class->DeployFire && Class->UndeployDelay <= -1 && NavCom == NULL && CurrentMissionStartTime + Rule->AIAutoDeployFrameDelay[House->Difficulty] < Frame) {
 		if (ArchiveTarget != NULL) {
 			if (ArchiveTarget->Center_Coord().As_Cell() != Center_Coord().As_Cell()) {
 				return(-1);
@@ -3313,7 +3377,7 @@ not_ready:
 bool InfantryClass::Paradrop(Coord const & coord)
 {
 	if (BASECLASS::Paradrop(coord)) {
-		if (House->FUN_0050B730()) {
+		if (House->Is_Human_Player()) {
 			QueueMission(MISSION_GUARD, false);
 		} else {
 			QueueMission(MISSION_HUNT, false);
@@ -3549,6 +3613,19 @@ void InfantryClass::Berzerk(void)
 	IsBerzerk = true;
 }
 
+// FUNCTION: GAMEMD 0x00522100
+bool InfantryClass::Is_JumpJet(void) const
+{
+	if (!Class->JumpJet) {
+		return(false);
+	}
+
+	IPersistPtr persist(Locomotion);
+	CLSID clsid;
+	persist->GetClassID(&clsid);
+	return((clsid == CLSID_JumpjetLocomotion) ? true : false);
+}
+
 // FUNCTION: GAMEMD 0x005221D0
 bool InfantryClass::Should_JumpJet_Fly(Cell const & from, Cell const & to)
 {
@@ -3563,9 +3640,9 @@ bool InfantryClass::Should_JumpJet_Fly(Cell const & from, Cell const & to)
 		return(true);
 	}
 
-	if (House->FUN_0050B730()) {
+	if (House->Is_Human_Player()) {
 		CellClass * startptr = &Map[from];
-		if (startptr != NULL && startptr->FUN_00484AE0()) {
+		if (startptr != NULL && startptr->Is_Near_Tunnel_NW()) {
 			return(false);
 		}
 	}
@@ -3599,7 +3676,7 @@ AbstractClass * InfantryClass::Approach_Target(bool force)
 		if (!Is_Deploy_Doing(Doing)) {
 			return(BASECLASS::Approach_Target(false));
 		}
-		if (!Owner_HouseClass()->FUN_0050B730() && Class->Deployer && Class->DeployFire) {
+		if (!Owner_HouseClass()->Is_Human_Player() && Class->Deployer && Class->DeployFire) {
 			int weapon = Class->DeployFireWeapon;
 			bool inrange = In_Range(TarCom, weapon);
 			WeaponTypeClass const * wt = Get_Class_Weapon_Data(weapon)->Weapon;
@@ -3962,7 +4039,6 @@ bool InfantryClass::FUN_00522FC0(void)
 	return(Get_Mission() == MISSION_HARVEST);
 }
 
-extern int DAT_00A8F234;
 
 // FUNCTION: GAMEMD 0x00522FE0
 bool InfantryClass::ChronoWarpTo(Coord dest)
@@ -3975,10 +4051,10 @@ bool InfantryClass::ChronoWarpTo(Coord dest)
 	IsOccupyingCell = true;
 	Assign_Destination(&Map[dest]);
 	Locomotion->Force_Immediate_Destination(dest);
-	ILocomotionPtr teleport(LocomotionClass::CLSIDs::Teleport);
+	ILocomotionPtr teleport(CLSID_TeleportLocomotion);
 	IPiggybackPtr piggy(teleport);
 	if (Map[dest].IsUnderBridge) {
-		dest.Z += DAT_00A8F234;
+		dest.Z += BRIDGE_LEPTON_HEIGHT;
 	}
 	teleport->Link_To_Object(this);
 	piggy->Begin_Piggyback(Locomotion);
@@ -4036,52 +4112,3 @@ RTTIType InfantryClass::Fetch_RTTI(void) const
 
 // TEMPLATE: GAMEMD 0x00523440
 // ?Binary_Search@@YIPAUNodeElement@?$IndexClass@HPAVAbstractClass@@@@PAU12@HABU12@@Z
-
-// FUNCTION: GAMEMD 0x0051C8B0
-FireErrorType InfantryClass::Can_Fire(AbstractClass * target, int which, bool check_range) const
-{
-	if (Is_Death_Doing(Doing)) {
-		return FIRE_CANT;
-	}
-	if (Combat_Damage() < 0) {
-		InfantryClass * infantry = As_Infantry(target);
-		if (infantry == NULL || infantry->HealthRatio >= Rule->ConditionGreen) {
-			return FIRE_ILLEGAL;
-		}
-	}
-	UnitClass * unit = As_Unit(target);
-	if (unit != NULL && Techno_Type_Class()->Pushy && unit->DirectRockerLinkedUnit != NULL &&
-		unit->DirectRockerLinkedUnit != As_Techno(this)) {
-		return FIRE_ILLEGAL;
-	}
-	FireErrorType result = TechnoClass::Can_Fire(target, which, check_range);
-	if (result == FIRE_OK) {
-		if (Speed > 0.1 || (NavCom != NULL && Doing != DO_NOTHING && !MasterDoControls[Doing].Interrupt)) {
-			return FIRE_MOVING;
-		}
-		if (Is_JumpJet() && Class->JumpJetTurn && Locomotion->Is_Moving_Now()) {
-			return FIRE_MOVING;
-		}
-		WeaponTypeClass const * weapon = Get_Class_Weapon_Data(which)->Weapon;
-		if (weapon != NULL) {
-			if (weapon->UseFireParticles && NavCom != NULL) {
-				return FIRE_MOVING;
-			}
-			if (weapon->AreaFire && target != Get_Cell_Ptr()) {
-				return FIRE_ILLEGAL;
-			}
-			WarheadTypeClass const * warhead = weapon->WarheadPtr;
-			if (warhead != NULL && warhead->IvanBomb) {
-				ObjectClass * object = As_Object(target);
-				if (object != NULL && object->AttachedBomb != NULL) {
-					return FIRE_ILLEGAL;
-				}
-			}
-		}
-		FireErrorType error = Locomotion->Can_Fire();
-		if (error) {
-			return error;
-		}
-	}
-	return result;
-}

@@ -5,12 +5,13 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "geometry.h"
 #include "airstrike.h"
+#include "ftimer.h"
+#include "globals.h"
+#include "geometry.h"
 #include "_rules.h"
 #include "aircraft.h"
 #include "foot.h"
-#include "globals.h"
 #include "house.h"
 #include "rules.h"
 #include "swizzle.h"
@@ -46,15 +47,13 @@
 // SYNTHETIC: GAMEMD 0x0041D240 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0041D260 SYMBOL
-// _$E47
-
+// _$E41
 extern "C" const CLSID CLSID_AirstrikeClass;
-namespace Unsorted { extern int CurrentFrame; }
 
 // SYNTHETIC: GAMEMD 0x0041D280 SYMBOL
-// _$E78
+// _$E71
 // SYNTHETIC: GAMEMD 0x0041D2C0 SYMBOL
-// _$E76
+// _$E69
 DynamicVectorClass<AirstrikeClass *> Airstrikes;
 
 // FUNCTION: GAMEMD 0x0041D300
@@ -179,7 +178,7 @@ HRESULT STDMETHODCALLTYPE AirstrikeClass::GetClassID(CLSID * retval)
 bool AirstrikeClass::FUN_0041D7E0(ObjectClass * target)
 {
 	int recharge = Owner->Veterancy.Is_Elite() ? EliteAirstrikeRechargeTime : AirstrikeRechargeTime;
-	if (!IsOnMission && (int)TeamDissolveFrame + recharge <= Unsorted::CurrentFrame) {
+	if (!IsOnMission && (int)TeamDissolveFrame + recharge <= ::Frame) {
 		return true;
 	}
 	if (target != Target) {
@@ -205,7 +204,7 @@ void AirstrikeClass::StartMission(ObjectClass * target)
 #include "infatype.h"
 #include "map.h"
 
-extern int __fastcall FUN_0065E850(HouseClass * house, int type, int count, int mission, AbstractClass * target, AbstractClass * destination, int infantrytype, int infantrycount, AirstrikeClass * sender);
+extern int __fastcall Create_Airstrike_Planes(HouseClass * house, int type, int count, MissionType mission, AbstractClass * target, AbstractClass * destination, int infantrytype, int infantrycount, AirstrikeClass * sender);
 
 // FUNCTION: GAMEMD 0x0041D860
 void AirstrikeClass::FUN_0041D860(ObjectClass * target)
@@ -224,7 +223,7 @@ void AirstrikeClass::FUN_0041D860(ObjectClass * target)
 	}
 	Cell cell(target->Center_Coord());
 	CellClass * cellptr = &Map[cell];
-	PlanesLeft = PlaneCount = FUN_0065E850(Owner->Owner_HouseClass(), type, count, MISSION_ATTACK, cellptr, NULL, infantrytype, 0, this);
+	PlanesLeft = PlaneCount = Create_Airstrike_Planes(Owner->Owner_HouseClass(), type, count, MISSION_ATTACK, cellptr, NULL, infantrytype, 0, this);
 	if (PlanesLeft != 0) {
 		if (FirstObject != NULL) {
 			VocClass::PlayAt(Rule->AirstrikeAttackVoice, FirstObject->Get_Coord());
@@ -385,7 +384,7 @@ void AirstrikeClass::FUN_0041DC80(FootClass * foot)
 // FUNCTION: GAMEMD 0x0041DD10
 void AirstrikeClass::FUN_0041DD10(void)
 {
-	TeamDissolveFrame = Unsorted::CurrentFrame;
+	TeamDissolveFrame = ::Frame;
 	IsOnMission = false;
 	unknown_bool_3D = false;
 }
@@ -411,7 +410,6 @@ RTTIType AirstrikeClass::Fetch_RTTI(void) const
 // ?ID@?$DynamicVectorClass@PAVAirstrikeClass@@@@UAEHPBQAVAirstrikeClass@@@Z
 // TEMPLATE: GAMEMD 0x0041DE30
 // ?GetItem@?$VectorClass@PAVAirstrikeClass@@@@UBEPAVAirstrikeClass@@H@Z
-template class DynamicVectorClass<AirstrikeClass *>;
 
 // TEMPLATE: GAMEMD 0x0041DE40
 // ??8?$VectorClass@PAVAirstrikeClass@@@@UBE_NABV0@@Z
@@ -419,7 +417,6 @@ template class DynamicVectorClass<AirstrikeClass *>;
 // ?Resize@?$VectorClass@PAVAirstrikeClass@@@@UAE_NHPBQAVAirstrikeClass@@@Z
 // TEMPLATE: GAMEMD 0x0041DF30
 // ?Clear@?$VectorClass@PAVAirstrikeClass@@@@UAEXXZ
-template class VectorClass<AirstrikeClass *>;
 
 // TEMPLATE: GAMEMD 0x0041DF60
 // ?ID@?$VectorClass@PAVAirstrikeClass@@@@UAEHABQAVAirstrikeClass@@@Z

@@ -4,8 +4,8 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
-#include "geometry.h"
 #include "rect.h"
+#include "geometry.h"
 #include "connect.h"
 #include "_timer.h"
 #include "dbgprint.h"
@@ -15,37 +15,39 @@
 #include <math.h>
 
 
-extern ConnectionClass *DAT_00A8EA0C;
+#include "ipxmgr.h"
+#include "ipxgconn.h"
+extern IPXManagerClass Ipx;
 
 
 // SYNTHETIC: GAMEMD 0x0048BC50 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x0048BC70 SYMBOL
 // _$E2
-// SYNTHETIC: GAMEMD 0x0048BCA0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BC70 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x0048BCC0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BCA0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x0048BCE0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BCC0 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x0048BD00 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BCE0 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x0048BD20 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BD00 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x0048BD40 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BD20 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x0048BD80 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BD40 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x0048BDB0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BD80 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x0048BDE0 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BDB0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x0048BE10 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BDE0 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x0048BE20 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BE10 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x0048BE40 SYMBOL
+// SYNTHETIC: GAMEMD 0x0048BE20 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x0048BE40 SYMBOL
+// _$E41
 
 // FUNCTION: GAMEMD 0x0048BE60
 ConnectionClass::ConnectionClass (int numsend, int numreceive,
@@ -261,7 +263,7 @@ int ConnectionClass::Receive_Packet (void * buf, int buflen)
 			ackpacket.Field3 = 0;
 		}
 		DebugString("Sending ACK for packet %d to be forwarded to %02x\n", packet->PacketID, ackpacket.Field3);
-		Send ((char *)&ackpacket, sizeof(CommHeaderType), NULL, 0, this == DAT_00A8EA0C, 0);
+		Send ((char *)&ackpacket, sizeof(CommHeaderType), NULL, 0, this == Ipx.LobbyChannel, 0);
 
 		return(1);
 	}
@@ -364,7 +366,7 @@ int ConnectionClass::Service_Send_Queue (void)
 		if (curtime - send_entry->LastTime > RetryDelta) {
 
 			Send (send_entry->Buffer, send_entry->BufLen, send_entry->ExtraBuffer,
-				send_entry->ExtraLen, this == DAT_00A8EA0C, send_entry->Port);
+				send_entry->ExtraLen, this == Ipx.LobbyChannel, send_entry->Port);
 
 			send_entry->LastTime = curtime;
 			if (send_entry->SendCount==0) {
@@ -453,3 +455,9 @@ const char *ConnectionClass::Command_Name(int command)
 
 // SYNTHETIC: GAMEMD 0x0048C650
 // ??_GConnectionClass@@UAEPAXI@Z
+
+char const * ConnectionClass::Commands[PACKET_COUNT] = {
+	"ADATA",
+	"NDATA",
+	"ACK"
+};

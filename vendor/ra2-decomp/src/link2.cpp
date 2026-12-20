@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_surface.h"
 #include "geometry.h"
 #include "rect.h"
 #include "linetrail.h"
@@ -12,6 +13,7 @@
 #include "_tactica.h"
 #include "tactical.h"
 #include "dsurface.h"
+#include "_rect.h"
 #include "globals.h"
 
 // SYNTHETIC: GAMEMD 0x00556790 SYMBOL
@@ -44,9 +46,9 @@
 // _$E41
 
 // SYNTHETIC: GAMEMD 0x005569A0 SYMBOL
-// _$E78
+// _$E72
 // SYNTHETIC: GAMEMD 0x005569E0 SYMBOL
-// _$E76
+// _$E70
 static DynamicVectorClass<LineTrail *> LineTrailArray(0);
 
 
@@ -131,7 +133,7 @@ void LineTrail::Draw(void)
 		TacticalMap->Coord_To_Pixel(to->Position, end);
 		int start_height = -2 - Tactical::Z_Lepton_To_Pixel(from->Position.Z);
 		int end_height = -2 - Tactical::Z_Lepton_To_Pixel(to->Position.Z);
-		DSurface::Composite->Draw_Trail_Line(DSurface::ViewBounds, start, end, Color, from->Value, start_height, end_height);
+		CompositeSurface->Draw_Trail_Line(TacticalRect, start, end, Color, from->Value, start_height, end_height);
 
 		slot++;
 		if (slot >= 32) slot = 0;
@@ -177,7 +179,6 @@ void LineTrail::Delete_All(void)
 // ?ID@?$DynamicVectorClass@PAVLineTrail@@@@UAEHPBQAVLineTrail@@@Z
 // TEMPLATE: GAMEMD 0x00556F00
 // ?GetItem@?$VectorClass@PAVLineTrail@@@@UBEPAVLineTrail@@H@Z
-template class DynamicVectorClass<LineTrail *>;
 
 // TEMPLATE: GAMEMD 0x00556F10
 // ??8?$VectorClass@PAVLineTrail@@@@UBE_NABV0@@Z
@@ -185,7 +186,6 @@ template class DynamicVectorClass<LineTrail *>;
 // ?Resize@?$VectorClass@PAVLineTrail@@@@UAE_NHPBQAVLineTrail@@@Z
 // TEMPLATE: GAMEMD 0x00557000
 // ?Clear@?$VectorClass@PAVLineTrail@@@@UAEXXZ
-template class VectorClass<LineTrail *>;
 
 // TEMPLATE: GAMEMD 0x00557030
 // ?ID@?$VectorClass@PAVLineTrail@@@@UAEHABQAVLineTrail@@@Z

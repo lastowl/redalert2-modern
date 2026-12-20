@@ -4,14 +4,15 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "globals.h"
 #include "geometry.h"
+#include "ftimer.h"
 #include "rect.h"
 #include "mission.h"
 #include "_bench.h"
 #include "_mission.h"
 #include "bench.h"
 #include "ccini.h"
-#include "globals.h"
 #include "incdec.h"
 #include "mono.h"
 #include "bench.hh"
@@ -45,7 +46,6 @@
 // SYNTHETIC: GAMEMD 0x005B2D80 SYMBOL
 // _$E41
 
-namespace Unsorted { extern int CurrentFrame; }
 
 // FUNCTION: GAMEMD 0x005B2DA0
 MissionClass::MissionClass(void) :
@@ -239,7 +239,7 @@ void MissionClass::Set_Mission(MissionType mission)
 	MissionQueue = MISSION_NONE;
 	IsMissionUnloadStandby = false;
 	Status = 0;
-	CurrentMissionStartTime = Unsorted::CurrentFrame;
+	CurrentMissionStartTime = ::Frame;
 	MissionAccumulateTime = 0;
 	Timer = 0;
 }
@@ -315,7 +315,7 @@ bool MissionClass::Commence(void)
 		MissionQueue = MISSION_NONE;
 		Timer = 0;
 		Status = 0;
-		CurrentMissionStartTime = Unsorted::CurrentFrame;
+		CurrentMissionStartTime = ::Frame;
 		MissionAccumulateTime = 0;
 		IsMissionUnloadStandby = false;
 		return(true);

@@ -194,6 +194,7 @@
 #include "rtti.hh"
 #include "_tactica.h"
 #include "_surface.h"
+#include "dsurface.h"	// P113: upstream declares CompositeSurface a DSurface *
 #include "surface.h"
 #include "tactical.h"
 #include "conquer.h"
@@ -1328,7 +1329,7 @@ int Run_Order(int frame, char const * text)
 				anim != NULL ? 1 : 0, data.Powered ? 1 : 0);
 			if (anim != NULL) {
 				Cell cell = anim->Get_Cell();
-				fprintf(stderr, " stage %d/%d invisible %d poweroff %d paused %d limbo %d @%d,%d", anim->Animation.Fetch_Stage(),
+				fprintf(stderr, " stage %d/%d invisible %d poweroff %d paused %d limbo %d @%d,%d", anim->Fetch_Stage(),
 					anim->Stage_Count(), anim->Invisible, anim->PowerOff, anim->Paused, anim->IsInLimbo, cell.X, cell.Y);
 				fprintf(stderr, " delay %d fogged %d detail %d image %d layer %d", anim->LoopDelay, anim->IsFogged,
 					anim->Type->DetailLevel, anim->Get_Image_Data() != NULL ? 1 : 0, (int)anim->In_Which_Layer());

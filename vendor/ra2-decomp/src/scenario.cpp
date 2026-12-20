@@ -4,10 +4,14 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+
+extern int WestwoodOnline_GameID;
+#include "audattr.h"
 #include "geometry.h"
 #include "scenario.h"
 #include "_bench.h"
 #include "_keyboar.h"
+#include "object.h"
 #include "_logic.h"
 #include "_map.h"
 #include "_palette.h"
@@ -101,6 +105,8 @@
 #include "unit.h"
 #include "unittype.h"
 #include "vein.h"
+#include "smudtype.h"
+#include "terrtype.h"
 #include "vox.h"
 #include "wave.h"
 #include "waypoint.h"
@@ -112,6 +118,8 @@
 #include <stddef.h>
 #include "stringtable.h"
 #include "narrow.h"
+
+extern int WestwoodOnline_Tournament;
 
 // SYNTHETIC: GAMEMD 0x00683070 SYMBOL
 // _$E2
@@ -140,31 +148,29 @@
 // SYNTHETIC: GAMEMD 0x00683240 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x00683260 SYMBOL
-// _$E50
-
+// _$E44
 bool Read_Scenario(char const * fname);
-int __fastcall FUN_004790A0(int timeout);
-void __fastcall FUN_005BF260(int movie, int theme, bool a, bool b, bool c);
-void __fastcall FUN_004B6C30(void);
+void __fastcall Play_Movie(VQType movie, ThemeType theme, bool a, bool b, bool c);
+void __fastcall Dropship_Screen(void);
 void __fastcall Free_Interface_Art(void);
 void __fastcall FUN_007781A0(void);
 void __fastcall FUN_0078ABF0(bool a, wchar_t const * text);
-extern bool ScenarioStarted;
-extern void * AudioGroupAttribs1;
-extern int DAT_0083D834;
-extern bool DAT_00B054CC;
-extern int DAT_00B07784;
+
+#include "audattr.h"
+extern AudioAttribs * AudioGroupAttribs1;
+int DAT_0083D834 = 16384;
+bool DAT_00B054CC;
+extern int ScenarioInputUnlockFrame;
 extern bool UserInputLocked;
 void __fastcall FUN_00406F00(void);
 void __fastcall Audio_Resume_All(void);
-int __fastcall FUN_004072B0(void * p);
-void __fastcall FUN_00407150(void * p, int value);
-void __fastcall FUN_005BF500(bool pause);
+
+void __fastcall Pause_Ingame_Movie(bool pause);
 
 // SYNTHETIC: GAMEMD 0x00683280 SYMBOL
-// _$E286
+// _$E279
 // SYNTHETIC: GAMEMD 0x006832B0 SYMBOL
-// _$E284
+// _$E277
 CDTimerClass<SystemTimerClass> ScenUnusedTimer;
 
 // FUNCTION: GAMEMD 0x006832C0
@@ -366,7 +372,7 @@ bool Start_Scenario(char const * name, bool briefing, CampaignType campaign)
 	} else {
 		if (Session.Options.ScenarioIndex != -1) {
 			MultiMission * multi = Session.Scenarios[Session.Options.ScenarioIndex];
-			if (multi->Is_On_CD((DiskID)FUN_004790A0(60)) == false) {
+			if (multi->Is_On_CD((DiskID)CD::Get_Current_Disk(60)) == false) {
 				CD::Set_Required_Disk(multi->On_Which_CD());
 			}
 		}
@@ -394,7 +400,7 @@ bool Start_Scenario(char const * name, bool briefing, CampaignType campaign)
 			}
 			if (movie != VQ_NONE) {
 				Theme.Stop(false);
-				FUN_005BF260(movie, -1, true, true, true);
+				Play_Movie(movie, THEME_NONE, true, true, true);
 			}
 		}
 	}
@@ -418,11 +424,11 @@ bool Start_Scenario(char const * name, bool briefing, CampaignType campaign)
 	}
 
 	if (Scen->StartingDropships > 0) {
-		FUN_004B6C30();
+		Dropship_Screen();
 	}
 
 	if (briefing) {
-		FUN_005BF260(Scen->ActionMovie, -1, true, true, true);
+		Play_Movie(Scen->ActionMovie, THEME_NONE, true, true, true);
 	}
 
 	if (VisibleRect.Width != Options.ScreenWidth || VisibleRect.Height != Options.ScreenHeight) {
@@ -446,7 +452,7 @@ bool Start_Scenario(char const * name, bool briefing, CampaignType campaign)
 
 	FUN_007781A0();
 
-	ScenarioStarted = true;
+	ScenarioActive = true;
 	TacticalActive = true;
 
 	if (Session.Type == GAME_INTERNET) {
@@ -459,15 +465,15 @@ bool Start_Scenario(char const * name, bool briefing, CampaignType campaign)
 void Pause_Scenario(void)
 {
 	FUN_00406F00();
-	DAT_0083D834 = FUN_004072B0(AudioGroupAttribs1);
-	FUN_00407150(AudioGroupAttribs1, 0x4000);
+	DAT_0083D834 = AudioLevelGetVal(&AudioGroupAttribs1->VolumeLevel);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, 0x4000);
 
 	if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
 		DebugString("Paused ElapsedTimer = %ld\n", Scen->ElapsedTimer.Value());
 		Scen->ElapsedTimer.Stop();
 	}
 
-	FUN_005BF500(true);
+	Pause_Ingame_Movie(true);
 
 	if (ToolTips != NULL) {
 		ToolTips->Activate(false);
@@ -493,9 +499,9 @@ void Resume_Scenario(void)
 		ToolTips->Activate(Options.ToolTips);
 	}
 
-	FUN_00407150(AudioGroupAttribs1, DAT_0083D834);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, DAT_0083D834);
 	DAT_0083D834 = 0x4000;
-	FUN_005BF500(false);
+	Pause_Ingame_Movie(false);
 	Audio_Resume_All();
 }
 
@@ -556,7 +562,7 @@ void Lock_Scenario_Input(void)
 	Scen->IsInputLocked = true;
 	UserInputLocked = true;
 	Keyboard->Clear();
-	DAT_00B07784 = 0;
+	ScenarioInputUnlockFrame = 0;
 }
 
 // FUNCTION: GAMEMD 0x00684290
@@ -571,7 +577,7 @@ void Unlock_Scenario_Input(void)
 	Scen->IsInputLocked = false;
 	UserInputLocked = false;
 	Keyboard->Clear();
-	DAT_00B07784 = 0;
+	ScenarioInputUnlockFrame = 0;
 }
 
 // FUNCTION: GAMEMD 0x006842F0
@@ -652,20 +658,19 @@ bool Wait_For_Players_To_Load(void)
 	return(true);
 }
 
-void __fastcall FUN_0071DCA0(TheaterType theater);
-void __fastcall FUN_00660C50(void);
+
+void __fastcall Reset_Radar_Event_Cells(void);
 void __fastcall FUN_00734210(void);
-void __fastcall FUN_0074D450(TheaterType theater);
-void __fastcall FUN_006B5490(TheaterType theater);
+
 
 void __fastcall Set_Frame_Rate_Limit(int value);
 void __fastcall FUN_0055AF50(int value);
 
-void __fastcall FUN_004A3C30(void * palette, int rate, void (* callback)(void));
+void __fastcall Set_Palette(PaletteClass const & palette, int rate, void (* callback)(void));
 bool Wait_For_Players_To_Load(void);
-namespace Game { namespace Network { extern int Tournament; extern int WOLGameID; } }
+namespace Game { namespace Network { extern int Tournament;  } }
 #include "ownertalk.h"
-int __fastcall FUN_0072B380(void);
+ConvertClass * __fastcall FUN_0072B380(void);
 void __fastcall Multiplayer_Last_Minute_Fixups(bool official);
 
 // FUNCTION: GAMEMD 0x00684620
@@ -705,8 +710,8 @@ bool Read_Scenario(char const * fname)
 		wchar_t const * prog_msg = NULL;
 		wchar_t prog_msg_buffer[129];
 
-		if (Session.Type == GAME_INTERNET && Game::Network::Tournament) {
-			swprintf(prog_msg_buffer, StringTable::LoadString("TXT_GAME_ID", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x4af), Game::Network::WOLGameID);
+		if (Session.Type == GAME_INTERNET && WestwoodOnline_Tournament) {
+			swprintf(prog_msg_buffer, StringTable::LoadString("TXT_GAME_ID", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x4af), WestwoodOnline_GameID);
 			prog_msg = prog_msg_buffer;
 		}
 
@@ -776,7 +781,7 @@ bool Read_Scenario(char const * fname)
 
 	if (!read_ok) {
 		DebugString("Error - Unable to read scenario: %s\n", name);
-		FUN_004A3C30(&GamePalette, 7, Call_Back);
+		Set_Palette(GamePalette, 7, Call_Back);
 		WWMessageBox().Process(StringTable::LoadString("TXT_UNABLE_READ_SCENARIO", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x50d), StringTable::LoadString("TXT_OK", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x50d), NULL, NULL, false);
 
 		ScenarioInit--;
@@ -789,7 +794,7 @@ bool Read_Scenario(char const * fname)
 	}
 
 	Session.Messages.Init(
-		DSurface::ViewBounds.X + 3, DSurface::ViewBounds.Y,
+		TacticalRect.X + 3, TacticalRect.Y,
 		6,
 		98,
 		7 * 2,
@@ -797,7 +802,7 @@ bool Read_Scenario(char const * fname)
 		0,
 		20,
 		98,
-		DSurface::ViewBounds.Width - 6);
+		TacticalRect.Width - 6);
 
 	Fill_In_Data();
 
@@ -934,7 +939,7 @@ void Fill_In_Data(void)
 	}
 
 	Map.Compute_Zone_Connections();
-	Map.Update_Pathfinding_1();
+	Map.Zone_Reset();
 	Map.Reset_All_Subzones();
 	Map.Set_WasUnderBridge_Flags();
 
@@ -965,9 +970,9 @@ void Post_Load_Game(void)
 {
 	BuildingTypeClass::Post_Load_Game();
 	TiberiumClass::Post_Load_Game();
-	FUN_0074D450(Scen->Theater);
-	FUN_0071DCA0(Scen->Theater);
-	FUN_006B5490(Scen->Theater);
+	VeinholeMonsterClass::Init(Scen->Theater);
+	TerrainTypeClass::Init(Scen->Theater);
+	SmudgeTypeClass::Init(Scen->Theater);
 	Map.Post_Load_Radar_Fixup();
 
 	TechnoClass::ActionLineTimer.Stop();
@@ -981,7 +986,7 @@ void Post_Load_Game(void)
 	InvalidateRect(MainWindow, NULL, FALSE);
 	FUN_00734210();
 	((TechnoClass *)NULL)->ClearSidebarTabObject();
-	FUN_00660C50();
+	Reset_Radar_Event_Cells();
 }
 
 void __fastcall Sound_Clear_Static(void);
@@ -996,7 +1001,7 @@ void Clear_Scenario(void)
 	Scen->UniqueID = 1000 * 1000;
 	Scen->RandomNumber.unknown_00 = true;
 	DAT_0083D834 = 0x4000;
-	FUN_00407150(AudioGroupAttribs1, 0x4000);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, 0x4000);
 	Sound_Clear_Static();
 
 	PlayerPtr = NULL;
@@ -1091,18 +1096,17 @@ void Clear_Scenario(void)
 	Scen->RandomNumber.unknown_00 = false;
 	FUN_00734210();
 	((TechnoClass *)NULL)->ClearSidebarTabObject();
-	FUN_00660C50();
+	Reset_Radar_Event_Cells();
 	Scen->UniqueID = 1000 * 1000;
 }
 
 void __fastcall Load_Interface_Art(void);
-void __fastcall FUN_005BF450(void);
+void __fastcall Stop_Ingame_Movie(void);
 void __fastcall Audio_Stop_Events(void);
 void __fastcall Speech_Stop(bool a);
 void __fastcall FUN_00752CA0(void);
-void __fastcall Audio_Level_Fade_To_Zero(void * p);
-void __fastcall AudioLevelWaitFade(void * p);
-bool __fastcall FUN_007529E0(void);
+void __fastcall Audio_Level_Fade_To_Zero(AudioLevel * p);
+void __fastcall AudioLevelWaitFade(AudioLevel * p);
 void __fastcall Darken_Surface(Surface * surface, bool flag);
 bool Net2Init_Network(void);
 namespace CopyProtection { bool CheckProtectedData(void); }
@@ -1120,23 +1124,23 @@ void Do_Win(void)
 		}
 	}
 
-	ScenarioStarted = false;
+	ScenarioActive = false;
 	TacticalActive = false;
 
 	Scen->ElapsedTimer.Stop();
-	FUN_005BF450();
+	Stop_Ingame_Movie();
 
 	MouseCursor->Erase_Mouse(HiddenSurface);
 	MouseCursor->Release_Mouse();
 	Map.Set_Default_Mouse(MOUSE_NORMAL, false);
 	MouseCursor->Hide_Mouse();
 
-	Audio_Level_Fade_To_Zero(AudioGroupAttribs1);
-	AudioLevelWaitFade(AudioGroupAttribs1);
+	Audio_Level_Fade_To_Zero(&AudioGroupAttribs1->VolumeLevel);
+	AudioLevelWaitFade(&AudioGroupAttribs1->VolumeLevel);
 
 	int timeout = TickCount + 300;
 
-	while (FUN_007529E0() && timeout > TickCount) {
+	while (Is_Speaking() && timeout > TickCount) {
 		Call_Back();
 	}
 
@@ -1144,7 +1148,7 @@ void Do_Win(void)
 	FUN_00752CA0();
 	Audio_Stop_Events();
 	Sound_Clear_Static();
-	FUN_00407150(AudioGroupAttribs1, 0x4000);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, 0x4000);
 	Toggle_Display_Mode(false);
 
 	if (Session.Type != GAME_NORMAL) {
@@ -1193,7 +1197,7 @@ void Do_Win(void)
 		FUN_0078ABF0(false, L"");
 	}
 
-	FUN_005BF260(Scen->WinMovie, -1, true, true, true);
+	Play_Movie(Scen->WinMovie, THEME_NONE, true, true, true);
 
 	if (!Session.Play) {
 		Keyboard->Clear();
@@ -1203,10 +1207,10 @@ void Do_Win(void)
 		}
 
 		if (Scen->PostScoreMovie != VQ_NONE) {
-			FUN_005BF260(Scen->PostScoreMovie, -1, true, true, true);
+			Play_Movie(Scen->PostScoreMovie, THEME_NONE, true, true, true);
 		}
 		if (Scen->PreMapSelectMovie != VQ_NONE) {
-			FUN_005BF260(Scen->PreMapSelectMovie, -1, true, true, true);
+			Play_Movie(Scen->PreMapSelectMovie, THEME_NONE, true, true, true);
 		}
 
 		if (!CopyProtection::CheckProtectedData() || Scen->IsOneTimeOnly) {
@@ -1217,7 +1221,7 @@ void Do_Win(void)
 
 		if (Scen->IsEndOfGame) {
 			if (Scen->Campaign != CAMPAIGN_NONE) {
-				FUN_005BF260(Campaigns[Scen->Campaign]->FinalMovie, -1, true, true, true);
+				Play_Movie(Campaigns[Scen->Campaign]->FinalMovie, THEME_NONE, true, true, true);
 			}
 			Show_Who_Was_Responsible();
 			GameActive = false;
@@ -1325,7 +1329,7 @@ void Do_Win(void)
 	}
 
 	Map.Render();
-	FUN_004A3C30(&GamePalette, 7, Call_Back);
+	Set_Palette(GamePalette, 7, Call_Back);
 }
 
 // FUNCTION: GAMEMD 0x00685DC0
@@ -1338,11 +1342,11 @@ void Do_Lose(void)
 		}
 	}
 
-	ScenarioStarted = false;
+	ScenarioActive = false;
 	TacticalActive = false;
 
 	Scen->ElapsedTimer.Stop();
-	FUN_005BF450();
+	Stop_Ingame_Movie();
 
 	MouseCursor->Erase_Mouse(HiddenSurface);
 	MouseCursor->Release_Mouse();
@@ -1350,12 +1354,12 @@ void Do_Lose(void)
 	MouseCursor->Hide_Mouse();
 	Toggle_Display_Mode(false);
 
-	Audio_Level_Fade_To_Zero(AudioGroupAttribs1);
-	AudioLevelWaitFade(AudioGroupAttribs1);
+	Audio_Level_Fade_To_Zero(&AudioGroupAttribs1->VolumeLevel);
+	AudioLevelWaitFade(&AudioGroupAttribs1->VolumeLevel);
 
 	int timeout = TickCount + 300;
 
-	while (FUN_007529E0() && timeout > TickCount) {
+	while (Is_Speaking() && timeout > TickCount) {
 		Call_Back();
 	}
 
@@ -1363,7 +1367,7 @@ void Do_Lose(void)
 	FUN_00752CA0();
 	Audio_Stop_Events();
 	Sound_Clear_Static();
-	FUN_00407150(AudioGroupAttribs1, 0x4000);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, 0x4000);
 
 	bool finished = false;
 
@@ -1411,7 +1415,7 @@ void Do_Lose(void)
 		FUN_0078ABF0(false, L"");
 	}
 
-	FUN_005BF260(Scen->LoseMovie, -1, true, true, true);
+	Play_Movie(Scen->LoseMovie, THEME_NONE, true, true, true);
 	Darken_Surface(NULL, true);
 
 	if ((Session.Type == GAME_NORMAL && !Session.Play && WWMessageBox().Process(StringTable::LoadString("TXT_TO_REPLAY", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x9ff), StringTable::LoadString("TXT_YES", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x9ff), StringTable::LoadString("TXT_NO", NULL, "D:\\ra2mdpost\\Scenario.CPP", 0x9ff), NULL, false) == 0) || finished) {
@@ -1499,7 +1503,7 @@ void Do_Restart(void)
 {
 	Load_Interface_Art();
 	Toggle_Display_Mode(false);
-	ScenarioStarted = false;
+	ScenarioActive = false;
 	TacticalActive = false;
 
 	if (ToolTips != NULL) {
@@ -1507,7 +1511,7 @@ void Do_Restart(void)
 	}
 
 	Scen->ElapsedTimer.Stop();
-	FUN_005BF450();
+	Stop_Ingame_Movie();
 
 	CDTimerClass<SystemTimerClass> timer;
 	timer = 60;
@@ -1537,13 +1541,13 @@ void Do_Restart(void)
 // FUNCTION: GAMEMD 0x00686570
 void Do_Abort(void)
 {
-	ScenarioStarted = false;
+	ScenarioActive = false;
 	TacticalActive = false;
 
 	Scen->ElapsedTimer.Stop();
 	Scen->Scenario = 1;
 
-	FUN_005BF450();
+	Stop_Ingame_Movie();
 	Keyboard->Clear();
 
 	MouseCursor->Erase_Mouse(HiddenSurface);
@@ -1551,13 +1555,13 @@ void Do_Abort(void)
 	Map.Set_Default_Mouse(MOUSE_NORMAL, false);
 	Theme.Stop(true);
 
-	Audio_Level_Fade_To_Zero(AudioGroupAttribs1);
+	Audio_Level_Fade_To_Zero(&AudioGroupAttribs1->VolumeLevel);
 	VoxClass::Play("EVA_BattleControlTerminated", 2, -1);
-	AudioLevelWaitFade(AudioGroupAttribs1);
+	AudioLevelWaitFade(&AudioGroupAttribs1->VolumeLevel);
 
 	int timeout = TickCount + 300;
 
-	while (FUN_007529E0() && timeout > TickCount) {
+	while (Is_Speaking() && timeout > TickCount) {
 		Call_Back();
 	}
 
@@ -1565,7 +1569,7 @@ void Do_Abort(void)
 	FUN_00752CA0();
 	Audio_Stop_Events();
 	Sound_Clear_Static();
-	FUN_00407150(AudioGroupAttribs1, 0x4000);
+	AudioLevelSet(&AudioGroupAttribs1->VolumeLevel, 0x4000);
 	Toggle_Display_Mode(false);
 	GameActive = false;
 }
@@ -1655,7 +1659,7 @@ void Multiplayer_Last_Minute_Fixups(bool official)
 
 	Map.Compute_Start_Pos();
 
-	HouseClass * special_hptr = House_From_HousesType(HouseTypeClass::From_Name("Special"));
+	HouseClass * special_hptr = HouseClass::FindByCountryIndex(HouseTypeClass::From_Name("Special"));
 
 	for (int i = 0; i < Houses.Count(); i++) {
 		Houses[i]->Base.House = Houses[i];
@@ -1688,8 +1692,6 @@ void Multiplayer_Last_Minute_Fixups(bool official)
 }
 
 #include "beacon.h"
-extern wchar_t DAT_00887734[];
-extern char DAT_00889F64[];
 bool __fastcall Prep_For_Side(int side);
 void __fastcall FUN_005EE9D0(bool official);
 void Clear_Radar_Events(void);
@@ -1752,12 +1754,12 @@ again:
 
 			Scen->Description[0] = L'\0';
 			if (mini.Is_Present(Scen->ScenarioName, "Name")) {
-				mini.Get_UnicodeString(Scen->ScenarioName, "Name", DAT_00887734, Scen->Description, ARRAY_SIZE(Scen->Description));
+				mini.Get_UnicodeString(Scen->ScenarioName, "Name", L"", Scen->Description, ARRAY_SIZE(Scen->Description));
 			}
 
 			Scen->BriefingText[0] = L'\0';
 			if (mini.Is_Present(Scen->ScenarioName, "Briefing")) {
-				mini.Get_String(Scen->ScenarioName, "Briefing", DAT_00889F64, Scen->BriefingCSF, sizeof(Scen->BriefingCSF));
+				mini.Get_String(Scen->ScenarioName, "Briefing", "", Scen->BriefingCSF, sizeof(Scen->BriefingCSF));
 				if (strlen(Scen->BriefingCSF) != 0) {
 					wcsncpy(Scen->BriefingText, StringTable::LoadString(Scen->BriefingCSF, NULL, "D:\\ra2mdpost\\Scenario.CPP", 0xc5f), ARRAY_SIZE(Scen->BriefingText));
 					Scen->BriefingText[ARRAY_SIZE(Scen->BriefingText) - 1] = L'\0';
@@ -1766,7 +1768,7 @@ again:
 
 			Scen->UIName[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "UIName")) {
-				mini.Get_String(Scen->ScenarioName, "UIName", DAT_00889F64, Scen->UIName, sizeof(Scen->UIName));
+				mini.Get_String(Scen->ScenarioName, "UIName", "", Scen->UIName, sizeof(Scen->UIName));
 				if (strlen(Scen->UIName) != 0) {
 					wcsncpy(Scen->Description, StringTable::LoadString(Scen->UIName, NULL, "D:\\ra2mdpost\\Scenario.CPP", 0xc6b), ARRAY_SIZE(Scen->Description));
 					Scen->Description[ARRAY_SIZE(Scen->Description) - 1] = L'\0';
@@ -1782,12 +1784,12 @@ again:
 
 			Scen->LSLoadMessage[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "LSLoadMessage")) {
-				mini.Get_String(Scen->ScenarioName, "LSLoadMessage", DAT_00889F64, Scen->LSLoadMessage, sizeof(Scen->LSLoadMessage));
+				mini.Get_String(Scen->ScenarioName, "LSLoadMessage", "", Scen->LSLoadMessage, sizeof(Scen->LSLoadMessage));
 			}
 
 			Scen->LSBrief[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "LSLoadBriefing")) {
-				mini.Get_String(Scen->ScenarioName, "LSLoadBriefing", DAT_00889F64, Scen->LSBrief, sizeof(Scen->LSBrief));
+				mini.Get_String(Scen->ScenarioName, "LSLoadBriefing", "", Scen->LSBrief, sizeof(Scen->LSBrief));
 			}
 
 			if (mini.Is_Present(Scen->ScenarioName, "LS640BriefLocX")) {
@@ -1805,17 +1807,17 @@ again:
 
 			Scen->LS640BkgdName[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "LS640BkgdName")) {
-				mini.Get_String(Scen->ScenarioName, "LS640BkgdName", DAT_00889F64, Scen->LS640BkgdName, sizeof(Scen->LS640BkgdName));
+				mini.Get_String(Scen->ScenarioName, "LS640BkgdName", "", Scen->LS640BkgdName, sizeof(Scen->LS640BkgdName));
 			}
 
 			Scen->LS800BkgdName[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "LS800BkgdName")) {
-				mini.Get_String(Scen->ScenarioName, "LS800BkgdName", DAT_00889F64, Scen->LS800BkgdName, sizeof(Scen->LS800BkgdName));
+				mini.Get_String(Scen->ScenarioName, "LS800BkgdName", "", Scen->LS800BkgdName, sizeof(Scen->LS800BkgdName));
 			}
 
 			Scen->LS800BkgdPal[0] = '\0';
 			if (mini.Is_Present(Scen->ScenarioName, "LS800BkgdPal")) {
-				mini.Get_String(Scen->ScenarioName, "LS800BkgdPal", DAT_00889F64, Scen->LS800BkgdPal, sizeof(Scen->LS800BkgdPal));
+				mini.Get_String(Scen->ScenarioName, "LS800BkgdPal", "", Scen->LS800BkgdPal, sizeof(Scen->LS800BkgdPal));
 			}
 		}
 	}
@@ -1872,7 +1874,7 @@ again:
 		delete TacticalMap;
 	}
 	TacticalMap = new Tactical;
-	TacticalMap->Set_View_Dimensions(DSurface::ViewBounds);
+	TacticalMap->Set_View_Dimensions(TacticalRect);
 
 	Scen->Theater = ini.Get_TheaterType("Map", "Theater", THEATER_TEMPERATE);
 	Init_Theater(Scen->Theater);
@@ -2148,7 +2150,7 @@ void Write_Scenario_INI(char const * fname, bool mplayer)
 	ini.Save(rawfile, true);
 }
 
-extern HouseClass * DAT_00AC1198;
+extern HouseClass * ObserverHouse;
 
 // FUNCTION: GAMEMD 0x00687F10
 void Assign_Houses(void)
@@ -2166,7 +2168,7 @@ void Assign_Houses(void)
 	for (i = 0; i < MAX_PLAYERS; i++) {
 		assigned[i] = false;
 	}
-	DAT_00AC1198 = NULL;
+	ObserverHouse = NULL;
 
 	for (i = 0; i < count; i++) {
 		int index = -1;
@@ -2205,7 +2207,7 @@ void Assign_Houses(void)
 			PlayerPtr->IsPlayerControl = true;
 		}
 		if (player->Slot.SpectatorFlag == -1) {
-			DAT_00AC1198 = housep;
+			ObserverHouse = housep;
 		}
 
 		housep->Control.TechLevel = BuildLevel;
@@ -2260,7 +2262,7 @@ void Assign_Houses(void)
 }
 
 // FUNCTION: GAMEMD 0x00688380
-DynamicVectorClass<Cell> Build_Start_Waypoint_List(void)
+DynamicVectorClass<Cell> Build_Start_Waypoint_List(char official)
 {
 	DynamicVectorClass<Cell> waypts;
 
@@ -2307,17 +2309,7 @@ DynamicVectorClass<Cell> Build_Start_Waypoint_List(void)
 	return(waypts);
 }
 
-DynamicVectorClass<Cell> __fastcall FUN_00688380(char arg);
 
-static inline bool Is_Base_Unit(UnitTypeClass const * type)
-{
-	for (int i = 0; i < Rule->BaseUnit.Count(); i++) {
-		if (Rule->BaseUnit[i] == type) {
-			return true;
-		}
-	}
-	return false;
-}
 
 // FUNCTION: GAMEMD 0x006886B0
 void Create_Units(bool official)
@@ -2338,7 +2330,7 @@ void Create_Units(bool official)
 	for (int u = 0; u < UnitTypes.Count(); u++) {
 		UnitTypeClass * utype = UnitTypes[u];
 		if (utype->IsAllowedToStartInMultiplayer) {
-			if (!Is_Base_Unit(utype)) {
+			if (!Rule->BaseUnit.Is_In_List(utype)) {
 				total_cost += utype->Raw_Cost();
 				total_objs++;
 			}
@@ -2356,7 +2348,7 @@ void Create_Units(bool official)
 	int average_cost = total_cost / total_objs;
 	int max_value = unit_count * average_cost;
 
-	DynamicVectorClass<Cell> waypts = FUN_00688380(official);
+	DynamicVectorClass<Cell> waypts = Build_Start_Waypoint_List(official);
 	bool taken[16];
 	for (int index = 0; index < ARRAY_SIZE(taken); index++) {
 		taken[index] = false;
@@ -2378,7 +2370,7 @@ void Create_Units(bool official)
 			UnitTypeClass * utype = UnitTypes[unit];
 			if (utype->IsAllowedToStartInMultiplayer) {
 				if (utype->Level <= hptr->Control.TechLevel && (utype->Ownable & mask)) {
-					if (!Is_Base_Unit(utype)) {
+					if (!Rule->BaseUnit.Is_In_List(utype)) {
 						units.Add(utype);
 					}
 				}
@@ -2473,7 +2465,7 @@ void Create_Units(bool official)
 					tobj->Veterancy.Set_Elite(true);
 				}
 
-				if (!hptr->FUN_0050B730()) {
+				if (!hptr->Is_Human_Player()) {
 					tobj->Set_Mission(MISSION_GUARD_AREA);
 				} else {
 					tobj->Set_Mission(MISSION_GUARD);
@@ -2927,8 +2919,6 @@ bool ScenarioClass::ReadStartPoints(CCINIClass const & ini)
 	return(true);
 }
 
-extern char DAT_00889F64[];
-
 // FUNCTION: GAMEMD 0x00689E90
 bool ScenarioClass::Read_INI(CCINIClass & ini)
 {
@@ -3040,7 +3030,7 @@ bool ScenarioClass::Read_INI(CCINIClass & ini)
 
 	if (Session.Type == GAME_NORMAL) {
 		char player[20];
-		ini.Get_String(BASIC, "Player", DAT_00889F64, player, sizeof(player));
+		ini.Get_String(BASIC, "Player", "", player, sizeof(player));
 		int index = HouseClass::FindIndexByName(player);
 		if (index == -1) {
 			index = 0;
@@ -3485,8 +3475,6 @@ void ScenarioClass::FUN_0068C050(void)
 // ??0?$DynamicVectorClass@PAVTechnoTypeClass@@@@QAE@IPBQAVTechnoTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x0068C260
 // ?Add@?$DynamicVectorClass@PAVTechnoTypeClass@@@@QAE_NABQAVTechnoTypeClass@@@Z
-template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x0068C2B0
 // ??4?$VectorClass@VCell@@@@QAEAAV0@ABV0@@Z
-template class DynamicVectorClass<Cell>;

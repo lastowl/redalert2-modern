@@ -5,11 +5,13 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "_rules.h"
 #include "swizzle.h"
+#include "incdec.h"
 #include "geometry.h"
+#include "rect.h"
 #include "infatype.h"
 #include "_map.h"
-#include "_rules.h"
 #include "cell.h"
 #include "findmake.h"
 #include "globals.h"
@@ -48,20 +50,51 @@
 // _$E38
 // SYNTHETIC: GAMEMD 0x00523680 SYMBOL
 // _$E41
-
-enum { DOINFO_COUNT = 42 };
-
-static inline void Init_Controls(InfantryTypeClass * type)
-{
-	type->DoControls = new DoInfoStruct[DOINFO_COUNT];
-	for (int i = 0; i < DOINFO_COUNT; i++) {
-		((DoInfoStruct *)type->DoControls)[i].Frame = 0;
-		((DoInfoStruct *)type->DoControls)[i].Count = 0;
-		((DoInfoStruct *)type->DoControls)[i].Jump = 0;
-		((DoInfoStruct *)type->DoControls)[i].Facing = FACING_NONE;
-		((DoInfoStruct *)type->DoControls)[i].SoundCount = 0;
-	}
-}
+enum InfantrySequence {
+	SEQUENCE_READY,
+	SEQUENCE_GUARD,
+	SEQUENCE_PRONE,
+	SEQUENCE_WALK,
+	SEQUENCE_FIRE_UP,
+	SEQUENCE_DOWN,
+	SEQUENCE_CRAWL,
+	SEQUENCE_UP,
+	SEQUENCE_FIRE_PRONE,
+	SEQUENCE_IDLE1,
+	SEQUENCE_IDLE2,
+	SEQUENCE_DIE1,
+	SEQUENCE_DIE2,
+	SEQUENCE_DIE3,
+	SEQUENCE_DIE4,
+	SEQUENCE_DIE5,
+	SEQUENCE_TREAD,
+	SEQUENCE_SWIM,
+	SEQUENCE_WET_IDLE1,
+	SEQUENCE_WET_IDLE2,
+	SEQUENCE_WET_DIE1,
+	SEQUENCE_WET_DIE2,
+	SEQUENCE_WET_ATTACK,
+	SEQUENCE_HOVER,
+	SEQUENCE_FLY,
+	SEQUENCE_TUMBLE,
+	SEQUENCE_FIRE_FLY,
+	SEQUENCE_DEPLOY,
+	SEQUENCE_DEPLOYED,
+	SEQUENCE_DEPLOYED_FIRE,
+	SEQUENCE_DEPLOYED_IDLE,
+	SEQUENCE_UNDEPLOY,
+	SEQUENCE_CHEER,
+	SEQUENCE_PARADROP,
+	SEQUENCE_AIR_DEATH_START,
+	SEQUENCE_AIR_DEATH_FALLING,
+	SEQUENCE_AIR_DEATH_FINISH,
+	SEQUENCE_PANIC,
+	SEQUENCE_SHOVEL,
+	SEQUENCE_CARRY,
+	SEQUENCE_SECONDARY_FIRE,
+	SEQUENCE_SECONDARY_PRONE,
+	SEQUENCE_COUNT
+};
 
 // FUNCTION: GAMEMD 0x005236A0
 InfantryTypeClass::InfantryTypeClass(char const * ininame) :
@@ -131,7 +164,14 @@ InfantryTypeClass::InfantryTypeClass(char const * ininame) :
 	ConsideredAircraft = false;
 	Bunkerable = false;
 
-	Init_Controls(this);
+	DoControls = new DoInfoStruct[SEQUENCE_COUNT];
+	for (InfantrySequence i = SEQUENCE_READY; i < SEQUENCE_COUNT; i++) {
+		DoControls[i].Frame = 0;
+		DoControls[i].Count = 0;
+		DoControls[i].Jump = 0;
+		DoControls[i].Facing = FACING_NONE;
+		DoControls[i].SoundCount = 0;
+	}
 }
 
 // FUNCTION: GAMEMD 0x00523980
@@ -148,7 +188,7 @@ InfantryTypeClass::~InfantryTypeClass(void)
 {
 	Detach_This_From_All(this);
 	InfantryTypes.Delete(this);
-	delete (DoInfoStruct *)DoControls;
+	delete[] DoControls;
 	DoControls = NULL;
 }
 
@@ -183,8 +223,7 @@ Cell const * InfantryTypeClass::Occupy_List(bool) const
 }
 
 // SYNTHETIC: GAMEMD 0x00523C80 SYMBOL
-// _$E117
-
+// _$E110
 // FUNCTION: GAMEMD 0x00523C90
 InfantryType InfantryTypeClass::From_Name(char const * name)
 {
@@ -198,7 +237,7 @@ InfantryType InfantryTypeClass::From_Name(char const * name)
 	return(INFANTRY_NONE);
 }
 
-char const * SequenceName[DOINFO_COUNT] = {
+char const * SequenceName[SEQUENCE_COUNT] = {
 	"Ready", "Guard", "Prone", "Walk", "FireUp", "Down", "Crawl", "Up", "FireProne",
 	"Idle1", "Idle2", "Die1", "Die2", "Die3", "Die4", "Die5", "Tread", "Swim",
 	"WetIdle1", "WetIdle2", "WetDie1", "WetDie2", "WetAttack", "Hover", "Fly", "Tumble",
@@ -213,9 +252,9 @@ void InfantryTypeClass::Read_Sequence_INI(void)
 	char seqname[32];
 
 	if (ArtINI.Get_String(Graphic_Name(), "Sequence", "", seqname, sizeof(seqname)) > 0) {
-		DoInfoStruct * control = (DoInfoStruct *)DoControls;
+		DoInfoStruct * control = DoControls;
 
-		for (int i = 0; i < DOINFO_COUNT; i++) {
+		for (int i = 0; i < SEQUENCE_COUNT; i++) {
 			char dostring[32];
 			char facing[10] = {""};
 
@@ -364,7 +403,7 @@ void InfantryTypeClass::Compute_CRC(CRCEngine & crc) const
 {
 	BASECLASS::Compute_CRC(crc);
 	crc(Pip);
-	crc(DoControls, sizeof(*DoControls) * DOINFO_COUNT);
+	crc(DoControls, sizeof(*DoControls) * SEQUENCE_COUNT);
 	crc(FireLaunch);
 	crc(ProneLaunch);
 	crc(VoiceComment.Count());
@@ -383,23 +422,11 @@ void InfantryTypeClass::Compute_CRC(CRCEngine & crc) const
 	crc(IsVehicleThief);
 }
 
-template <class T> static inline void Load_List(IStream *stream, TypeList<T> &list)
-{
-	new (&list) TypeList<T>;
-	int count;
-	stream->Read(&count, sizeof(count), 0);
-	for (int index = 0; index < count; index++) {
-		T value;
-		stream->Read(&value, sizeof(value), 0);
-		list.Add(value);
-	}
-}
-
 // FUNCTION: GAMEMD 0x00524960
 HRESULT __stdcall InfantryTypeClass::Load(IStream *stream)
 {
 	if (DoControls != 0) {
-		operator delete((void *)DoControls);
+		delete[] DoControls;
 		DoControls = 0;
 	}
 	HRESULT result = TechnoTypeClass::Load(stream);
@@ -407,18 +434,18 @@ HRESULT __stdcall InfantryTypeClass::Load(IStream *stream)
 		new (this) InfantryTypeClass(NoInitClass());
 		Fetch_Voxel_Image();
 		Fetch_Normal_Image();
-		Load_List(stream, VoiceComment);
-		Load_List(stream, DeadBodies);
+		VoiceComment.Load(stream);
+		DeadBodies.Load(stream);
 		int index;
 		for (index = 0; index < DeadBodies.Count(); index++) {
 			Swizzle_Pointer(&DeadBodies[index]);
 		}
-		Load_List(stream, DeathAnims);
+		DeathAnims.Load(stream);
 		for (index = 0; index < DeathAnims.Count(); index++) {
 			Swizzle_Pointer(&DeathAnims[index]);
 		}
-		DoControls = (DoInfoStruct *)operator new(DOINFO_COUNT * sizeof(DoInfoStruct));
-		stream->Read((void *)DoControls, DOINFO_COUNT * sizeof(DoInfoStruct), 0);
+		DoControls = new DoInfoStruct[SEQUENCE_COUNT];
+		stream->Read((void *)DoControls, SEQUENCE_COUNT * sizeof(DoInfoStruct), 0);
 		Swizzle_Pointer(&OccupyWeapon.Weapon);
 		Swizzle_Pointer(&EliteOccupyWeapon.Weapon);
 	}
@@ -449,7 +476,7 @@ HRESULT STDMETHODCALLTYPE InfantryTypeClass::Save(IStream * stream, BOOL cleardi
 			stream->Write(&DeathAnims[index], sizeof(AnimTypeClass *), NULL);
 		}
 
-		stream->Write((void *)DoControls, sizeof(DoInfoStruct) * DOINFO_COUNT, NULL);
+		stream->Write((void *)DoControls, sizeof(DoInfoStruct) * SEQUENCE_COUNT, NULL);
 	}
 	return(result);
 }
@@ -494,9 +521,6 @@ int InfantryTypeClass::Fetch_Heap_ID(void) const
 
 // TEMPLATE: GAMEMD 0x00524ED0
 // ?Clear@?$DynamicVectorClass@PBVAnimTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<AnimTypeClass *>;
-template class VectorClass<AnimTypeClass *>;
-template class TypeList<AnimTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00524F00
 // ?ID@?$DynamicVectorClass@PBVAnimTypeClass@@@@UAEHPBQBVAnimTypeClass@@@Z
@@ -543,15 +567,12 @@ template class TypeList<AnimTypeClass *>;
 // ?Add@?$DynamicVectorClass@PBVAnimTypeClass@@@@QAE_NABQBVAnimTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x00525400
 // ?ID@?$DynamicVectorClass@PBVAnimTypeClass@@@@UAEHABQBVAnimTypeClass@@@Z
-template class DynamicVectorClass<AnimTypeClass const *>;
 
 // FUNCTION: GAMEMD 0x00525430
 // CCINIClass::Get_VocType_List
 
 // TEMPLATE: GAMEMD 0x005255F0
 // ??0?$TypeList@PBVAnimTypeClass@@@@QAE@ABV0@@Z
-template class TypeList<AnimTypeClass const *>;
 
 // TEMPLATE: GAMEMD 0x00525680
 // ??0?$VectorClass@PBVAnimTypeClass@@@@QAE@HPBQBVAnimTypeClass@@@Z
-template class VectorClass<AnimTypeClass const *>;

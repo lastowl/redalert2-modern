@@ -9,6 +9,9 @@
 #include "vector.h"
 #include "geometry.h"
 
+class CCToolTip;
+CCToolTip * ToolTips;
+
 // SYNTHETIC: GAMEMD 0x0040EC10 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x0040EC30 SYMBOL
@@ -55,7 +58,6 @@ DynamicVectorClass<VoxelAnimClass *> VoxelAnims;
 // ?Clear@?$DynamicVectorClass@PAVVoxelAnimClass@@@@UAEXXZ
 // TEMPLATE: GAMEMD 0x0040EEF0
 // ?ID@?$DynamicVectorClass@PAVVoxelAnimClass@@@@UAEHPBQAVVoxelAnimClass@@@Z
-template class DynamicVectorClass<VoxelAnimClass *>;
 
 // TEMPLATE: GAMEMD 0x0040EF10
 // ?GetItem@?$VectorClass@PAVVoxelAnimClass@@@@UBEPAVVoxelAnimClass@@H@Z
@@ -69,7 +71,6 @@ template class DynamicVectorClass<VoxelAnimClass *>;
 // ?ID@?$VectorClass@PAVVoxelAnimClass@@@@UAEHABQAVVoxelAnimClass@@@Z
 // TEMPLATE: GAMEMD 0x0040F080
 // ?ID@?$VectorClass@PAVVoxelAnimClass@@@@UAEHPBQAVVoxelAnimClass@@@Z
-template class VectorClass<VoxelAnimClass *>;
 
 // TEMPLATE: GAMEMD 0x0040F0A0
 // ?Resize@?$DynamicVectorClass@PAVVoxelAnimClass@@@@UAE_NHPBQAVVoxelAnimClass@@@Z

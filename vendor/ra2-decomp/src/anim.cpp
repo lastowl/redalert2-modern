@@ -5,6 +5,7 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "rect.h"
 #include "anim.h"
 #include "_bench.h"
 #include "_convert.h"
@@ -58,19 +59,35 @@
 #include "dsurface.h"
 #include "building.h"
 
+inline int AnimClass::Fetch_Object_Size(void) const
+{
+	return(sizeof(*this));
+}
+
+inline HRESULT STDMETHODCALLTYPE AnimClass::GetClassID(CLSID * retval)
+{
+	if (retval == NULL) return(E_POINTER);
+	*retval = CLSID_AnimClass;
+	return(S_OK);
+}
+
+inline RTTIType AnimClass::Fetch_RTTI(void) const
+{
+	return(RTTI_ANIM);
+}
+
+inline AnimClass::AnimClass(NoInitClass const & x) : BASECLASS(x), StageClass(x), Bounce(x) {}
+
 // SYNTHETIC: GAMEMD 0x00421C90 SYMBOL
 // _$E2
-
 extern DynamicVectorClass<AnimClass *> MoveFlashes;
 namespace Game { extern bool bDirect3DIsUseable; }
-void __fastcall FUN_00489280(Coord const & coord, int damage, TechnoClass * source, WarheadTypeClass const * warhead, bool affect_tiberium, HouseClass * house);
-void __fastcall FUN_004A3C30(void * palette, int rate, void (* callback)(void));
-extern const double DAT_007E3570;
+void __fastcall Set_Palette(PaletteClass const & palette, int rate, void (* callback)(void));
 
 class AudioEvent;
 AudioEvent * __fastcall FUN_00750D40(Coord const & coord, AudioController * controller);
 bool __fastcall Psychic_Detector_Covers_Cell(HouseClass * house, CellClass * cell);
-SideType FUN_006A46D0(char const * name);
+#include "side.h"
 
 namespace FPSCounter { extern unsigned CurrentFrameRate; }
 namespace Detail { unsigned GetMinFrameRate(void); }
@@ -79,36 +96,36 @@ namespace Detail { unsigned GetMinFrameRate(void); }
 extern Texture3DCache * DAT_008A0E10;
 
 // SYNTHETIC: GAMEMD 0x00421CB0 SYMBOL
-// _$E106
+// _$E10
 // SYNTHETIC: GAMEMD 0x00421CE0 SYMBOL
-// _$E109
+// _$E13
 // SYNTHETIC: GAMEMD 0x00421D00 SYMBOL
-// _$E112
+// _$E16
 // SYNTHETIC: GAMEMD 0x00421D20 SYMBOL
-// _$E115
+// _$E19
 // SYNTHETIC: GAMEMD 0x00421D40 SYMBOL
-// _$E118
+// _$E22
 // SYNTHETIC: GAMEMD 0x00421D60 SYMBOL
-// _$E121
+// _$E25
 // SYNTHETIC: GAMEMD 0x00421D80 SYMBOL
-// _$E124
+// _$E28
 // SYNTHETIC: GAMEMD 0x00421DC0 SYMBOL
-// _$E127
+// _$E31
 // SYNTHETIC: GAMEMD 0x00421DF0 SYMBOL
-// _$E130
+// _$E34
 // SYNTHETIC: GAMEMD 0x00421E20 SYMBOL
-// _$E133
+// _$E37
 // SYNTHETIC: GAMEMD 0x00421E50 SYMBOL
-// _$E136
+// _$E40
 // SYNTHETIC: GAMEMD 0x00421E60 SYMBOL
-// _$E139
+// _$E43
 // SYNTHETIC: GAMEMD 0x00421E80 SYMBOL
-// _$E142
+// _$E46
 
 // FUNCTION: GAMEMD 0x00421EA0
 AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timedelay, int loop, ShapeFlags_Type flags, int zadjust, bool reverse) :
 	BASECLASS(),
-	Animation(),
+	StageClass(),
 	Type((AnimTypeClass *)type),
 	OwnerObject(NULL),
 	unknown_D0(-1),
@@ -149,7 +166,7 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 	Create_ID();
 	StartSoundAudioController.Init();
 	StopSoundAudioController.Init();
-	Array.Add(this);
+	Anims.Add(this);
 	IsActive = true;
 
 	if (Type == NULL) {
@@ -182,12 +199,12 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 		}
 	}
 	if (Type->Normalized) {
-		Animation.Set_Rate(Options.Normalize_Delay(delay));
+		Set_Rate(Options.Normalize_Delay(delay));
 	} else {
-		Animation.Set_Rate(delay);
+		Set_Rate(delay);
 	}
 
-	Animation.Set_Stage(0);
+	Set_Stage(0);
 
 	if (Type->Layer == LAYER_AIR || Type->Layer == LAYER_TOP) {
 		Height = Rule->FlightLevel;
@@ -199,8 +216,8 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 		Reverse = true;
 	}
 	if (Type->Reverse || Reverse) {
-		Animation.Set_Stage(Type->LoopEnd - 1);
-		Animation.Set_Step(-Animation.Fetch_Step());
+		Set_Stage(Type->LoopEnd - 1);
+		Set_Step(-Fetch_Step());
 	}
 
 	if (!Type->Bouncer && !Type->IsMeteor) {
@@ -244,9 +261,9 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 		Map.RevealArea2((Coord *)&coord, Rule->DropZoneRadius / 256, PlayerPtr, 0, 0, 0, 1, 1);
 	}
 
-	loop = (loop > 1) ? loop : 1;
+	loop = MAX(loop, 1);
 	RemainingIterations = loop * Type->LoopCount;
-	RemainingIterations = (RemainingIterations > 1) ? RemainingIterations : 1;
+	RemainingIterations = MAX(RemainingIterations, 1);
 
 	if (LoopDelay == 0) {
 		Start();
@@ -256,7 +273,7 @@ AnimClass::AnimClass(AnimTypeClass const * type, Coord const & coord, int timede
 // FUNCTION: GAMEMD 0x00422720
 AnimClass::AnimClass(void) :
 	BASECLASS(),
-	Animation(),
+	StageClass(),
 	Type(NULL),
 	OwnerObject(NULL),
 	unknown_D0(-1),
@@ -284,24 +301,10 @@ AnimClass::AnimClass(void) :
 	Invisible(false),
 	PowerOff(false)
 {
-	Array.Add(this);
+	Anims.Add(this);
 	StartSoundAudioController.Init();
 	StopSoundAudioController.Init();
 	IsActive = true;
-}
-
-// FUNCTION: GAMEMD 0x00425530
-bool AnimClass::Limbo(void)
-{
-	if (Type != NULL && Type->IsVeins) {
-		Map[(Coord const &)PositionCoord].IsAnimAttached = false;
-	}
-
-	if (BASECLASS::Limbo()) {
-		Map.Remove(this);
-		return(true);
-	}
-	return(false);
 }
 
 // FUNCTION: GAMEMD 0x004228E0
@@ -313,11 +316,11 @@ AnimClass::~AnimClass(void)
 			ObjectClass * to = OwnerObject;
 
 			int index;
-			for (index = 0; index < Array.Count(); index++) {
-				if (Array[index] != this && Array[index]->OwnerObject == OwnerObject) break;
+			for (index = 0; index < Anims.Count(); index++) {
+				if (Anims[index] != this && Anims[index]->OwnerObject == OwnerObject) break;
 			}
 
-			if (index == Array.Count()) {
+			if (index == Anims.Count()) {
 				to->Fire_Out();
 				to->IsAnimAttached = false;
 			}
@@ -326,7 +329,7 @@ AnimClass::~AnimClass(void)
 		AnimClass::Limbo();
 	}
 
-	PointerExpiredNotification::NotifyInvalidType.Delete(this);
+	AbstractTypePtrTracker.Delete(this);
 
 	if (Type != NULL) {
 		Type->Free_Image();
@@ -343,7 +346,7 @@ AnimClass::~AnimClass(void)
 	if (Fetch_ID() == -2) {
 		MoveFlashes.Delete(this);
 	} else {
-		Array.Delete(this);
+		Anims.Delete(this);
 	}
 }
 
@@ -366,8 +369,8 @@ AnimType Anim_From_Name(char const * name)
 void Shorten_Attached_Anims(ObjectClass * obj)
 {
 	if (obj != NULL) {
-		for (int index = 0; index < AnimClass::Array.Count(); index++) {
-			AnimClass * anim = AnimClass::Array[index];
+		for (int index = 0; index < Anims.Count(); index++) {
+			AnimClass * anim = Anims[index];
 
 			if (anim->OwnerObject == obj) {
 				anim->RemainingIterations = 0;
@@ -400,6 +403,199 @@ bool AnimClass::Render(Rect & rect, bool forced, bool extras_only) const
 	return(BASECLASS::Render(rect, forced, extras_only));
 }
 
+// FUNCTION: GAMEMD 0x00422CA0
+void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
+{
+	if (Game::bDirect3DIsUseable && DepthBuffer != NULL && Is_Type_Named("RING1")) {
+		int elapsed = Fetch_Stage() * Fetch_Rate() - Timer.Value();
+		int rate = Fetch_Rate();
+		elapsed += rate;
+		int duration = Stage_Count() * rate;
+		int radius = elapsed + 8;
+		Point2D top_left(point.X - (radius << 1), point.Y - radius);
+		Point2D bottom_right(point.X + (radius << 1), point.Y + radius);
+		int remaining = (duration - elapsed) << 8;
+		int red = remaining / duration;
+		red = Bound(red, 0, 255);
+		int first_third = duration / 3;
+		int green = elapsed < first_third ? (elapsed << 8) / first_third : remaining / (duration - first_third);
+		green = Bound(green, 0, 255) * 2 / 3;
+		int last_third = duration * 2 / 3;
+		int blue = elapsed < last_third ? (elapsed << 8) / last_third : remaining / (duration - last_third);
+		blue = Bound(blue, 0, 255);
+		int zadjust = ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 2;
+		unsigned depth = (unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - point.Y - TacticalRect.Y);
+		zadjust += depth;
+		float upper_z = (float)((zadjust + radius) & 0xFFFF) / 65535.0f;
+		float lower_z = (float)((zadjust - radius) & 0xFFFF) / 65535.0f;
+		Triangle3D tri[2];
+		tri[0].Set_Color(red, green, blue);
+		tri[1].Set_Color(red, green, blue);
+		tri[0].Set_Vertex(0, top_left.X, top_left.Y, upper_z, 0.0f, 0.0f);
+		tri[0].Set_Vertex(1, top_left.X, bottom_right.Y, lower_z, 0.0f, 1.0f);
+		tri[0].Set_Vertex(2, bottom_right.X, bottom_right.Y, lower_z, 1.0f, 1.0f);
+		tri[1].Set_Vertex(0, top_left.X, top_left.Y, upper_z, 0.0f, 0.0f);
+		tri[1].Set_Vertex(1, bottom_right.X, bottom_right.Y, lower_z, 1.0f, 1.0f);
+		tri[1].Set_Vertex(2, bottom_right.X, top_left.Y, upper_z, 1.0f, 0.0f);
+		DAT_008A0E10->Add(tri[0]);
+		DAT_008A0E10->Add(tri[1]);
+		return;
+	}
+	if (FPSCounter::CurrentFrameRate < Detail::GetMinFrameRate() && Type->DetailLevel > 1) {
+		return;
+	}
+	if (!Invisible && Type->DetailLevel <= Options.DetailLevel && (!IsFogged || !Type->ShouldFogRemove)) {
+		ShapeSet const * shapefile = (ShapeSet const *)Get_Image_Data();
+		if (shapefile != NULL) {
+			int flags = AnimFlags;
+			int shapenum = Type->Start + Fetch_Stage();
+			if (UnderTemporal) {
+				if (Type->DoubleThick) {
+					flags |= SHAPE_TRANSLUCENT75;
+				}
+				else {
+					flags |= SHAPE_TRANSLUCENT50;
+				}
+			}
+
+			if (Type->TranslucencyDetailLevel <= Options.DetailLevel) {
+				if (Type->Translucent) {
+					if (TranslucencyLevel >= 15) {
+						return;
+					}
+					if (Fetch_Stage() > Type->End * 0.6) {
+						flags |= SHAPE_TRANSLUCENT75;
+					} else if (Fetch_Stage() > Type->End * 0.4) {
+						flags |= SHAPE_TRANSLUCENT50;
+					} else if (Fetch_Stage() > Type->End * 0.2) {
+						flags |= SHAPE_TRANSLUCENT25;
+					}
+				} else if (Type->Translucency > 0) {
+					if (TranslucencyLevel >= 15) {
+						return;
+					}
+					if (Type->Translucency == 25) {
+						flags |= SHAPE_TRANSLUCENT25;
+					} else if (Type->Translucency == 50) {
+						flags |= SHAPE_TRANSLUCENT50;
+					} else if (Type->Translucency == 75) {
+						flags |= SHAPE_TRANSLUCENT75;
+					}
+				} else if (TranslucencyLevel != 0) {
+					if (TranslucencyLevel > 15) {
+						return;
+					}
+					if (TranslucencyLevel > 10) {
+						flags |= SHAPE_TRANSLUCENT50;
+					} else if (TranslucencyLevel > 5) {
+						flags |= SHAPE_TRANSLUCENT50;
+					} else {
+						flags |= SHAPE_TRANSLUCENT25;
+					}
+				}
+			}
+
+			if ((flags & SHAPE_DARKEN) == 0) {
+				flags |= SHAPE_ALPHA;
+			}
+
+			int height = HeightAGL;
+			int brightness = 1000;
+			ConvertClass * convert;
+
+			if (Type->IsVeins) {
+				convert = ColorSchemes[PlayerPtr->Scheme]->Converter;
+				if (!Type->UseNormalLight) {
+					brightness = Map[Render_Coord()].TileBrightness;
+				}
+			} else if (UseCellLightConvert) {
+				CellClass * cellptr = &Map[Render_Coord().As_Cell()];
+				if (cellptr->Drawer == NULL) {
+					cellptr->Init_Drawer(0, 0x10000, 0, 1000, 1000, 1000);
+				}
+				convert = cellptr->Drawer;
+				if (!Type->UseNormalLight) {
+					brightness = cellptr->TileBrightness;
+				}
+			} else if (LightConvert != NULL) {
+				convert = LightConvert;
+				if (!Type->UseNormalLight) {
+					brightness = TintColor;
+				}
+			} else {
+				convert = AnimDrawer;
+				if (Type->AltPalette) {
+					convert = ColorSchemes[0]->Converter;
+				}
+				if (!Type->UseNormalLight) {
+					brightness = Map[Render_Coord().As_Cell()].Brightness;
+				}
+			}
+
+			if (HasExtras) {
+				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset + TacticalMap->Z_Lepton_To_Pixel(height)), cliprect, ShapeFlags_Type(SHAPE_ZGRAD | SHAPE_WIN_REL | SHAPE_CENTER | SHAPE_DARKEN), 0, Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height), ZGRAD_GROUND, 1000, 0, 0, 0, Point2D(0, 0));
+			}
+
+			WORD tint = 0;
+			if (IsBuildingAnim) {
+				BuildingClass * building = Map[Center_Coord()].Cell_Building();
+				if (building != NULL) {
+					if (building->Airstrike != NULL) {
+						BYTE red = Rule->ColorAdd[Rule->LaserTargetColor].Get_Red();
+						BYTE green = Rule->ColorAdd[Rule->LaserTargetColor].Get_Green();
+						BYTE blue = Rule->ColorAdd[Rule->LaserTargetColor].Get_Blue();
+						switch (DSurface::Get_Primary_Color_Mode()) {
+						case 2: tint = (((red << 6) | green) << 5) | blue;
+							// Fall through to accumulate the packed colors.
+						case 1: tint |= (((green >> 1) | (red << 5)) << 6) | blue;
+							// Fall through.
+						default: tint |= (((green >> 1) | (red << 5)) << 5) | blue;
+						}
+					}
+					if (building->IsIronCurtained() && building->ForceShielded == 1) {
+						BYTE red = Rule->ColorAdd[Rule->ForceShieldColor].Get_Red();
+						BYTE green = Rule->ColorAdd[Rule->ForceShieldColor].Get_Green();
+						BYTE blue = Rule->ColorAdd[Rule->ForceShieldColor].Get_Blue();
+						switch (DSurface::Get_Primary_Color_Mode()) {
+						case 2: tint |= (((red << 6) | green) << 5) | blue;
+							// Fall through to accumulate the packed colors.
+						case 1: tint |= (((green >> 1) | (red << 5)) << 6) | blue;
+							// Fall through.
+						default: tint |= (((green >> 1) | (red << 5)) << 5) | blue;
+						}
+					}
+				}
+			}
+			if (Map[Cell(Center_Coord())].Is_Shrouded()) {
+				tint = 0;
+			}
+
+			if (Type->Tiled) {
+				int frameheight = ((SHPStruct const *)shapefile)->GetFrameBounds(0).Height;
+				Point2D origin = point;
+				Point2D drawpoint = origin - Point2D(0, frameheight / 2);
+				bool done = false;
+				int height_offset = ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 50;
+				while (!done) {
+					Draw_Shape(*LogicalSurface, *AnimDrawer, shapefile, shapenum, Point2D(origin.X, drawpoint.Y + Type->YDrawOffset), TacticalRect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, height_offset, ZGRAD_90DEG, brightness, tint, 0, 0, Point2D(0, 0));
+					if (drawpoint.Y < 0) {
+						done = true;
+					}
+					drawpoint.Y -= frameheight;
+					height_offset -= frameheight + frameheight / 2;
+				}
+			} else if (Type->Flat) {
+				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset), cliprect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 3, ZGRAD_GROUND, brightness, tint, 0, 0, Point2D(0, 0));
+			} else {
+				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset), cliprect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 2, ZGRAD_90DEG, brightness, tint, 0, 0, Point2D(0, 0));
+				if (Type->Shadow) {
+					Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum + shapefile->Get_Count() / 2, point, cliprect, ShapeFlags_Type((flags & ~SHAPE_TRANSLUCENT75) | SHAPE_WIN_REL | SHAPE_CENTER | SHAPE_DARKEN), 0, -2 - TacticalMap->Z_Lepton_To_Pixel(Height), ZGRAD_GROUND, 1000, 0, 0, 0, Point2D(0, 0));
+				}
+			}
+		}
+	}
+}
+
 // FUNCTION: GAMEMD 0x004238B0
 bool AnimClass::Mark(MarkType mark)
 {
@@ -419,7 +615,6 @@ Cell const * AnimClass::Occupy_List(bool) const
 
 // SYNTHETIC: GAMEMD 0x00423920 SYMBOL
 // _$E171
-
 // FUNCTION: GAMEMD 0x00423930
 BounceResultType AnimClass::Bounce_AI(void)
 {
@@ -498,7 +693,7 @@ void AnimClass::AI(void)
 		Set_Occupy_Bit(PositionCoord);
 	}
 
-	if (Unpaused && PausedAnimFrame == Animation.Fetch_Stage()) {
+	if (Unpaused && PausedAnimFrame == Fetch_Stage()) {
 		Unpaused = false;
 	}
 
@@ -519,7 +714,7 @@ void AnimClass::AI(void)
 				if (Type->ExpireAnim != NULL) {
 					Vector3 bouncecoord = Bounce.MyCoord;
 					new AnimClass(Type->ExpireAnim, Coord(bouncecoord.X, bouncecoord.Y, bouncecoord.Z), 0, 1, ShapeFlags_Type(SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_ZGRAD), -30);
-					FUN_00489280(Bounce.Get_Bounce_Coord(), Type->Damage, NULL, Type->Warhead, true, NULL);
+					Explosion_Damage(Bounce.Get_Bounce_Coord(), Type->Damage, NULL, Type->Warhead, true, NULL);
 					Combat_Lighting(Bounce.Get_Bounce_Coord(), Type->Damage, Type->Warhead);
 				}
 			}
@@ -603,8 +798,8 @@ void AnimClass::AI(void)
 
 		Mark(MARK_CHANGE);
 
-		if (!PowerOff && !Paused && Animation.Graphic_Logic()) {
-			int stage = Animation.Fetch_Stage();
+		if (!PowerOff && !Paused && Graphic_Logic()) {
+			int stage = Fetch_Stage();
 
 			if (Type->Damage > 0 && !HasExtras) {
 				if (OwnerObject != NULL && OwnerObject->Fetch_RTTI() == RTTI_TERRAIN) {
@@ -617,9 +812,9 @@ void AnimClass::AI(void)
 					int damage = Accum;
 					Accum -= damage;
 					if (strcmp(Type->IniName, "INVISO") == 0) {
-						FUN_00489280(Center_Coord(), damage, NULL, Rule->C4Warhead, true, NULL);
+						Explosion_Damage(Center_Coord(), damage, NULL, Rule->C4Warhead, true, NULL);
 					} else {
-						FUN_00489280(Center_Coord(), damage, NULL, Rule->FlameDamage2, true, NULL);
+						Explosion_Damage(Center_Coord(), damage, NULL, Rule->FlameDamage2, true, NULL);
 					}
 					if (!IsActive) {
 						return;
@@ -633,7 +828,7 @@ void AnimClass::AI(void)
 
 			if (Type->PingPong) {
 				if ((RemainingIterations <= 1 && (stage >= Type->End || stage == 0)) || (RemainingIterations > 1 && (stage >= Type->LoopEnd-Type->Start || stage == Type->Start))) {
-					Animation.Set_Step(-Animation.Fetch_Step());
+					Set_Step(-Fetch_Step());
 					return;
 				}
 			}
@@ -642,9 +837,9 @@ void AnimClass::AI(void)
 				if (RemainingIterations && RemainingIterations != UCHAR_MAX) RemainingIterations--;
 				if (RemainingIterations) {
 					if (!Type->Reverse && !Reverse) {
-						Animation.Set_Stage(Type->LoopStart-Type->Start);
+						Set_Stage(Type->LoopStart-Type->Start);
 					} else {
-						Animation.Set_Stage(Type->LoopEnd);
+						Set_Stage(Type->LoopEnd);
 					}
 					if (Type->RandomLoopDelay.Min != 0 || Type->RandomLoopDelay.Max != 0) {
 						LoopDelay = Random_Pick(Type->RandomLoopDelay.Min, Type->RandomLoopDelay.Max);
@@ -671,18 +866,18 @@ void AnimClass::AI(void)
 							delay = Random_Pick(Type->RandomRate.Min, Type->RandomRate.Max);
 						}
 						if (Type->Normalized) {
-							Animation.Set_Rate(Options.Normalize_Delay(delay));
+							Set_Rate(Options.Normalize_Delay(delay));
 						} else {
-							Animation.Set_Rate(delay);
+							Set_Rate(delay);
 						}
-						Animation.Set_Stage(Type->Start);
+						Set_Stage(Type->Start);
 						Start();
 					} else if (Type->MakeInfantry != -1) {
 						Clear_Occupy_Bit(PositionCoord);
 						if (Type->MakeInfantry <= Rule->AnimToInfantry.Count()) {
 							if (Owner == NULL || Owner->IsDefeated) {
 								int count = Houses.Count();
-								SideType side = FUN_006A46D0("Civilian");
+								SideType side = SideClass::From_Name("Civilian");
 								for (int i = 0; i < count; i++) {
 									if (Houses[i]->Class->Side == side) {
 										Owner = Houses[i];
@@ -704,7 +899,7 @@ void AnimClass::AI(void)
 										infantry->QueueMission(MISSION_HUNT, false);
 									}
 								} else {
-									Animation.Set_Stage(Animation.Fetch_Stage() - 1);
+									Set_Stage(Fetch_Stage() - 1);
 									return;
 								}
 							}
@@ -733,11 +928,11 @@ void AnimClass::Attach_To(ObjectClass * owner)
 		}
 
 		int index;
-		for (index = 0; index < Array.Count(); index++) {
-			if (Array[index] != this && Array[index]->OwnerObject == OwnerObject) break;
+		for (index = 0; index < Anims.Count(); index++) {
+			if (Anims[index] != this && Anims[index]->OwnerObject == OwnerObject) break;
 		}
 
-		if (index == Array.Count()) {
+		if (index == Anims.Count()) {
 			to->Fire_Out();
 			to->IsAnimAttached = false;
 		}
@@ -816,7 +1011,7 @@ void AnimClass::Start(void)
 				debris->TintColor = cptr->Brightness;
 			}
 
-			FUN_00489280(PositionCoord, Rule->TiberiumExplosionDamage, NULL, Rule->C4Warhead, false, NULL);
+			Explosion_Damage(PositionCoord, Rule->TiberiumExplosionDamage, NULL, Rule->C4Warhead, false, NULL);
 
 			cptr->Recalc_Attributes();
 			Map.Update_Cell_Zone(cptr->CellID);
@@ -854,7 +1049,7 @@ void AnimClass::Middle(void)
 	}
 
 	if (HeightAGL < 30) {
-		if (Type->Scorch && (!Type->Crater || Scen->RandomNumber(0, 0x7FFFFFFE) * DAT_007E3570 < 0.5)) {
+		if (Type->Scorch && (!Type->Crater || Scen->RandomNumber(0, 0x7FFFFFFE) * (1.0 / 2147483646.0) < 0.5)) {
 			SmudgeTypeClass::Scorch_The_Ground(Center_Coord(), width, height, false);
 		} else if (Type->Crater) {
 			cellptr->Reduce_Tiberium(6);
@@ -895,9 +1090,9 @@ void AnimClass::Detach(AbstractClass const * target, bool all)
 void AnimClass::Do_Atom_Damage(HousesType ownerhouse, Cell const & cell)
 {
 	Coord coord(cell.X * 256 + 128, cell.Y * 256 + 128, 0);
-	FUN_00489280(coord, Rule->AtomDamage, NULL, Rule->NukeWarhead, false, NULL);
+	Explosion_Damage(coord, Rule->AtomDamage, NULL, Rule->NukeWarhead, false, NULL);
 	if (Session.Type == GAME_NORMAL) {
-		FUN_004A3C30(&GamePalette, 30, Call_Back);
+		Set_Palette(GamePalette, 30, Call_Back);
 	}
 }
 
@@ -1000,6 +1195,20 @@ ObjectTypeClass const * AnimClass::Class_Of(void) const
 	return(Type);
 }
 
+// FUNCTION: GAMEMD 0x00425530
+bool AnimClass::Limbo(void)
+{
+	if (Type != NULL && Type->IsVeins) {
+		Map[(Coord const &)PositionCoord].IsAnimAttached = false;
+	}
+
+	if (BASECLASS::Limbo()) {
+		Map.Remove(this);
+		return(true);
+	}
+	return(false);
+}
+
 // FUNCTION: GAMEMD 0x004255B0
 void AnimClass::Delete_Me(void)
 {
@@ -1024,11 +1233,6 @@ int AnimClass::Get_Height(void) const
 	return(z);
 }
 
-static inline DirType _Direction(ObjectClass * object, Coord const & to)
-{
-	return(DirType().Direction(object->Center_Coord(), to));
-}
-
 static inline Coord _Move_Coord(Coord const & start, DirType const & dir, int distance)
 {
 	double radians = dir.As_Radian();
@@ -1047,10 +1251,10 @@ void AnimClass::Flaming_Guy_AI(void)
 	static const int _max_distance = 18;
 	static const int _max_tries = 7;
 	static const int _frame_divisor = 3;
-	static const int _min_stage = 0;
+	const int _min_stage = 0;
 
 	if (!FlamingGuyExpire) {
-		Animation.Set_Rate(0);
+		Set_Rate(0);
 	}
 
 	if (FlamingGuyCoords != COORD_NONE && !FlamingGuyExpire) {
@@ -1076,14 +1280,14 @@ void AnimClass::Flaming_Guy_AI(void)
 				} else {
 					FlamingGuyCoords = COORD_NONE;
 					FlamingGuyExpire = true;
-					Animation.Set_Rate(1);
-					Animation.Set_Stage(Type->RunningFrames * FACING_COUNT + 1);
+					Set_Rate(1);
+					Set_Stage(Type->RunningFrames * FACING_COUNT + 1);
 					return;
 				}
 			}
 		} else {
 			int z = PositionCoord.Z;
-			DirType direction = _Direction(this, FlamingGuyCoords);
+			DirType direction = Direction(FlamingGuyCoords);
 			Coord newcoord = _Move_Coord(PositionCoord, direction, _max_distance);
 			if (z <= Map.Get_Height_GL(newcoord) + 2 * LEVEL_LEPTON_H) {
 				newcoord.Z = Map.Get_Height_GL(newcoord);
@@ -1110,8 +1314,8 @@ void AnimClass::Flaming_Guy_AI(void)
 				} else {
 					FlamingGuyCoords = COORD_NONE;
 					FlamingGuyExpire = true;
-					Animation.Set_Rate(1);
-					Animation.Set_Stage(Type->RunningFrames * FACING_COUNT + 1);
+					Set_Rate(1);
+					Set_Stage(Type->RunningFrames * FACING_COUNT + 1);
 				}
 			}
 		}
@@ -1122,11 +1326,11 @@ void AnimClass::Flaming_Guy_AI(void)
 		if (FlamingGuyCoords != COORD_NONE) {
 			stage = Type->RunningFrames * (Facing_Sub(-1, ::Direction(Center_Coord(), FlamingGuyCoords).As_Dir8()));
 		}
-		Animation.Set_Stage(stage + Frame / _frame_divisor % Type->RunningFrames);
+		Set_Stage(stage + Frame / _frame_divisor % Type->RunningFrames);
 		return;
 	} else {
 		int stage = ((ShapeSet const *)Get_Image_Data())->Get_Count() / 2 - 1;
-		if (Animation.Fetch_Stage() >= stage) {
+		if (Fetch_Stage() >= stage) {
 			Delete_Me();
 		}
 	}
@@ -1229,8 +1433,8 @@ bool AnimClass::Is_Valid_Flaming_Guy_Cell(Cell const & cell)
 // FUNCTION: GAMEMD 0x004261D0
 void AnimClass::Post_Load_Game(void)
 {
-	for (int i = 0; i < Array.Count(); i++) {
-		AnimClass * anim = Array[i];
+	for (int i = 0; i < Anims.Count(); i++) {
+		AnimClass * anim = Anims[i];
 		if (anim->Type->IsAnimatedTiberium) {
 			CellClass * cptr = &Map[anim->Get_Coord()];
 			TiberiumType tib = cptr->Tiberium_Type_Here();
@@ -1285,10 +1489,7 @@ void AnimClass::Clear_Occupy_Bit(Coord const & coord)
 // ObjectClass::Visual_Character
 
 // FUNCTION: GAMEMD 0x004263B0
-bool ObjectClass::IsStrange(void) const
-{
-	return(false);
-}
+// ObjectClass::IsStrange
 
 // FUNCTION: GAMEMD 0x004263C0
 // ObjectClass::Full_Name
@@ -1336,262 +1537,37 @@ bool ObjectClass::IsStrange(void) const
 // ObjectClass::Can_Reach
 
 // FUNCTION: GAMEMD 0x004264E0
-bool ObjectClass::IsBeingWarpedOut(void) const
-{
-	return(false);
-}
+// ObjectClass::IsBeingWarpedOut
 
 // FUNCTION: GAMEMD 0x004264F0
-bool ObjectClass::IsWarpingIn(void) const
-{
-	return(false);
-}
+// ObjectClass::IsWarpingIn
 
 // FUNCTION: GAMEMD 0x00426500
-bool ObjectClass::IsWarpingSomethingOut(void) const
-{
-	return(false);
-}
+// ObjectClass::IsWarpingSomethingOut
 
 // FUNCTION: GAMEMD 0x00426510
-bool ObjectClass::IsNotWarping(void) const
-{
-	return(true);
-}
+// ObjectClass::IsNotWarping
 
 // FUNCTION: GAMEMD 0x00426520
-LightConvertClass * ObjectClass::GetRemapColour(void) const
-{
-	return(NULL);
-}
+// ObjectClass::GetRemapColour
 
 // FUNCTION: GAMEMD 0x00426530
-int AnimClass::Fetch_Object_Size(void) const
-{
-	return(sizeof(*this));
-}
+// AnimClass::Fetch_Object_Size
 
 // FUNCTION: GAMEMD 0x00426540
-HRESULT STDMETHODCALLTYPE AnimClass::GetClassID(CLSID * retval)
-{
-	if (retval == NULL) return(E_POINTER);
-	*retval = CLSID_AnimClass;
-	return(S_OK);
-}
+// AnimClass::GetClassID
 
 // FUNCTION: GAMEMD 0x00426580
-RTTIType AnimClass::Fetch_RTTI(void) const
-{
-	return(RTTI_ANIM);
-}
+// AnimClass::Fetch_RTTI
 
 // SYNTHETIC: GAMEMD 0x00426590
 // ??_GAnimClass@@UAEPAXI@Z
 
 // FUNCTION: GAMEMD 0x004265B0
 // DirType::Direction
-template<class T>
-bool TPoint2D<T>::operator == (TPoint2D<T> const & rvalue) const
-{
-	return(X==rvalue.X && Y==rvalue.Y);
-}
 
 // TEMPLATE: GAMEMD 0x00426620
 // ??0?$CDTimerClass@VFrameTimerClass@@@@QAE@ABVNoInitClass@@@Z
 
 // TEMPLATE: GAMEMD 0x00426630
 // ??B?$CDTimerClass@VFrameTimerClass@@@@QBEHXZ
-template class CDTimerClass<FrameTimerClass>;
-
-// FUNCTION: GAMEMD 0x00422CA0
-void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
-{
-	if (Game::bDirect3DIsUseable && DepthBuffer != NULL && Is_Type_Named("RING1")) {
-		int elapsed = Animation.Fetch_Stage() * Animation.Fetch_Rate() - Animation.Timer.Value();
-		int rate = Animation.Fetch_Rate();
-		elapsed += rate;
-		int duration = Stage_Count() * rate;
-		int radius = elapsed + 8;
-		Point2D top_left(point.X - (radius << 1), point.Y - radius);
-		Point2D bottom_right(point.X + (radius << 1), point.Y + radius);
-		int remaining = (duration - elapsed) << 8;
-		int red = remaining / duration;
-		red = Bound(red, 0, 255);
-		int first_third = duration / 3;
-		int green = elapsed < first_third ? (elapsed << 8) / first_third : remaining / (duration - first_third);
-		green = Bound(green, 0, 255) * 2 / 3;
-		int last_third = duration * 2 / 3;
-		int blue = elapsed < last_third ? (elapsed << 8) / last_third : remaining / (duration - last_third);
-		blue = Bound(blue, 0, 255);
-		int zadjust = ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 2;
-		unsigned depth = (unsigned short)(DepthBuffer->Get_Scroll() + DepthBuffer->Bounds.Y - point.Y - TacticalRect.Y);
-		zadjust += depth;
-		float upper_z = (float)((zadjust + radius) & 0xFFFF) / 65535.0f;
-		float lower_z = (float)((zadjust - radius) & 0xFFFF) / 65535.0f;
-		Triangle3D tri[2];
-		tri[0].Set_Color(red, green, blue);
-		tri[1].Set_Color(red, green, blue);
-		tri[0].Set_Vertex(0, top_left.X, top_left.Y, upper_z, 0.0f, 0.0f);
-		tri[0].Set_Vertex(1, top_left.X, bottom_right.Y, lower_z, 0.0f, 1.0f);
-		tri[0].Set_Vertex(2, bottom_right.X, bottom_right.Y, lower_z, 1.0f, 1.0f);
-		tri[1].Set_Vertex(0, top_left.X, top_left.Y, upper_z, 0.0f, 0.0f);
-		tri[1].Set_Vertex(1, bottom_right.X, bottom_right.Y, lower_z, 1.0f, 1.0f);
-		tri[1].Set_Vertex(2, bottom_right.X, top_left.Y, upper_z, 1.0f, 0.0f);
-		DAT_008A0E10->Add(tri[0]);
-		DAT_008A0E10->Add(tri[1]);
-		return;
-	}
-	if (FPSCounter::CurrentFrameRate < Detail::GetMinFrameRate() && Type->DetailLevel > 1) {
-		return;
-	}
-	if (!Invisible && Type->DetailLevel <= Options.DetailLevel && (!IsFogged || !Type->ShouldFogRemove)) {
-		ShapeSet const * shapefile = (ShapeSet const *)Get_Image_Data();
-		if (shapefile != NULL) {
-			int flags = AnimFlags;
-			int shapenum = Type->Start + Animation.Fetch_Stage();
-			if (UnderTemporal) {
-				if (Type->DoubleThick) {
-					flags |= SHAPE_TRANSLUCENT75;
-				}
-				else {
-					flags |= SHAPE_TRANSLUCENT50;
-				}
-			}
-
-			if (Type->TranslucencyDetailLevel <= Options.DetailLevel) {
-				if (Type->Translucent) {
-					if (TranslucencyLevel >= 15) {
-						return;
-					}
-					if (Animation.Fetch_Stage() > Type->End * 0.6) {
-						flags |= SHAPE_TRANSLUCENT75;
-					} else if (Animation.Fetch_Stage() > Type->End * 0.4) {
-						flags |= SHAPE_TRANSLUCENT50;
-					} else if (Animation.Fetch_Stage() > Type->End * 0.2) {
-						flags |= SHAPE_TRANSLUCENT25;
-					}
-				} else if (Type->Translucency > 0) {
-					if (TranslucencyLevel >= 15) {
-						return;
-					}
-					if (Type->Translucency == 25) {
-						flags |= SHAPE_TRANSLUCENT25;
-					} else if (Type->Translucency == 50) {
-						flags |= SHAPE_TRANSLUCENT50;
-					} else if (Type->Translucency == 75) {
-						flags |= SHAPE_TRANSLUCENT75;
-					}
-				} else if (TranslucencyLevel != 0) {
-					if (TranslucencyLevel > 15) {
-						return;
-					}
-					if (TranslucencyLevel > 10) {
-						flags |= SHAPE_TRANSLUCENT50;
-					} else if (TranslucencyLevel > 5) {
-						flags |= SHAPE_TRANSLUCENT50;
-					} else {
-						flags |= SHAPE_TRANSLUCENT25;
-					}
-				}
-			}
-
-			if ((flags & SHAPE_DARKEN) == 0) {
-				flags |= SHAPE_ALPHA;
-			}
-
-			int height = HeightAGL;
-			int brightness = 1000;
-			ConvertClass * convert;
-
-			if (Type->IsVeins) {
-				convert = ColorSchemes[PlayerPtr->Scheme]->Converter;
-				if (!Type->UseNormalLight) {
-					brightness = Map[Render_Coord()].TileBrightness;
-				}
-			} else if (UseCellLightConvert) {
-				CellClass * cellptr = &Map[Cell(Render_Coord())];
-				if (cellptr->Drawer == NULL) {
-					cellptr->Init_Drawer(0, 0x10000, 0, 1000, 1000, 1000);
-				}
-				convert = cellptr->Drawer;
-				if (!Type->UseNormalLight) {
-					brightness = cellptr->TileBrightness;
-				}
-			} else if (LightConvert != NULL) {
-				convert = LightConvert;
-				if (!Type->UseNormalLight) {
-					brightness = TintColor;
-				}
-			} else {
-				convert = AnimDrawer;
-				if (Type->AltPalette) {
-					convert = ColorSchemes[0]->Converter;
-				}
-				if (!Type->UseNormalLight) {
-					brightness = Map[Cell(Render_Coord())].Brightness;
-				}
-			}
-
-			if (HasExtras) {
-				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset + TacticalMap->Z_Lepton_To_Pixel(height)), cliprect, ShapeFlags_Type(SHAPE_ZGRAD | SHAPE_WIN_REL | SHAPE_CENTER | SHAPE_DARKEN), 0, Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height), ZGRAD_GROUND, 1000, 0, 0, 0, Point2D(0, 0));
-			}
-
-			WORD tint = 0;
-			if (IsBuildingAnim) {
-				BuildingClass * building = Map[Center_Coord()].Cell_Building();
-				if (building != NULL) {
-					if (building->Airstrike != NULL) {
-						BYTE red = Rule->ColorAdd[Rule->LaserTargetColor].Get_Red();
-						BYTE green = Rule->ColorAdd[Rule->LaserTargetColor].Get_Green();
-						BYTE blue = Rule->ColorAdd[Rule->LaserTargetColor].Get_Blue();
-						switch (DSurface::Get_Primary_Color_Mode()) {
-						case 2: tint = (((red << 6) | green) << 5) | blue;
-							// Fall through to accumulate the packed colors.
-						case 1: tint |= (((green >> 1) | (red << 5)) << 6) | blue;
-							// Fall through.
-						default: tint |= (((green >> 1) | (red << 5)) << 5) | blue;
-						}
-					}
-					if (building->IsIronCurtained() && building->ForceShielded == 1) {
-						BYTE red = Rule->ColorAdd[Rule->ForceShieldColor].Get_Red();
-						BYTE green = Rule->ColorAdd[Rule->ForceShieldColor].Get_Green();
-						BYTE blue = Rule->ColorAdd[Rule->ForceShieldColor].Get_Blue();
-						switch (DSurface::Get_Primary_Color_Mode()) {
-						case 2: tint |= (((red << 6) | green) << 5) | blue;
-							// Fall through to accumulate the packed colors.
-						case 1: tint |= (((green >> 1) | (red << 5)) << 6) | blue;
-							// Fall through.
-						default: tint |= (((green >> 1) | (red << 5)) << 5) | blue;
-						}
-					}
-				}
-			}
-			if (Map[Cell(Center_Coord())].Is_Shrouded()) {
-				tint = 0;
-			}
-
-			if (Type->Tiled) {
-				int frameheight = ((SHPStruct const *)shapefile)->GetFrameBounds(0).Height;
-				Point2D origin = point;
-				Point2D drawpoint = origin - Point2D(0, frameheight / 2);
-				bool done = false;
-				int height_offset = ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 50;
-				while (!done) {
-					Draw_Shape(*LogicalSurface, *AnimDrawer, shapefile, shapenum, Point2D(origin.X, drawpoint.Y + Type->YDrawOffset), TacticalRect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, height_offset, ZGRAD_90DEG, brightness, tint, 0, 0, Point2D(0, 0));
-					if (drawpoint.Y < 0) {
-						done = true;
-					}
-					drawpoint.Y -= frameheight;
-					height_offset -= frameheight + frameheight / 2;
-				}
-			} else if (Type->Flat) {
-				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset), cliprect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 3, ZGRAD_GROUND, brightness, tint, 0, 0, Point2D(0, 0));
-			} else {
-				Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum, point + Point2D(0, Type->YDrawOffset), cliprect, ShapeFlags_Type(flags | SHAPE_ZGRAD), 0, ZAdjust + Type->YDrawOffset - TacticalMap->Z_Lepton_To_Pixel(Height) - 2, ZGRAD_90DEG, brightness, tint, 0, 0, Point2D(0, 0));
-				if (Type->Shadow) {
-					Draw_Shape(*LogicalSurface, *convert, shapefile, shapenum + shapefile->Get_Count() / 2, point, cliprect, ShapeFlags_Type((flags & ~SHAPE_TRANSLUCENT75) | SHAPE_WIN_REL | SHAPE_CENTER | SHAPE_DARKEN), 0, -2 - TacticalMap->Z_Lepton_To_Pixel(Height), ZGRAD_GROUND, 1000, 0, 0, 0, Point2D(0, 0));
-				}
-			}
-		}
-	}
-}

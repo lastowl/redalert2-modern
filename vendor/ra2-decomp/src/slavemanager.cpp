@@ -5,11 +5,12 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "ftimer.h"
+#include "slavemgr.h"
 #include "geometry.h"
 #include "_rules.h"
 #include "rules.h"
 #include "coord.h"
-#include "slavemgr.h"
 #include "swizzle.h"
 #include "infantry.h"
 #include "infatype.h"
@@ -43,19 +44,16 @@
 // SYNTHETIC: GAMEMD 0x006AF0E0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x006AF100 SYMBOL
-// _$E55
-
+// _$E49
 extern "C" const CLSID CLSID_SlaveManagerClass;
-namespace Unsorted { extern int CurrentFrame; }
-extern SideType FUN_006A46D0(char const * name);
+#include "side.h"
 
 DynamicVectorClass<SlaveManagerClass *> SlaveManagers;
 
 // SYNTHETIC: GAMEMD 0x006AF120 SYMBOL
-// _$E80
+// _$E74
 // SYNTHETIC: GAMEMD 0x006AF160 SYMBOL
-// _$E78
-
+// _$E72
 #include "house.h"
 #include "houstype.h"
 #include "voc.h"
@@ -67,7 +65,7 @@ DynamicVectorClass<SlaveManagerClass *> SlaveManagers;
 #include "unit.h"
 
 // FUNCTION: GAMEMD 0x006AF1A0
-SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * type, int number, int regen, int reload) :
+SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass const * type, int number, int regen, int reload) :
 	AbstractClass()
 {
 	Owner = owner;
@@ -210,7 +208,7 @@ void SlaveManagerClass::FUN_006AF6C0(void)
 			case 4: {
 				bool reset = false;
 				if (slave->NavCom != NULL) {
-					if (Cell(slave->NavCom->Center_Coord()).Distance_To(FUN_006B0690()) > Rule->ApproachTargetResetMultiplier) {
+					if (Distance(Cell(slave->NavCom->Center_Coord()), FUN_006B0690()) > Rule->ApproachTargetResetMultiplier) {
 						reset = true;
 					}
 				}
@@ -325,8 +323,8 @@ void SlaveManagerClass::FUN_006AFD60(void)
 		if (!FUN_006B0260()) {
 			Cell target = FUN_006B02C0();
 			Cell cell = FUN_006B0300(target);
-			short nearer = cell.Distance_To(target);
-			short farther = Owner->Get_Cell().Distance_To(target);
+			short nearer = Distance(cell, target);
+			short farther = Distance(Owner->Get_Cell(), target);
 			if (nearer + Rule->SlaveMinerScanCorrection / 256 < farther) {
 				Owner->unknown_bool_4F8 = true;
 				Owner->Assign_Archive_Target(Owner->Get_Cell_Ptr());
@@ -429,7 +427,7 @@ void SlaveManagerClass::FUN_006B04C0(void)
 }
 
 // FUNCTION: GAMEMD 0x006B0690
-inline Cell SlaveManagerClass::FUN_006B0690(void)
+Cell SlaveManagerClass::FUN_006B0690(void)
 {
 	if (As_Building(Owner)) {
 		BuildingClass * building = As_Building(Owner);
@@ -508,7 +506,7 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * owner)
 	}
 	HouseClass * civilian = NULL;
 	int count = Houses.Count();
-	SideType side = FUN_006A46D0("Civilian");
+	SideType side = SideClass::From_Name("Civilian");
 	for (int i = 0; i < count; i++) {
 		if (Houses[i]->Class->Side == side) {
 			civilian = Houses[i];
@@ -556,7 +554,7 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * owner)
 void SlaveManagerClass::AllGuard(void)
 {
 	State = 0;
-	LastScanFrame = Unsorted::CurrentFrame;
+	LastScanFrame = ::Frame;
 	FUN_006B0490();
 }
 
@@ -631,7 +629,7 @@ bool SlaveManagerClass::ShouldWakeUpNow(void)
 		if (Owner->Get_Cell_Ptr()->Land_Type() == LAND_TIBERIUM) {
 			return true;
 		}
-		if (Rule->SlaveMinerKickFrameDelay + LastScanFrame < Unsorted::CurrentFrame) {
+		if (Rule->SlaveMinerKickFrameDelay + LastScanFrame < ::Frame) {
 			Cell cell = Owner->ScanForTiberium(Rule->SlaveMinerShortScan / 256, false);
 			if (cell != CELL_NONE) {
 				return true;
@@ -646,7 +644,7 @@ void SlaveManagerClass::FUN_006B10D0(int state)
 {
 	State = state;
 	if (state == 0) {
-		LastScanFrame = Unsorted::CurrentFrame;
+		LastScanFrame = ::Frame;
 	} else {
 		LastScanFrame = 0x7FFFFFFF;
 	}
@@ -744,7 +742,6 @@ RTTIType SlaveManagerClass::Fetch_RTTI(void) const
 
 // TEMPLATE: GAMEMD 0x006B1410
 // ?Clear@?$DynamicVectorClass@PAVSlaveManagerClass@@@@UAEXXZ
-template class DynamicVectorClass<SlaveManagerClass *>;
 
 // TEMPLATE: GAMEMD 0x006B1440
 // ?ID@?$DynamicVectorClass@PAVSlaveManagerClass@@@@UAEHPBQAVSlaveManagerClass@@@Z
@@ -811,4 +808,3 @@ template class DynamicVectorClass<SlaveManagerClass *>;
 
 // TEMPLATE: GAMEMD 0x006B1AB0
 // ??0?$VectorClass@PAUSlaveControl@SlaveManagerClass@@@@QAE@HPBQAUSlaveControl@SlaveManagerClass@@@Z
-template class TPoint2D<short>;

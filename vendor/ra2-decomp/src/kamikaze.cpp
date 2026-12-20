@@ -40,14 +40,13 @@
 // SYNTHETIC: GAMEMD 0x0054E220 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x0054E240 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x0054E260 SYMBOL
-// _$E119
+// _$E112
 Kamikaze KamikazeInstance;
 
 // SYNTHETIC: GAMEMD 0x0054E2D0 SYMBOL
-// _$E117
-
+// _$E110
 // FUNCTION: GAMEMD 0x0054E360
 Kamikaze::Kamikaze(void) :
 	UpdateTimer(),
@@ -212,5 +211,3 @@ long Kamikaze::Load(IStream * stream)
 
 // TEMPLATE: GAMEMD 0x0054EBF0
 // ??0?$VectorClass@PAUKamikazeControl@@@@QAE@HPBQAUKamikazeControl@@@Z
-
-template class DynamicVectorClass<KamikazeControl *>;

@@ -4,6 +4,7 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "geometry.h"
 
 #include "ipxmgr.h"
 
@@ -15,7 +16,6 @@
 #include "queue.h"
 #include "scheme.h"
 #include "session.h"
-#include "geometry.h"
 #include "stimer.h"
 #include "stringtable.h"
 #include "surface.h"
@@ -23,41 +23,40 @@
 #include "wspipx.h"
 #include "wsproto.h"
 
+void __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
+
 // SYNTHETIC: GAMEMD 0x005406E0 SYMBOL
-// _$E40
+// _$E2
 // SYNTHETIC: GAMEMD 0x00540710 SYMBOL
-// _$E43
+// _$E5
 // SYNTHETIC: GAMEMD 0x00540730 SYMBOL
-// _$E46
+// _$E8
 // SYNTHETIC: GAMEMD 0x00540750 SYMBOL
-// _$E49
+// _$E11
 // SYNTHETIC: GAMEMD 0x00540770 SYMBOL
-// _$E52
+// _$E14
 // SYNTHETIC: GAMEMD 0x00540790 SYMBOL
-// _$E55
+// _$E17
 // SYNTHETIC: GAMEMD 0x005407B0 SYMBOL
-// _$E58
+// _$E20
 // SYNTHETIC: GAMEMD 0x005407F0 SYMBOL
-// _$E61
+// _$E23
 // SYNTHETIC: GAMEMD 0x00540820 SYMBOL
-// _$E64
+// _$E26
 // SYNTHETIC: GAMEMD 0x00540850 SYMBOL
-// _$E67
+// _$E29
 // SYNTHETIC: GAMEMD 0x00540880 SYMBOL
-// _$E70
+// _$E32
 // SYNTHETIC: GAMEMD 0x00540890 SYMBOL
-// _$E73
+// _$E35
 // SYNTHETIC: GAMEMD 0x005408B0 SYMBOL
-// _$E76
+// _$E38
 // SYNTHETIC: GAMEMD 0x005408D0 SYMBOL
-// _$E13
+// _$E52
 
 struct IPXAddressRaw { int a, b, c; };
 
-namespace OwnerDraw {
-char * __fastcall WideToCharString(char * dest, wchar_t const * src, int count);
-}
-void __cdecl FUN_004068E0(char const * format, ...);
+void __cdecl DebugString(char const * format, ...);
 
 #include "ownertalk.h"
 
@@ -487,7 +486,7 @@ int IPXManagerClass::Send_Global_Message(void *buf, int buflen, int ack_req,
 	rc = GlobalChannel->Send_Packet(buf, buflen, address, ack_req, port, packet_id);
 	if (!rc) {
 		SendOverflows++;
-		FUN_004068E0("Send overflow %d\n", SendOverflows);
+		DebugString("Send overflow %d\n", SendOverflows);
 	}
 	return rc;
 }
@@ -567,7 +566,7 @@ int IPXManagerClass::Send_Lobby_Message(void *buf, int buflen, bool ack_req)
 	rc = LobbyChannel->Send_Packet(buf, buflen, &LobbyChannel->Address, ack_req, 0, 0);
 	if (!rc) {
 		SendOverflows++;
-		FUN_004068E0("Send overflow %d\n", SendOverflows);
+		DebugString("Send overflow %d\n", SendOverflows);
 	}
 	return rc;
 }
@@ -670,7 +669,7 @@ bool IPXManagerClass::Forward_Router_Packet(CommHeaderType *packet, void *buf, i
 		if (packet->ForwardPort == DAT_00841F3C) {
 			packet->ForwardPort = port;
 			memcpy(&packet->ForwardAddress, from + 4, 4);
-			FUN_004068E0("Forwarding packet from %s ; %d to forwarder\n", ((IPXAddressClass *)from)->As_String(0), port);
+			DebugString("Forwarding packet from %s ; %d to forwarder\n", ((IPXAddressClass *)from)->As_String(0), port);
 			PacketTransport->WriteTo(buf, buflen, loopback, 12, false, true, DAT_00841F3C);
 			return true;
 		}
@@ -678,7 +677,7 @@ bool IPXManagerClass::Forward_Router_Packet(CommHeaderType *packet, void *buf, i
 			NetNodeType node;
 			Session.Players[0]->Address.Get_Node(node);
 			if (memcmp(node, &packet->ForwardAddress, 4) == 0 && Session.PlayerPorts[0] == packet->ForwardPort) {
-				FUN_004068E0("Packet is supposed to be forwarded to us - just adding it to our queue\n");
+				DebugString("Packet is supposed to be forwarded to us - just adding it to our queue\n");
 				return false;
 			}
 			if (packet->ForwardAddress) {
@@ -690,7 +689,7 @@ bool IPXManagerClass::Forward_Router_Packet(CommHeaderType *packet, void *buf, i
 				address.Set_Port(oldport);
 				packet->ForwardPort = 0;
 				memset(&packet->ForwardAddress, 0, 4);
-				FUN_004068E0("Forwarding packet from router to %s\n", address.As_String(0));
+				DebugString("Forwarding packet from router to %s\n", address.As_String(0));
 				PacketTransport->WriteTo(buf, buflen, &address, 12, false, true, oldport);
 				return true;
 			}
@@ -1125,7 +1124,7 @@ void IPXManagerClass::Store_Stats(void)
 		if (house != NULL && house != PlayerPtr) {
 			MPStatsType & stats = Session.ConnectionStats[i];
 			if (stats.Name[0] == '\0') {
-				OwnerDraw::WideToCharString(stats.Name, Connection[i]->Name, -1);
+				::WideToCharString(stats.Name, Connection[i]->Name, -1);
 				stats.Address = Connection[i]->Address;
 			}
 
@@ -1144,15 +1143,13 @@ void IPXManagerClass::Store_Stats(void)
 
 #include "dsurface.h"
 
-extern unsigned int DAT_00AC5210[];
-
-static inline Point2D * Scratch(Point2D const & p) { return (Point2D *)&p; }
+extern unsigned long DAT_00AC5210[8];
 
 // FUNCTION: GAMEMD 0x00542620
 void IPXManagerClass::Multiplayer_Debug_Print(void)
 {
 	wchar_t buffer[256];
-	Surface * surface = DSurface::Composite;
+	Surface * surface = CompositeSurface;
 
 	swprintf(buffer, L"Rtry delta: %d", 1000 * RetryDelta / TIMER_SECOND);
 	Fancy_Text_Print_Wide(buffer, surface, &surface->Get_Rect(), &Point2D(0, 402), Fetch_Scheme_By_Name("Grey"), 0, TextPrintType(0x19));

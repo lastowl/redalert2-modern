@@ -5,7 +5,9 @@
 
 #define DIRECTDRAW_VERSION 0x0300
 #include "always.h"
+#include "_surface.h"
 #include <d3d.h>
+#include "rect.h"
 #include "geometry.h"
 #include "dsurface.h"
 #include "blit.h"
@@ -15,64 +17,79 @@
 #include "swap.h"
 #include <math.h>
 
+LPDIRECTDRAWCLIPPER DSurface::Clipper;
+
 // SYNTHETIC: GAMEMD 0x004BA390 SYMBOL
-// _$E41
+// _$E2
 
 extern LPDIRECTDRAW DirectDrawObject;
-extern LPDIRECTDRAWSURFACE PaletteSurface;
+namespace Game { bool bDirect3DIsUseable; }
 extern bool WindowedMode;
 extern bool GameInFocus;
 namespace DirectDrawWrap { extern bool DoSmth; extern LPDIRECTDRAW lpDD; }
-extern LPDIRECTDRAW2 DAT_008A0E00;
-extern LPDIRECT3D2 DAT_008A0DF4;
-extern LPDIRECT3DDEVICE2 DAT_008A0DF8;
-extern LPDIRECT3DVIEWPORT2 DAT_008A0DFC;
-extern const GUID DAT_007F7D50;
-extern const GUID DAT_007F8070;
-extern const GUID DAT_007F80B0;
-extern const double DAT_007E3D90;
-extern double __cdecl FUN_004CAC40(double);
+LPDIRECTDRAW2 DAT_008A0E00;
+LPDIRECT3D2 DAT_008A0DF4;
+LPDIRECT3DDEVICE2 DAT_008A0DF8;
+LPDIRECT3DVIEWPORT2 DAT_008A0DFC;
+#pragma comment(lib, "dxguid.lib")
+EXTERN_C const GUID IID_IDirectDraw2;
+EXTERN_C const GUID IID_IDirect3D2;
+EXTERN_C const GUID IID_IDirect3DHALDevice;
 
 #include "texture3d.h"
 
-extern Texture3D * DAT_008A0E04;
-extern Texture3D * DAT_008A0E08;
-extern Texture3D * DAT_008A0E0C;
-extern Texture3DCache * DAT_008A0E10;
+Texture3D * DAT_008A0E04;
+Texture3D * DAT_008A0E08;
+Texture3D * DAT_008A0E0C;
+Texture3DCache * DAT_008A0E10;
 unsigned Get_Video_Hardware_Capabilities(void);
 void Process_DD_Result(HRESULT result, int display_ok_msg);
 void __cdecl DebugString(const char * string, ...);
+
+int DSurface::RedRight = 0;
+int DSurface::RedLeft = 0;
+int DSurface::BlueRight = 0;
+int DSurface::BlueLeft = 0;
+int DSurface::GreenRight = 0;
+int DSurface::GreenLeft = 0;
 
 unsigned short DSurface::HalfbrightMask = 0;
 unsigned short DSurface::QuarterbrightMask = 0;
 unsigned short DSurface::EighthbrightMask = 0;
 
 // SYNTHETIC: GAMEMD 0x004BA3B0 SYMBOL
-// _$E2
-// SYNTHETIC: GAMEMD 0x004BA3E0 SYMBOL
 // _$E5
-// SYNTHETIC: GAMEMD 0x004BA400 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA3E0 SYMBOL
 // _$E8
-// SYNTHETIC: GAMEMD 0x004BA420 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA400 SYMBOL
 // _$E11
-// SYNTHETIC: GAMEMD 0x004BA440 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA420 SYMBOL
 // _$E14
-// SYNTHETIC: GAMEMD 0x004BA460 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA440 SYMBOL
 // _$E17
-// SYNTHETIC: GAMEMD 0x004BA480 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA460 SYMBOL
 // _$E20
-// SYNTHETIC: GAMEMD 0x004BA4C0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA480 SYMBOL
 // _$E23
-// SYNTHETIC: GAMEMD 0x004BA4F0 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA4C0 SYMBOL
 // _$E26
-// SYNTHETIC: GAMEMD 0x004BA520 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA4F0 SYMBOL
 // _$E29
-// SYNTHETIC: GAMEMD 0x004BA550 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA520 SYMBOL
 // _$E32
-// SYNTHETIC: GAMEMD 0x004BA560 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA550 SYMBOL
 // _$E35
-// SYNTHETIC: GAMEMD 0x004BA580 SYMBOL
+// SYNTHETIC: GAMEMD 0x004BA560 SYMBOL
 // _$E38
+// SYNTHETIC: GAMEMD 0x004BA580 SYMBOL
+// _$E41
+
+extern int const DAT_007E85B8 = 256;
+extern int const DAT_007E85BC = 8;
+extern int const DAT_007E85C0 = 7;
+extern int const DAT_007E85C4 = 7;
+extern int const DAT_007E85C8 = 7;
+extern int const DAT_007E85CC = 7;
 
 // FUNCTION: GAMEMD 0x004BA5A0
 DSurface::DSurface(int width, int height, unsigned char system_memory, bool device_3d) :
@@ -2968,9 +2985,9 @@ int FUN_004C14D0(void)
 // FUNCTION: GAMEMD 0x004C1600
 int FUN_004C1600(void)
 {
-	HRESULT result = DirectDrawWrap::lpDD->QueryInterface(DAT_007F7D50, (void **)&DAT_008A0E00);
+	HRESULT result = DirectDrawObject->QueryInterface(IID_IDirectDraw2, (void **)&DAT_008A0E00);
 	if (result == DD_OK) {
-		result = DAT_008A0E00->QueryInterface(DAT_007F8070, (void **)&DAT_008A0DF4);
+		result = DAT_008A0E00->QueryInterface(IID_IDirect3D2, (void **)&DAT_008A0DF4);
 		if (result == DD_OK) {
 			if (FUN_004C1440() != 0) return(-1);
 			result = 0;
@@ -2986,7 +3003,7 @@ struct SurfaceDesc : DDSURFACEDESC {
 // FUNCTION: GAMEMD 0x004C16A0
 int FUN_004C16A0(void)
 {
-	LPDIRECTDRAWSURFACE surface = DSurface::Composite->Get_DD_Surface();
+	LPDIRECTDRAWSURFACE surface = CompositeSurface->Get_DD_Surface();
 	HRESULT result;
 	D3DVIEWPORT2 viewport;
 	unsigned short * pixels;
@@ -2997,7 +3014,7 @@ int FUN_004C16A0(void)
 	int y;
 	int value;
 
-	result = DAT_008A0DF4->CreateDevice(DAT_007F80B0, surface, &DAT_008A0DF8);
+	result = DAT_008A0DF4->CreateDevice(IID_IDirect3DHALDevice, surface, &DAT_008A0DF8);
 	if (result != D3D_OK) goto done;
 
 	if (FUN_004C14D0() != 0) return(-1);
@@ -3036,7 +3053,7 @@ int FUN_004C16A0(void)
 				y = j - 128;
 				for (i = 0; i < 256; i++) {
 					x = i - 128;
-					value = 400 - (int)(FUN_004CAC40((double)(x * x + y * y)) * DAT_007E3D90);
+					value = 400 - (int)(fastmath::sqrt((double)(x * x + y * y)) * 3.0);
 					if (value < 0) {
 						value = 0;
 					} else if (value > 255) {
@@ -3122,4 +3139,13 @@ void FUN_004C19B0(void)
 
 // TEMPLATE: GAMEMD 0x004C1B50
 // ?Length@?$TPoint2D@H@@QBEHXZ
-template class TPoint2D<int>;
+
+int DSurface::PrimaryColorMode = -1;
+bool DSurface::AllowHWFill = true;
+bool DSurface::AllowStretchBlits;
+DDPIXELFORMAT DSurface::PixelFormat;
+
+
+bool DSurface::OverlappedVideoBlits = true;
+
+bool DirectDrawWrap::DoSmth;

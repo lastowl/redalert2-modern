@@ -26,7 +26,7 @@ static void Nav_Cycle(bool clear, int mode, int & last, int (*state_of)(TechnoCl
 	wchar_t const * (__fastcall * state_name)(int), int (__fastcall * next_state)(int))
 {
 	wchar_t text[260];
-	if (Unsorted::MuteSWLaunches) {
+	if (Session.MultiplayerObserver) {
 		return;
 	}
 	int state;

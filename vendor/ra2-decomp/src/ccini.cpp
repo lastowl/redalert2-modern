@@ -4,17 +4,19 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "_theater.h"
+#include "vox.h"
+#include "conquer.h"
 #include "geometry.h"
+#include "globals.h"
+#include "suprtype.h"
 #include "ccini.h"
 #include "_rtti.h"
 #include "_source.h"
-#include "_theater.h"
 #include "airctype.h"
 #include "builtype.h"
 #include "category.h"
-#include "conquer.h"
 #include "coord.h"
-#include "globals.h"
 #include "house.h"
 #include "houstype.h"
 #include "incdec.h"
@@ -23,16 +25,30 @@
 #include "scheme.h"
 #include "shapipe.h"
 #include "side.h"
-#include "suprtype.h"
 #include "target.h"
 #include "theme.h"
 #include "unittype.h"
 #include "veteran.h"
 #include "voc.h"
-#include "vox.h"
 #include "weapon.h"
 #include "xpipe.h"
 #include "xstraw.h"
+
+char const * const ActionName[ACTION_COUNT] = {
+	"None", "Move", "NoMove", "Enter", "Self", "Attack",
+	"Harvest", "Select", "ToggleSelect", "Capture", "Eaten", "Repair",
+	"Sell", "SellUnit", "NoSell", "NoRepair", "Sabotage", "Tote",
+	"DontUse2", "DontUse3", "Nuke", "DontUse4", "DontUse5", "DontUse6",
+	"DontUse7", "DontUse8", "GuardArea", "Heal", "Damage", "GRepair",
+	"NoDeploy", "NoEnter", "NoGRepair", "TogglePower", "NoTogglePower", "EnterTunnel",
+	"NoEnterTunnel", "IronCurtain", "LightningStorm", "ChronoSphere", "ChronoWarp", "ParaDrop",
+	"PlaceWaypoint", "TibSunBug", "EnterWaypointMode", "FollowWaypoint", "SelectWaypoint", "LoopWaypointPath",
+	"DragWaypoint", "AttackWaypoint", "EnterWaypoint", "PatrolWaypoint", "AreaAttack", "IvanBomb",
+	"NoIvanBomb", "Detonate", "DetonateAll", "DisarmBomb", "SelectNode", "AttackSupport",
+	"PlaceBeacon", "SelectBeacon", "AttackMoveNav", "AttackMoveTar", "Demolish", "AmerParaDrop",
+	"PsychicDominator", "SpyPlane", "GeneticConverter", "ForceShield", "NoForceShield", "Airstrike",
+	"PsychicReveal",
+};
 
 // SYNTHETIC: GAMEMD 0x00473FE0 SYMBOL
 // _$E2
@@ -61,15 +77,11 @@
 // SYNTHETIC: GAMEMD 0x004741B0 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x004741D0 SYMBOL
-// _$E55
+// _$E65
 
-namespace Powerups {
-extern char const * Effects[19];
-}
-int __fastcall FUN_0050C170(char const * name);
 int __fastcall FUN_00510FB0(char const * name);
 bool FUN_00510F60(int index);
-char const * __fastcall FUN_00510E10(int index, char * buffer, int size);
+void __fastcall FUN_00510E10(int index, char * buffer, int size);
 char const * __fastcall Voc_Name(int index);
 char const * Name_From_BuildCat(int value);
 int BuildCat_From_Name(char const * name);
@@ -84,70 +96,6 @@ static inline int _Scale_To_256(int val)
 	val = ((val * (MPH_LIGHT_SPEED + 1)) / 100);
 	val = MIN(val, MPH_LIGHT_SPEED);
 	return(val);
-}
-
-static char const * _vhpscan[3] = {"None", "Normal", "Strong"};
-
-static struct
-{
-	char const * Name;
-	PipEnum Type;
-} _pips[11] = {
-	{ "green", PIP_GREEN },
-	{ "yellow", PIP_YELLOW },
-	{ "white", PIP_WHITE },
-	{ "red", PIP_RED },
-	{ "blue", PIP_BLUE },
-	{ "persongreen", PIP_PERSON_GREEN },
-	{ "personyellow", PIP_PERSON_YELLOW },
-	{ "personwhite", PIP_PERSON_WHITE },
-	{ "personred", PIP_PERSON_RED },
-	{ "personblue", PIP_PERSON_BLUE },
-	{ "personpurple", PIP_PERSON_PURPLE }
-};
-
-static struct
-{
-	char const * Name;
-	BSizeType Type;
-} _foundations[] = {
-	{ "1x1", BSIZE_11 },
-	{ "2x1", BSIZE_21 },
-	{ "1x2", BSIZE_12 },
-	{ "2x2", BSIZE_22 },
-	{ "2x3", BSIZE_23 },
-	{ "3x2", BSIZE_32 },
-	{ "3x3", BSIZE_33 },
-	{ "3x5", BSIZE_35 },
-	{ "4x2", BSIZE_42 },
-	{ "3x3Refinery", BSIZE_33_REF },
-	{ "1x3", BSIZE_13 },
-	{ "3x1", BSIZE_31 },
-	{ "4x3", BSIZE_43 },
-	{ "1x4", BSIZE_14 },
-	{ "1x5", BSIZE_15 },
-	{ "2x6", BSIZE_26 },
-	{ "2x5", BSIZE_25 },
-	{ "5x3", BSIZE_53 },
-	{ "4x4", BSIZE_44 },
-	{ "3x4", BSIZE_34 },
-	{ "6x4", BSIZE_64 },
-	{ "0x0", BSIZE_00 }
-};
-
-// FUNCTION: GAMEMD 0x00476E20
-void CCINIClass::Calculate_Message_Digest(void)
-{
-	SHAPipe sha;
-	BASECLASS::Save(sha);
-	sha.Result(Digest);
-	IsDigestPresent = true;
-}
-
-// FUNCTION: GAMEMD 0x00476EA0
-void CCINIClass::Invalidate_Message_Digest(void)
-{
-	IsDigestPresent = false;
 }
 
 // FUNCTION: GAMEMD 0x004741F0
@@ -272,6 +220,24 @@ bool CCINIClass::Put_MPHType(char const * section, char const * entry, MPHType v
 {
 	return(Put_Int(section, entry, ((int)value * 100) / (MPH_LIGHT_SPEED + 1)));
 }
+
+static struct
+{
+	char const * Name;
+	PipEnum Type;
+} _pips[11] = {
+	{ "green", PIP_GREEN },
+	{ "yellow", PIP_YELLOW },
+	{ "white", PIP_WHITE },
+	{ "red", PIP_RED },
+	{ "blue", PIP_BLUE },
+	{ "persongreen", PIP_PERSON_GREEN },
+	{ "personyellow", PIP_PERSON_YELLOW },
+	{ "personwhite", PIP_PERSON_WHITE },
+	{ "personred", PIP_PERSON_RED },
+	{ "personblue", PIP_PERSON_BLUE },
+	{ "personpurple", PIP_PERSON_PURPLE }
+};
 
 // FUNCTION: GAMEMD 0x004748A0
 PipEnum CCINIClass::Get_PipEnum(char const * section, char const * entry, PipEnum defvalue) const
@@ -435,6 +401,35 @@ bool CCINIClass::Put_HSVClass(char const * section, char const * entry, HSVClass
 	return(Put_String(section, entry, buffer));
 }
 
+static struct
+{
+	char const * Name;
+	BSizeType Type;
+} _foundations[] = {
+	{ "1x1", BSIZE_11 },
+	{ "2x1", BSIZE_21 },
+	{ "1x2", BSIZE_12 },
+	{ "2x2", BSIZE_22 },
+	{ "2x3", BSIZE_23 },
+	{ "3x2", BSIZE_32 },
+	{ "3x3", BSIZE_33 },
+	{ "3x5", BSIZE_35 },
+	{ "4x2", BSIZE_42 },
+	{ "3x3Refinery", BSIZE_33_REF },
+	{ "1x3", BSIZE_13 },
+	{ "3x1", BSIZE_31 },
+	{ "4x3", BSIZE_43 },
+	{ "1x4", BSIZE_14 },
+	{ "1x5", BSIZE_15 },
+	{ "2x6", BSIZE_26 },
+	{ "2x5", BSIZE_25 },
+	{ "5x3", BSIZE_53 },
+	{ "4x4", BSIZE_44 },
+	{ "3x4", BSIZE_34 },
+	{ "6x4", BSIZE_64 },
+	{ "0x0", BSIZE_00 }
+};
+
 // FUNCTION: GAMEMD 0x00474DA0
 BSizeType CCINIClass::Get_BSizeType(char const * section, char const * entry, BSizeType defvalue) const
 {
@@ -457,6 +452,22 @@ bool CCINIClass::Put_BSizeType(char const * section, char const * entry, BSizeTy
 	}
 	return(false);
 }
+
+char const * _mzones[MZONE_COUNT] = {
+	"Normal",
+	"Crusher",
+	"Destroyer",
+	"AmphibiousDestroyer",
+	"AmphibiousCrusher",
+	"Amphibious",
+	"Subterannean",
+	"Infantry",
+	"InfantryDestroyer",
+	"Fly",
+	"Water",
+	"WaterBeach",
+	"CrusherAll"
+};
 
 // FUNCTION: GAMEMD 0x00474E40
 MZoneType CCINIClass::Get_MZoneType(char const * section, char const * entry, MZoneType defvalue) const
@@ -611,7 +622,7 @@ int CCINIClass::Get_Houses(char const * section, char const * entry, int defvalu
 		char * name = strtok(buffer, ",");
 
 		while (name) {
-			ownable |= (1 << FUN_0050C170(name));
+			ownable |= (1 << HouseClass::FindIndexByName(name));
 			name = strtok(NULL, ",");
 		}
 	}
@@ -838,7 +849,7 @@ CrateType CCINIClass::Get_CrateType(char const * section, char const * entry, Cr
 // FUNCTION: GAMEMD 0x00475A40
 bool CCINIClass::Put_CrateType(char const * section, char const * entry, CrateType value)
 {
-	return(Put_String(section, entry, ::Powerups::Effects[value]));
+	return(Put_String(section, entry, CrateNames[value]));
 }
 
 // FUNCTION: GAMEMD 0x00475A60
@@ -1157,6 +1168,21 @@ int CCINIClass::Get_Unique_ID(void) const
 	return(CRCEngine()(&Digest[0], sizeof(Digest)));
 }
 
+// FUNCTION: GAMEMD 0x00476E20
+void CCINIClass::Calculate_Message_Digest(void)
+{
+	SHAPipe sha;
+	BASECLASS::Save(sha);
+	sha.Result(Digest);
+	IsDigestPresent = true;
+}
+
+// FUNCTION: GAMEMD 0x00476EA0
+void CCINIClass::Invalidate_Message_Digest(void)
+{
+	IsDigestPresent = false;
+}
+
 // FUNCTION: GAMEMD 0x00476EB0
 TechnoTypeClass * CCINIClass::Get_TechnoType(char const * section, char const * entry) const
 {
@@ -1312,6 +1338,8 @@ bool CCINIClass::Put_Int3(char const * section, char const * entry, int first, i
 	return(Put_String(section, entry, buffer));
 }
 
+static char const * _vhpscan[3] = {"None", "Normal", "Strong"};
+
 // FUNCTION: GAMEMD 0x00477590
 int CCINIClass::Get_VHPScan(char const * section, char const * entry, int defvalue) const
 {
@@ -1364,7 +1392,6 @@ AbilityFlagsType CCINIClass::Get_Abilities(char const * section, char const * en
 
 // TEMPLATE: GAMEMD 0x004777B0
 // ??0?$TypeList@H@@QAE@ABV0@@Z
-template class TypeList<int>;
 
 // TEMPLATE: GAMEMD 0x00477840
 // ?Clear@?$DynamicVectorClass@H@@UAEXXZ
@@ -1375,7 +1402,6 @@ template class TypeList<int>;
 
 // TEMPLATE: GAMEMD 0x004778A0
 // ?Clear@?$DynamicVectorClass@PAVTechnoTypeClass@@@@UAEXXZ
-template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x004778D0
 // ?ID@?$DynamicVectorClass@PAVTechnoTypeClass@@@@UAEHPBQAVTechnoTypeClass@@@Z
@@ -1384,7 +1410,6 @@ template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00477900
 // ?Clear@?$DynamicVectorClass@VRGBClass@@@@UAEXXZ
-template class DynamicVectorClass<RGBClass>;
 
 // TEMPLATE: GAMEMD 0x00477930
 // ?ID@?$DynamicVectorClass@VRGBClass@@@@UAEHPBVRGBClass@@@Z
@@ -1398,11 +1423,9 @@ template class DynamicVectorClass<RGBClass>;
 
 // SYNTHETIC: GAMEMD 0x00477A70
 // ??_G?$TypeList@PAVTechnoTypeClass@@@@UAEPAXI@Z
-template class TypeList<TechnoTypeClass *>;
 
 // SYNTHETIC: GAMEMD 0x00477AC0
 // ??_G?$TypeList@VRGBClass@@@@UAEPAXI@Z
-template class TypeList<RGBClass>;
 
 // SYNTHETIC: GAMEMD 0x00477B10
 // ??_G?$DynamicVectorClass@H@@UAEPAXI@Z
@@ -1420,7 +1443,6 @@ template class TypeList<RGBClass>;
 // ?ID@?$VectorClass@H@@UAEHABH@Z
 // TEMPLATE: GAMEMD 0x00477D90
 // ?ID@?$VectorClass@H@@UAEHPBH@Z
-template class VectorClass<int>;
 
 // TEMPLATE: GAMEMD 0x00477DB0
 // ??0?$DynamicVectorClass@H@@QAE@IPBH@Z
@@ -1430,7 +1452,6 @@ template class VectorClass<int>;
 // ?Add@?$DynamicVectorClass@H@@QAE_NABH@Z
 // TEMPLATE: GAMEMD 0x00477F10
 // ?ID@?$DynamicVectorClass@H@@UAEHABH@Z
-template class DynamicVectorClass<int>;
 
 // TEMPLATE: GAMEMD 0x00477F40
 // ??0?$VectorClass@PAVTechnoTypeClass@@@@QAE@ABV0@@Z
@@ -1444,13 +1465,11 @@ template class DynamicVectorClass<int>;
 // ?ID@?$VectorClass@PAVTechnoTypeClass@@@@UAEHABQAVTechnoTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x00478120
 // ?ID@?$VectorClass@PAVTechnoTypeClass@@@@UAEHPBQAVTechnoTypeClass@@@Z
-template class VectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00478140
 // ?Resize@?$DynamicVectorClass@PAVTechnoTypeClass@@@@UAE_NHPBQAVTechnoTypeClass@@@Z
 // TEMPLATE: GAMEMD 0x004781F0
 // ?ID@?$DynamicVectorClass@PAVTechnoTypeClass@@@@UAEHABQAVTechnoTypeClass@@@Z
-template class DynamicVectorClass<TechnoTypeClass *>;
 
 // TEMPLATE: GAMEMD 0x00478220
 // ??0?$VectorClass@VRGBClass@@@@QAE@ABV0@@Z
@@ -1464,13 +1483,11 @@ template class DynamicVectorClass<TechnoTypeClass *>;
 // ?ID@?$VectorClass@VRGBClass@@@@UAEHABVRGBClass@@@Z
 // TEMPLATE: GAMEMD 0x004784C0
 // ?ID@?$VectorClass@VRGBClass@@@@UAEHPBVRGBClass@@@Z
-template class VectorClass<RGBClass>;
 
 // TEMPLATE: GAMEMD 0x004784F0
 // ?Resize@?$DynamicVectorClass@VRGBClass@@@@UAE_NHPBVRGBClass@@@Z
 // TEMPLATE: GAMEMD 0x004785F0
 // ?ID@?$DynamicVectorClass@VRGBClass@@@@UAEHABVRGBClass@@@Z
-template class DynamicVectorClass<RGBClass>;
 
 // SYNTHETIC: GAMEMD 0x00478630
 // ??_G?$VectorClass@H@@UAEPAXI@Z

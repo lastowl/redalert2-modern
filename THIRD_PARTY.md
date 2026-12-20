@@ -64,13 +64,14 @@ linked here.
 ## Vendored Yuri's Revenge tree: `vendor/ra2-decomp` and `vendor/tibsun`
 
 The Yuri's Revenge port (`yr/`) builds from the tree the decompilation repository pinned for it (`yr/` of
-redalert2-decomp, here copied from its commit `a753f4febd` (ports lane P91, 2026-12-02; earlier `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
+redalert2-decomp, here copied from its commit `e0e2c5e2f7` (ports lane P113, 2026-12-19, branch lane-p113; the PINs take the landed hash if the owner's merge changes it; earlier `a753f4febd` by P91, `a500da135f` by P90, `c768a31a42` by P64) by `tools/update_yr_vendor.sh`, unchanged; each folder's
 `PIN` holds the upstream commit, the redalert2-decomp commit and the SHA-256 of every file, and `tools/check_tree.py`
 fails when a file differs):
 
-- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `e6d7bf2bf5739863a9d14d08c6d606805f0934fc` (2026-12-02, "Match ListBoxHandler, the last unmatched
-  function": every function matched or reconstructed; earlier `5d9f1c00ea`, `cb43f59e09`, `ac45ee9ec1`, `8719494727`),
-  copied whole (`src/` with its `src/ra2asm/` MASM text, `include/`, `data/`, `COPYING.md`, `LICENSE`, `README.md`). Game source GPL-3.0-or-later,
+- `vendor/ra2-decomp`: **ra2-decomp** (gibbo101/ra2-decomp) at commit `3b739e32a621c535ecd3353657958deb3a0e8954` (2026-12-19, "Merge PR #1319": every function matched or
+  reconstructed, data placed at the original addresses from source; earlier `e6d7bf2bf5`, `5d9f1c00ea`, `cb43f59e09`,
+  `ac45ee9ec1`, `8719494727`), copied whole (`src/` with its `src/ra2asm/` MASM text and `src/resources/` resource
+  script, `include/`, `data/`, `COPYING.md`, `LICENSE`, `README.md`). Game source GPL-3.0-or-later,
   Copyright 2026 ra2-decomp contributors, with Electronic Arts' section 7 terms on files that carry Electronic Arts or
   OpenTS material (`COPYING.md`); its `data/` (the function map, manifest and names the YR tools read) MIT (`LICENSE`).
 - `vendor/tibsun`: the **TibSun reconstruction** (OpenTS-Developers/TibSun) at commit

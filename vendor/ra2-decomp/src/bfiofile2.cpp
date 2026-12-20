@@ -37,11 +37,12 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(BinkInfo *, void *, int, un
 }
 
 
-void __cdecl FUN_004068E0(char const *, ...);
+#include "dbgprint.h"
 extern int MessageLoopCount;
 int FUN_00407000(void);
-unsigned int FUN_0040A7A0(void);
-extern float BinkVolume;
+struct IDirectSound;
+IDirectSound * GetDirectSoundObject(void);
+float BinkVoiceVolume;
 
 int __fastcall Peek_Windows_Message(MSG * msg, HWND window, unsigned int filter_min, unsigned int filter_max, unsigned int remove);
 int __fastcall Get_Windows_Message(MSG * msg, HWND window, unsigned int filter_min, unsigned int filter_max);
@@ -98,7 +99,7 @@ bool BinkHandle::Open(char const * name)
 	Close();
 	StartFrame = 0;
 	if (FUN_00407000()) {
-		BinkSetSoundSystem(BinkOpenDirectSound, FUN_0040A7A0());
+		BinkSetSoundSystem(BinkOpenDirectSound, (unsigned int)GetDirectSoundObject());
 	}
 	bool exists = (RawFileClass(name).Is_Available(0) == 1);
 	if (exists) {
@@ -115,11 +116,11 @@ bool BinkHandle::Open(char const * name)
 		}
 	}
 	if (Bink == NULL) {
-		FUN_004068E0("Bink Error: %s\n", BinkGetError());
+		DebugString("Bink Error: %s\n", BinkGetError());
 		return false;
 	}
-	memcpy(&BinkVolume, &Options.VoiceVolume, sizeof(BinkVolume));
-	BinkSetVolume(Bink, (int)(BinkVolume * 32768.0f));
+	memcpy(&BinkVoiceVolume, &Options.VoiceVolume, sizeof(BinkVoiceVolume));
+	BinkSetVolume(Bink, (int)(BinkVoiceVolume * 32768.0f));
 	FrameDelay = 60 / (Bink->FrameRate / Bink->FrameRateDiv);
 	Subtitles = Subtitles_Open(name);
 	Rect draw(0, 0, Bink->Width, Bink->Height);
@@ -201,7 +202,7 @@ bool BinkHandle::FUN_00432C50(void)
 void BinkHandle::FUN_00432C70(void)
 {
 	if (Bink == NULL) {
-		FUN_004068E0("Bink Error: %s\n", BinkGetError());
+		DebugString("Bink Error: %s\n", BinkGetError());
 		return;
 	}
 	Keyboard->Clear();
@@ -252,18 +253,18 @@ void BinkHandle::FUN_00432C70(void)
 // FUNCTION: GAMEMD 0x00432E40
 bool BinkHandle::Draw_Frame(Surface * surface, int x, int y)
 {
-	if (BinkVolume != Options.VoiceVolume) {
-		memcpy(&BinkVolume, &Options.VoiceVolume, sizeof(BinkVolume));
-		BinkSetVolume(Bink, (int)(BinkVolume * 32768));
+	if (BinkVoiceVolume != Options.VoiceVolume) {
+		memcpy(&BinkVoiceVolume, &Options.VoiceVolume, sizeof(BinkVoiceVolume));
+		BinkSetVolume(Bink, (int)(BinkVoiceVolume * 32768));
 	}
 	if (!GameInFocus) {
 		if (Playing == true) {
-			FUN_004068E0("Pause bink movie\n");
+			DebugString("Pause bink movie\n");
 			Playing = false;
 			BinkPause(Bink, 1);
 		}
 	} else if (!Playing) {
-		FUN_004068E0("Resume bink movie\n");
+		DebugString("Resume bink movie\n");
 		Playing = true;
 		BinkPause(Bink, 0);
 		if (DrawSurface == VisibleSurface) {
@@ -426,12 +427,12 @@ void BinkHandle::Update_Focus(void)
 {
 	if (!GameInFocus) {
 		if (Playing == true) {
-			FUN_004068E0("Pause bink movie\n");
+			DebugString("Pause bink movie\n");
 			Playing = false;
 			BinkPause(Bink, 1);
 		}
 	} else if (!Playing) {
-		FUN_004068E0("Resume bink movie\n");
+		DebugString("Resume bink movie\n");
 		Playing = true;
 		BinkPause(Bink, 0);
 		Redraw();

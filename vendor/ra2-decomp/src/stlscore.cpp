@@ -4,9 +4,9 @@
 // Derived from Electronic Arts source code; EA's GPL Section 7 terms apply (COPYING.md).
 
 #include "always.h"
+#include "house.h"
 #include "geometry.h"
 #include "rect.h"
-#include "house.h"
 #include "scenario.h"
 #include "theme.h"
 #include "voc.h"
@@ -22,31 +22,31 @@
 #include "stringtable.h"
 
 // SYNTHETIC: GAMEMD 0x006C8C60 SYMBOL
-// _$E41
-// SYNTHETIC: GAMEMD 0x006C8C80 SYMBOL
 // _$E2
+// SYNTHETIC: GAMEMD 0x006C8C80 SYMBOL
+// _$E6
 // SYNTHETIC: GAMEMD 0x006C8CB0 SYMBOL
-// _$E5
+// _$E9
 // SYNTHETIC: GAMEMD 0x006C8CD0 SYMBOL
-// _$E8
+// _$E12
 // SYNTHETIC: GAMEMD 0x006C8CF0 SYMBOL
-// _$E11
+// _$E15
 // SYNTHETIC: GAMEMD 0x006C8D10 SYMBOL
-// _$E14
+// _$E18
 // SYNTHETIC: GAMEMD 0x006C8D30 SYMBOL
-// _$E17
+// _$E21
 // SYNTHETIC: GAMEMD 0x006C8D50 SYMBOL
-// _$E20
+// _$E24
 // SYNTHETIC: GAMEMD 0x006C8D90 SYMBOL
-// _$E23
+// _$E27
 // SYNTHETIC: GAMEMD 0x006C8DC0 SYMBOL
-// _$E26
+// _$E30
 // SYNTHETIC: GAMEMD 0x006C8DF0 SYMBOL
-// _$E29
+// _$E33
 // SYNTHETIC: GAMEMD 0x006C8E20 SYMBOL
-// _$E32
+// _$E36
 // SYNTHETIC: GAMEMD 0x006C8E30 SYMBOL
-// _$E35
+// _$E39
 
 
 class Surface;
@@ -54,16 +54,16 @@ extern int VideoModeWidth;
 extern int VideoModeHeight;
 
 extern Surface * HiddenSurface;
-void __fastcall FUN_004F4780(bool flag, Surface * surface, bool other);
+void __fastcall Update_Visible_Surface(bool flip_mouse, Surface *surface, Rect *rect);
 void __fastcall FUN_0072D300(int side);
 void FUN_0072D350(void);
-void __fastcall FUN_0072E9F0(Surface * surface, Rect * rect);
+void __fastcall FUN_0072E9F0(Surface * surface, Rect const * rect);
 int __fastcall FUN_0060D380(int resource, DLGPROC proc, bool focus);
 int CALLBACK Score_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
-int __fastcall FUN_00622B50(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+namespace UI { int __fastcall StandardWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam); }
 
 // SYNTHETIC: GAMEMD 0x006C8E50 SYMBOL
-// _$E38
+// _$E42
 
 class STLScoreScreen
 {
@@ -83,10 +83,10 @@ void STLScoreScreen::Present(void)
 	FUN_0072D300(Scen->PlayerSideIndex);
 	Rect rect(0, 0, VideoModeWidth, VideoModeHeight);
 	FUN_0072E9F0(HiddenSurface, &rect);
-	FUN_004F4780(true, HiddenSurface, false);
+	Update_Visible_Surface(true, HiddenSurface, false);
 	FUN_0060D380(0x103, Score_Dialog_Proc, false);
 	FUN_0072E9F0(HiddenSurface, &rect);
-	FUN_004F4780(true, HiddenSurface, false);
+	Update_Visible_Surface(true, HiddenSurface, false);
 	FUN_0072D350();
 }
 
@@ -110,15 +110,15 @@ void __fastcall FUN_006C8FA0(HWND dialog, int id, int value)
 	SendMessage(item, 0x4b2, 0, (LPARAM)text);
 }
 
-extern AudioController DAT_00B0BF28;
-extern int DAT_00B0BF64;
+AudioController DAT_00B0BF28;
+int DAT_00B0BF64;
 extern HouseClass ** DAT_00A8022C;
 extern int DAT_00A80238;
 
 // FUNCTION: GAMEMD 0x006C8FF0
 int CALLBACK Score_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	int handled = FUN_00622B50(window, message, wparam, lparam);
+	int handled = UI::StandardWndProc(window, message, wparam, lparam);
 	if (handled) {
 		return handled;
 	}

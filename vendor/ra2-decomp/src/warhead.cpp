@@ -5,15 +5,14 @@
 
 #define INCLUDE_COM
 #include "always.h"
-#include "warhead.h"
-#include "_warhead.h"
 #include "animtype.h"
+#include "warhead.h"
+#include "globals.h"
+#include "ilocos.h"
+#include "_warhead.h"
 #include "ccini.h"
 #include "findmake.h"
-#include "globals.h"
-#include "partsys.h"
 #include "psystype.h"
-#include "session.h"
 #include "geometry.h"
 #include "stimer.h"
 #include "sun.h"
@@ -24,31 +23,31 @@
 #include "incdec.h"
 
 // SYNTHETIC: GAMEMD 0x0075CC90 SYMBOL
-// _$E35
+// _$E15
 // SYNTHETIC: GAMEMD 0x0075CCC0 SYMBOL
-// _$E38
+// _$E18
 // SYNTHETIC: GAMEMD 0x0075CCE0 SYMBOL
-// _$E41
+// _$E21
 // SYNTHETIC: GAMEMD 0x0075CD00 SYMBOL
-// _$E44
+// _$E24
 // SYNTHETIC: GAMEMD 0x0075CD20 SYMBOL
-// _$E47
+// _$E27
 // SYNTHETIC: GAMEMD 0x0075CD40 SYMBOL
-// _$E50
+// _$E30
 // SYNTHETIC: GAMEMD 0x0075CD60 SYMBOL
-// _$E53
+// _$E33
 // SYNTHETIC: GAMEMD 0x0075CDA0 SYMBOL
-// _$E56
+// _$E36
 // SYNTHETIC: GAMEMD 0x0075CDD0 SYMBOL
-// _$E59
+// _$E39
 // SYNTHETIC: GAMEMD 0x0075CE00 SYMBOL
-// _$E62
+// _$E42
 // SYNTHETIC: GAMEMD 0x0075CE30 SYMBOL
-// _$E65
+// _$E45
 // SYNTHETIC: GAMEMD 0x0075CE40 SYMBOL
-// _$E68
+// _$E48
 // SYNTHETIC: GAMEMD 0x0075CE60 SYMBOL
-// _$E71
+// _$E51
 
 // FUNCTION: GAMEMD 0x0075CE80
 float _Parse_Percentage(const char * string)
@@ -60,7 +59,6 @@ float _Parse_Percentage(const char * string)
 	return(atof(string));
 }
 
-namespace LocomotionClass { namespace CLSIDs { extern const CLSID Teleport; } }
 
 // FUNCTION: GAMEMD 0x0075CEC0
 WarheadTypeClass::WarheadTypeClass(char const * ininame) :
@@ -102,7 +100,7 @@ WarheadTypeClass::WarheadTypeClass(char const * ininame) :
 	Parasite(false),
 	Temporal(false),
 	IsLocomotor(false),
-	Locomotor(LocomotionClass::CLSIDs::Teleport),
+	Locomotor(CLSID_TeleportLocomotion),
 	Airstrike(false),
 	Psychedelic(false),
 	BombDisarm(false),

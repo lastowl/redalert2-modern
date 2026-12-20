@@ -28,7 +28,5 @@ void yr_construct_globals()
 	new (&BlubCell) CellClass;
 }
 
-// The radio's default message parameter (0x00A8EC30, .bss): pointer-sized natively, because the
-// radio passes object pointers through it (fixups.json, lane Y6), so defined here rather than
-// given 4 bytes of storage by yr_data.py.
-intptr_t LParam = 0;
+// (LParam, the radio's default message parameter, pointer-sized natively: upstream defines it in globals.cpp
+// since 3b739e32, where fixups.json makes it intptr_t; lane P113.)

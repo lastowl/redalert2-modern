@@ -5,10 +5,10 @@
 
 #include "always.h"
 #include "geometry.h"
-#include "foot.h"
 #include "_astar.h"
 #include "_bench.h"
 #include "_convert.h"
+#include "foot.h"
 #include "_keyboar.h"
 #include "_map.h"
 #include "_rand.h"
@@ -68,8 +68,9 @@
 #include "tube.hh"
 #include "cast.h"
 
-// TEMPLATE: GAMEMD 0x0045AF20
-// ?_QueryInterface@?$_com_ptr_t@V?$_com_IIID@UIPiggyback@@$1?_GUID_92fea800_a184_11d1_b70a_00a024ddafd1@@3U__s_GUID@@A@@@@AAEJABV?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@@Z
+extern bool AllowVoice;
+
+extern bool ScenarioActive;
 
 // SYNTHETIC: GAMEMD 0x004D2F50 SYMBOL
 // _$E2
@@ -98,11 +99,11 @@
 // SYNTHETIC: GAMEMD 0x004D3120 SYMBOL
 // _$E38
 // SYNTHETIC: GAMEMD 0x004D3140 SYMBOL
-// _$E47
+// _$E41
 // SYNTHETIC: GAMEMD 0x004D3160 SYMBOL
-// _$E195
+// _$E188
 // SYNTHETIC: GAMEMD 0x004D31A0 SYMBOL
-// _$E193
+// _$E186
 DynamicVectorClass<FootClass *> Feet;
 
 // FUNCTION: GAMEMD 0x004D31E0
@@ -174,7 +175,7 @@ FootClass::FootClass(HouseClass * house) :
 	MoveSoundAudioController.Init();
 	Feet.Add(this);
 	AbstractFlags |= 4;
-	PointerExpiredNotification::NotifyInvalidTeam.Add(this);
+	TeamPtrTracker.Add(this);
 }
 
 // FUNCTION: GAMEMD 0x004D3540
@@ -198,7 +199,7 @@ FootClass::~FootClass(void)
 	}
 
 	Feet.Delete(this);
-	PointerExpiredNotification::NotifyInvalidTeam.Delete(this);
+	TeamPtrTracker.Delete(this);
 
 	if (ParasiteImUsing != NULL) {
 		delete ParasiteImUsing;
@@ -241,12 +242,12 @@ bool FootClass::Mark(MarkType mark)
 
 			switch (mark) {
 				case MARK_UP:
-					Map.Pick_Up(cell, this);
+					Map.RemoveContentAt(&cell, this);
 					break;
 
 				case MARK_DOWN:
 				case MARK_DOWN_FORCED:
-					Map.Place_Down(cell, this);
+					Map.AddContentAt(&cell, this);
 					break;
 			}
 		}
@@ -436,10 +437,6 @@ int FootClass::Do_MISSION_MOVE(void)
 	return(Current_Mission_Control().Normal_Delay() + Random_Pick(0, 2));
 }
 
-static inline ObjectClass * To_Object(AbstractClass * a)
-{
-	return(a == NULL ? NULL : ((a->AbstractFlags & 2) ? (ObjectClass *)a : NULL));
-}
 // FUNCTION: GAMEMD 0x004D4280
 int FootClass::Do_MISSION_PATROL(void)
 {
@@ -465,7 +462,7 @@ int FootClass::Do_MISSION_PATROL(void)
 
 		case PATROL_FIND_TARGET: {
 			AbstractClass * target = Greatest_Threat(THREAT_AREA, Get_Coord(), false);
-			ObjectClass * optr = To_Object(target);
+			ObjectClass * optr = As_Object(target);
 			int primary = What_Weapon_Should_I_Use(optr);
 
 			if (optr != NULL && (In_Range(optr, primary) || Search.Test_Cell_Walk(Cell(Destination_Coord()), Cell(optr->Destination_Coord()), this, Is_Moving_Onto_Bridge(), optr->Is_Moving_Onto_Bridge(), MZONE_NONE) < dist)) {
@@ -503,7 +500,7 @@ int FootClass::Do_MISSION_PATROL(void)
 		}
 
 		case PATROL_ENGAGE_TARGET: {
-			ObjectClass * optr = To_Object(TarCom);
+			ObjectClass * optr = As_Object(TarCom);
 			int primary = What_Weapon_Should_I_Use(optr);
 
 			if (Is_Renovator() && optr != NULL && optr->RTTI == RTTI_BUILDING && House->Is_Ally(((TechnoClass *)optr)->House) && optr->HealthRatio > Rule->ConditionRed) {
@@ -522,7 +519,7 @@ int FootClass::Do_MISSION_PATROL(void)
 
 			if (TarCom == NULL) {
 				AbstractClass * target = Greatest_Threat(THREAT_AREA, PatrolCell->Center_Coord(), false);
-				ObjectClass * scanptr = To_Object(target);
+				ObjectClass * scanptr = As_Object(target);
 				int scanweapon = What_Weapon_Should_I_Use(scanptr);
 				if (scanptr != NULL && (In_Range(scanptr, scanweapon) || Search.Test_Cell_Walk(PatrolCell->CellID, Cell(scanptr->Destination_Coord()), this, PatrolCell->IsUnderBridge, scanptr->Is_Moving_Onto_Bridge(), MZONE_NONE) < dist)) {
 					Assign_Target(target);
@@ -553,7 +550,7 @@ int FootClass::Do_MISSION_PATROL(void)
 
 		case PATROL_RETURN: {
 			AbstractClass * target = Greatest_Threat(THREAT_AREA, PatrolCell->Center_Coord(), false);
-			ObjectClass * optr = To_Object(target);
+			ObjectClass * optr = As_Object(target);
 			int primary = What_Weapon_Should_I_Use(optr);
 
 			if (optr != NULL && (In_Range(optr, primary) || Search.Test_Cell_Walk(PatrolCell->CellID, Cell(optr->Destination_Coord()), this, PatrolCell->IsUnderBridge, optr->Is_Moving_Onto_Bridge(), MZONE_NONE) < dist)) {
@@ -682,18 +679,6 @@ BuildingClass * FootClass::Adjacent_Overpowerable_Building(void)
 	return(NULL);
 }
 
-static inline BuildingClass * Adjacent_Overpowerable(FootClass * foot)
-{
-	for (int face = FACING_FIRST; face < FACING_COUNT; face++) {
-		Cell cell = Adjacent_Cell(foot->Get_Cell(), (FacingType)face);
-		BuildingClass * building = Map[cell].Cell_Building();
-		if (building != NULL && building->Class->Overpowerable && building->Owner_HouseClass() == foot->Owner_HouseClass()) {
-			return(building);
-		}
-	}
-	return(NULL);
-}
-
 // FUNCTION: GAMEMD 0x004D5070
 int FootClass::Do_MISSION_GUARD(void)
 {
@@ -706,7 +691,7 @@ int FootClass::Do_MISSION_GUARD(void)
 	} else {
 		if (TarCom == NULL) {
 			if (Get_Secondary_Weapon() != NULL && Get_Secondary_Weapon()->WarheadPtr->ElectricAssault) {
-				BuildingClass * building = Adjacent_Overpowerable(this);
+				BuildingClass * building = Adjacent_Overpowerable_Building();
 				if (building != NULL) {
 					Assign_Target(building);
 					unknown_bool_68E = true;
@@ -818,27 +803,12 @@ inline Cell Adjacent_Cell_From_Offset(Cell const & cell, FacingType dir)
 	return(Cell(offset.X + cell.X, offset.Y + cell.Y));
 }
 
-static inline bool Is_Foot_Object(AbstractClass const * object)
-{
-	if (object == NULL) {
-		return(false);
-	}
-	unsigned char flag = (object->AbstractFlags >> 2) & 1;
-	return(flag != 0);
-}
-
 static inline int Point_Distance(Point2D const & a, Point2D const & b)
 {
 	Point2D diff = a - b;
 	double y = diff.Y;
 	double x = diff.X;
 	return((int)fastmath::sqrt(x*x + y*y));
-}
-
-template<class T>
-bool TPoint2D<T>::operator == (TPoint2D<T> const & rvalue) const
-{
-	return(X==rvalue.X && Y==rvalue.Y);
 }
 
 // FUNCTION: GAMEMD 0x004D5690
@@ -880,10 +850,10 @@ AbstractClass * FootClass::Approach_Target(bool force)
 				if (CurrentMission == MISSION_ATTACK) {
 					chase = true;
 				}
-				if (CurrentMission == MISSION_GUARD_AREA && House->FUN_0050B730()) {
+				if (CurrentMission == MISSION_GUARD_AREA && House->Is_Human_Player()) {
 					chase = true;
 				}
-				if (CurrentMission == MISSION_HUNT && !House->FUN_0050B730()) {
+				if (CurrentMission == MISSION_HUNT && !House->Is_Human_Player()) {
 					chase = true;
 				}
 				if (!chase) {
@@ -1208,7 +1178,7 @@ int FootClass::Do_MISSION_GUARD_AREA(void)
 
 		int maxrange = (int)(Threat_Range(1) * 1.1);
 
-		if (Is_Foot_Object(ArchiveTarget)) {
+		if (ArchiveTarget->Is_Foot()) {
 			maxrange = Rule->GuardModeStray;
 		}
 		if (ArchiveTarget != NULL) {
@@ -1232,7 +1202,7 @@ int FootClass::Do_MISSION_GUARD_AREA(void)
 
 		if (TarCom == NULL) {
 			if (Get_Secondary_Weapon() != NULL && Get_Secondary_Weapon()->WarheadPtr->ElectricAssault) {
-				BuildingClass * building = Adjacent_Overpowerable(this);
+				BuildingClass * building = Adjacent_Overpowerable_Building();
 				if (building != NULL) {
 					Assign_Target(building);
 					unknown_bool_68E = true;
@@ -1510,7 +1480,7 @@ bool FootClass::Active_Click_With(ActionType action, ObjectClass * object, bool 
 	return(true);
 }
 
-extern bool MoveFeedback;
+
 
 // FUNCTION: GAMEMD 0x004D7D50
 bool FootClass::Active_Click_With(ActionType action, Cell const & cell, Cell const & cell2, bool is_waypoint)
@@ -1550,7 +1520,7 @@ bool FootClass::Active_Click_With(ActionType action, Cell const & cell, Cell con
 
 		case ACTION_MOVE:
 		case 62:
-			if (MoveFeedback) {
+			if (AllowVoice) {
 				Coord coord = cell;
 				coord.Z = Map.Get_Height_GL(coord);
 				if (Map[coord].IsUnderBridge) {
@@ -1990,7 +1960,6 @@ void FootClass::vt_entry_47C(AbstractClass * target)
 	unknown_5A0 = target;
 }
 
-namespace LocomotionClass { namespace CLSIDs { extern const CLSID Hover; } }
 
 // FUNCTION: GAMEMD 0x004D94B0
 void FootClass::Assign_Destination(AbstractClass * target, bool)
@@ -2028,7 +1997,7 @@ void FootClass::Assign_Destination(AbstractClass * target, bool)
 		IPersistPtr persist(Locomotion);
 		persist->GetClassID(&locoid);
 
-		if (locoid == LocomotionClass::CLSIDs::Hover && PathDelay == 0) {
+		if (locoid == CLSID_HoverLocomotion && PathDelay == 0) {
 			PathDelay = 1;
 		}
 
@@ -2126,7 +2095,7 @@ AbstractClass * FootClass::Greatest_Threat(ThreatType method, Coord const & coor
 	return(target);
 }
 
-extern bool ScenarioStarted;
+
 
 // FUNCTION: GAMEMD 0x004D9960
 void FootClass::Detach(AbstractClass const * target, bool all)
@@ -2140,7 +2109,7 @@ void FootClass::Detach(AbstractClass const * target, bool all)
 	}
 
 	if (ParasiteEatingMe == target) {
-		if (ParasiteEatingMe->Strength == 0 || !ScenarioStarted) {
+		if (ParasiteEatingMe->Strength == 0 || !ScenarioActive) {
 			ParasiteEatingMe = NULL;
 		}
 	}
@@ -2754,15 +2723,10 @@ bool FootClass::Limbo(void)
 	return(BASECLASS::Limbo());
 }
 
-void __fastcall FUN_004E02C0(void * loco);
-
 // FUNCTION: GAMEMD 0x004DB3C0
 HRESULT STDMETHODCALLTYPE FootClass::Load(IStream * stream)
 {
-	if (Locomotion) {
-		((ILocomotion *)Locomotion)->Release();
-	}
-	Locomotion.Detach();
+	Locomotion.Attach(NULL);
 
 	HRESULT result = TechnoClass::Load(stream);
 	if (SUCCEEDED(result)) {
@@ -2802,9 +2766,7 @@ HRESULT STDMETHODCALLTYPE FootClass::Load(IStream * stream)
 		}
 
 		Locomotion.Detach();
-		FUN_004E02C0(&reinterpret_cast<char &>(Locomotion));
-		Locomotion.Detach();
-		OleLoadFromStream(stream, IID_ILocomotion, (LPVOID *)&reinterpret_cast<char &>(Locomotion));
+		OleLoadFromStream(stream, IID_ILocomotion, (LPVOID *)&Locomotion);
 		unknown_5A0 = NULL;
 		Swizzle_Pointer(&Team);
 		Swizzle_Pointer(&Member);
@@ -2899,13 +2861,12 @@ void FootClass::Set_Coord(Coord const & coord)
 	}
 }
 
-namespace LocomotionClass { namespace CLSIDs { extern const CLSID Droppod; } }
 
 // FUNCTION: GAMEMD 0x004DB8A0
 void FootClass::Link_DropPod(void)
 {
 	ILocomotionPtr locomotion = Locomotion;
-	ILocomotionPtr ballistic(LocomotionClass::CLSIDs::Droppod);
+	ILocomotionPtr ballistic(CLSID_BallisticLocomotion);
 	ballistic->Link_To_Object(this);
 	IPiggybackPtr piggy(ballistic);
 	piggy->Begin_Piggyback(locomotion);
@@ -3086,7 +3047,9 @@ void FootClass::Draw_Action_Line(bool force, int unknown) const
 	}
 }
 
-extern bool DAT_00822540[];
+bool DAT_00822540[16] = {
+	true, true, true, true, true, false, false, false, true, true, true, true, true, false, false, false,
+};
 
 // FUNCTION: GAMEMD 0x004DC340
 void FootClass::FUN_004DC340(void)
@@ -3122,16 +3085,16 @@ void FootClass::FUN_004DC340(void)
 	TacticalMap->Coord_To_Pixel(start_coord, start_point);
 	TacticalMap->Coord_To_Pixel(end_coord, end_point);
 
-	start_point.Y += DSurface::ViewBounds.Y;
-	end_point.Y += DSurface::ViewBounds.Y;
+	start_point.Y += TacticalRect.Y;
+	end_point.Y += TacticalRect.Y;
 
 	color = House->RemapColorRGB;
 	int pixel = DSurface::Build_Hicolor_Pixel(color.Get_Red(), color.Get_Green(), color.Get_Blue());
 
-	DSurface::Composite->Fill_Rect(Intersect(DSurface::ViewBounds, Rect(-2, -2, 3, 3) + start_point), pixel);
-	DSurface::Composite->Fill_Rect(Intersect(DSurface::ViewBounds, Rect(-2, -2, 3, 3) + end_point), pixel);
+	CompositeSurface->Fill_Rect(Intersect(TacticalRect, Rect(-2, -2, 3, 3) + start_point), pixel);
+	CompositeSurface->Fill_Rect(Intersect(TacticalRect, Rect(-2, -2, 3, 3) + end_point), pixel);
 
-	Rect bounds = DSurface::ViewBounds;
+	Rect bounds = TacticalRect;
 	if (Clip_Line_To_Rect(start_point, end_point, bounds)) {
 		unsigned int now = timeGetTime();
 		int phase = now & 0x3ff;
@@ -3142,7 +3105,7 @@ void FootClass::FUN_004DC340(void)
 			color.Adjust(phase & 0xff, white);
 		}
 		int offset = (-(int)now >> 5) & 0xf;
-		DSurface::Composite->Draw_Masked_Dashed_Line(start_point, end_point, DSurface::Build_Hicolor_Pixel(color.Get_Red(), color.Get_Green(), color.Get_Blue()), DAT_00822540, offset, false);
+		CompositeSurface->Draw_Masked_Dashed_Line(start_point, end_point, DSurface::Build_Hicolor_Pixel(color.Get_Red(), color.Get_Green(), color.Get_Blue()), DAT_00822540, offset, false);
 	}
 }
 
@@ -3915,9 +3878,6 @@ int FootClass::IronCurtain(int duration, HouseClass * source, bool force_shield)
 	return(BASECLASS::IronCurtain(duration, source, force_shield));
 }
 
-extern const double DAT_007E3570;
-extern const double DAT_007E9280;
-extern const double DAT_007E3860;
 
 // FUNCTION: GAMEMD 0x004DEBB0
 bool FootClass::Crash(ObjectClass * killer)
@@ -3949,11 +3909,11 @@ bool FootClass::Crash(ObjectClass * killer)
 		Kill_Cargo((TechnoClass *)killer);
 
 		if (RTTI != RTTI_INFANTRY && !ScenarioInit) {
-			RockingSidewaysPerFrame = Scen->RandomNumber(0, 0x7FFFFFFE) * DAT_007E9280 * DAT_007E3570 + DAT_007E3860;
+			RockingSidewaysPerFrame = 0.15 * (Scen->RandomNumber(0, 0x7FFFFFFE) * (1.0 / 2147483646.0)) + 0.1;
 			if (Scen->RandomNumber(0, 1) == 0) {
 				RockingSidewaysPerFrame = -RockingSidewaysPerFrame;
 			}
-			RockingForwardsPerFrame = DAT_007E3860 * (Scen->RandomNumber(0, 0x7FFFFFFE) * DAT_007E3570);
+			RockingForwardsPerFrame = 0.1 * (Scen->RandomNumber(0, 0x7FFFFFFE) * (1.0 / 2147483646.0));
 		}
 
 		Detach_This_From_All(this, false);
@@ -4039,6 +3999,35 @@ void FootClass::AbortMotion(void)
 {
 	unknown_5A0 = NULL;
 	NavCom = NULL;
+}
+
+// FUNCTION: GAMEMD 0x004DF0E0
+int FootClass::RespondMegaEventMission(void * data)
+{
+	EventClass * event = (EventClass *)data;
+	int mission = event->Data.MegaMission.Mission;
+	if (mission == MISSION_ATTACK_MOVE) {
+		bool has_destination = event->Data.MegaMission.Destination.Is_Valid();
+		bool has_target = event->Data.MegaMission.Target.Is_Valid();
+		if (!CanAttackOnTheMove()) {
+			mission = has_target ? MISSION_ATTACK : MISSION_MOVE;
+		} else {
+			HasAttackMoveTarget = false;
+			MegaMission = MISSION_ATTACK_MOVE;
+			if (has_destination) {
+				MegaDestination = event->Data.MegaMission.Destination.As_Abstract();
+				mission = MISSION_MOVE;
+			} else if (has_target) {
+				MegaTarget = event->Data.MegaMission.Target.As_Abstract();
+				mission = MISSION_ATTACK;
+			} else {
+				ClearMegaMissionData();
+			}
+		}
+	} else {
+		ClearMegaMissionData();
+	}
+	return mission;
 }
 
 // FUNCTION: GAMEMD 0x004DF1A0
@@ -4166,8 +4155,6 @@ bool FootClass::RefreshMegaMission(void)
 	return(result);
 }
 
-namespace LocomotionClass { namespace CLSIDs { extern const CLSID Teleport; } }
-extern int DAT_008B3DF4;
 
 // FUNCTION: GAMEMD 0x004DF510
 bool FootClass::ForceCreate(Coord & coord, unsigned unk)
@@ -4227,10 +4214,10 @@ bool FootClass::ChronoWarpTo(Coord dest)
 	if (In_Air() || IsIronCurtained() || IsImmobilized || IsBeingWarpedOut() || IsWarpingIn()) {
 		return(false);
 	}
-	ILocomotionPtr teleport(LocomotionClass::CLSIDs::Teleport);
+	ILocomotionPtr teleport(CLSID_TeleportLocomotion);
 	IPiggybackPtr piggy(teleport);
 	if (Map[dest].IsUnderBridge) {
-		dest.Z += DAT_008B3DF4;
+		dest.Z += BRIDGE_LEPTON_HEIGHT;
 	}
 	if (RTTI == RTTI_UNIT) {
 		Locomotion->Mark_All_Occupation_Bits(0);
@@ -4404,10 +4391,7 @@ void FootClass::Jumpjet_OccupyCell(Cell cell)
 // ObjectClass::Class_Of
 
 // FUNCTION: GAMEMD 0x004E0140
-bool MissionClass::Ready_To_Next_Mission(void) const
-{
-	return(true);
-}
+// MissionClass::Ready_To_Next_Mission
 
 // FUNCTION: GAMEMD 0x004E0150
 // TechnoClass::Turret_Facing
@@ -4425,7 +4409,6 @@ bool MissionClass::Ready_To_Next_Mission(void) const
 // ?Resize@?$DynamicVectorClass@PAVAbstractClass@@@@UAE_NHPBQAVAbstractClass@@@Z
 // TEMPLATE: GAMEMD 0x004E0550
 // ?ID@?$DynamicVectorClass@PAVAbstractClass@@@@UAEHABQAVAbstractClass@@@Z
-template class DynamicVectorClass<AbstractClass *>;
 
 // TEMPLATE: GAMEMD 0x004E01F0
 // ?Clear@?$DynamicVectorClass@PAVFootClass@@@@UAEXXZ
@@ -4437,7 +4420,6 @@ template class DynamicVectorClass<AbstractClass *>;
 // ?Resize@?$DynamicVectorClass@PAVFootClass@@@@UAE_NHPBQAVFootClass@@@Z
 // TEMPLATE: GAMEMD 0x004E07B0
 // ?ID@?$DynamicVectorClass@PAVFootClass@@@@UAEHABQAVFootClass@@@Z
-template class DynamicVectorClass<FootClass *>;
 
 typedef DiscreteDistributionClass<CellClass>::DIST_OBJ CELL_DIST_OBJ;
 
@@ -4467,7 +4449,6 @@ typedef DiscreteDistributionClass<CellClass>::DIST_OBJ CELL_DIST_OBJ;
 // ?Add@?$DynamicVectorClass@V?$DistributionObject@PAVCellClass@@@?$DiscreteDistributionClass@VCellClass@@@@@@QAE_NABV?$DistributionObject@PAVCellClass@@@?$DiscreteDistributionClass@VCellClass@@@@@Z
 // TEMPLATE: GAMEMD 0x004E0CA0
 // ?ID@?$DynamicVectorClass@V?$DistributionObject@PAVCellClass@@@?$DiscreteDistributionClass@VCellClass@@@@@@UAEHABV?$DistributionObject@PAVCellClass@@@?$DiscreteDistributionClass@VCellClass@@@@@Z
-template class DynamicVectorClass<CELL_DIST_OBJ>;
 
 // SYNTHETIC: GAMEMD 0x004E0270
 // ??_G?$DynamicVectorClass@PAVAbstractClass@@@@UAEPAXI@Z
@@ -4475,7 +4456,6 @@ template class DynamicVectorClass<CELL_DIST_OBJ>;
 
 // TEMPLATE: GAMEMD 0x004E02C0
 // ?_Release@?$_com_ptr_t@V?$_com_IIID@UILocomotion@@$1?_GUID_070f3290_9841_11d1_b709_00a024ddafd1@@3U__s_GUID@@A@@@@AAEXXZ
-template class _com_ptr_t<_com_IIID<ILocomotion, &__uuidof(ILocomotion)> >;
 
 // SYNTHETIC: GAMEMD 0x004E02D0
 // ??_G?$VectorClass@PAVAbstractClass@@@@UAEPAXI@Z
@@ -4490,7 +4470,6 @@ template class _com_ptr_t<_com_IIID<ILocomotion, &__uuidof(ILocomotion)> >;
 // ?ID@?$VectorClass@PAVAbstractClass@@@@UAEHABQAVAbstractClass@@@Z
 // TEMPLATE: GAMEMD 0x004E0480
 // ?ID@?$VectorClass@PAVAbstractClass@@@@UAEHPBQAVAbstractClass@@@Z
-template class VectorClass<AbstractClass *>;
 
 // TEMPLATE: GAMEMD 0x004E0580
 // ??8?$VectorClass@PAVFootClass@@@@UBE_NABV0@@Z
@@ -4502,7 +4481,6 @@ template class VectorClass<AbstractClass *>;
 // ?ID@?$VectorClass@PAVFootClass@@@@UAEHABQAVFootClass@@@Z
 // TEMPLATE: GAMEMD 0x004E06E0
 // ?ID@?$VectorClass@PAVFootClass@@@@UAEHPBQAVFootClass@@@Z
-template class VectorClass<FootClass *>;
 
 // SYNTHETIC: GAMEMD 0x004E0CE0
 // ??_G?$VectorClass@PAVFootClass@@@@UAEPAXI@Z
@@ -4524,33 +4502,3 @@ template class VectorClass<FootClass *>;
 
 // TEMPLATE: GAMEMD 0x004E0ED0
 // ?Delete_Index@?$DynamicVectorClass@PAVFootClass@@@@QAE_NH@Z
-
-
-// FUNCTION: GAMEMD 0x004DF0E0
-int FootClass::RespondMegaEventMission(void * data)
-{
-	EventClass * event = (EventClass *)data;
-	int mission = event->Data.MegaMission.Mission;
-	if (mission == MISSION_ATTACK_MOVE) {
-		bool has_destination = event->Data.MegaMission.Destination.Is_Valid();
-		bool has_target = event->Data.MegaMission.Target.Is_Valid();
-		if (!CanAttackOnTheMove()) {
-			mission = has_target ? MISSION_ATTACK : MISSION_MOVE;
-		} else {
-			HasAttackMoveTarget = false;
-			MegaMission = MISSION_ATTACK_MOVE;
-			if (has_destination) {
-				MegaDestination = event->Data.MegaMission.Destination.As_Abstract();
-				mission = MISSION_MOVE;
-			} else if (has_target) {
-				MegaTarget = event->Data.MegaMission.Target.As_Abstract();
-				mission = MISSION_ATTACK;
-			} else {
-				ClearMegaMissionData();
-			}
-		}
-	} else {
-		ClearMegaMissionData();
-	}
-	return mission;
-}

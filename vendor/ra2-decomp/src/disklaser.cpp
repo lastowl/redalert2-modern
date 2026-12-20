@@ -5,73 +5,75 @@
 
 #define INCLUDE_COM
 #include "always.h"
+#include "combat.h"
+#include "weapon.h"
 #include "geometry.h"
 #include <math.h>
+#include "vector.h"
 #include "disklaser.h"
 #include "crc.h"
 #include "face.h"
 #include "swizzle.h"
 #include "techno.h"
-#include "weapon.h"
 
 // SYNTHETIC: GAMEMD 0x004A6A60 SYMBOL
-// _$E2
+// _$E4
 // SYNTHETIC: GAMEMD 0x004A6A90 SYMBOL
-// _$E5
+// _$E7
 // SYNTHETIC: GAMEMD 0x004A6AB0 SYMBOL
-// _$E8
+// _$E10
 // SYNTHETIC: GAMEMD 0x004A6AD0 SYMBOL
-// _$E11
+// _$E13
 // SYNTHETIC: GAMEMD 0x004A6AF0 SYMBOL
-// _$E14
+// _$E16
 // SYNTHETIC: GAMEMD 0x004A6B10 SYMBOL
-// _$E17
+// _$E19
 // SYNTHETIC: GAMEMD 0x004A6B30 SYMBOL
-// _$E20
+// _$E22
 // SYNTHETIC: GAMEMD 0x004A6B70 SYMBOL
-// _$E23
+// _$E25
 // SYNTHETIC: GAMEMD 0x004A6BA0 SYMBOL
-// _$E26
+// _$E28
 // SYNTHETIC: GAMEMD 0x004A6BD0 SYMBOL
-// _$E29
+// _$E31
 // SYNTHETIC: GAMEMD 0x004A6C00 SYMBOL
-// _$E32
+// _$E34
 // SYNTHETIC: GAMEMD 0x004A6C10 SYMBOL
-// _$E35
+// _$E37
 // SYNTHETIC: GAMEMD 0x004A6C30 SYMBOL
-// _$E38
+// _$E40
 // SYNTHETIC: GAMEMD 0x004A6C50 SYMBOL
-// _$E49
-
+// _$E45
 extern const CLSID CLSID_DiskLaserClass;
 extern DynamicVectorClass<AbstractClass *> ObjectsToDelete;
-extern const double DAT_007E5ED0;
+#include "weapon.h"
+#include "geometry.h"
 
 // SYNTHETIC: GAMEMD 0x004A6C70 SYMBOL
-// _$E78
+// _$E71
 // SYNTHETIC: GAMEMD 0x004A6CB0 SYMBOL
-// _$E76
+// _$E69
 DynamicVectorClass<DiskLaserClass *> DiskLasers;
 
 // SYNTHETIC: GAMEMD 0x004A6CF0 SYMBOL
-// _$E81
+// _$E74
 Point2D DiskLaserClass::DrawCoords[16] = {
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 270.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 270.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 292.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 292.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 315.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 315.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 337.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 337.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 270.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 270.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 292.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 292.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 315.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 315.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 337.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 337.0) * 240.0)),
 	Point2D((int)(fastmath::cos(0.0) * 240.0), (int)(fastmath::sin(0.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 22.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 22.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 45.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 45.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 67.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 67.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 90.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 90.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 112.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 112.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 135.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 135.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 157.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 157.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 180.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 180.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 202.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 202.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 235.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 235.0) * 240.0)),
-	Point2D((int)(fastmath::cos(DAT_007E5ED0 * 257.0) * 240.0), (int)(fastmath::sin(DAT_007E5ED0 * 257.0) * 240.0))
+	Point2D((int)(fastmath::cos(ONE_RAD * 22.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 22.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 45.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 45.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 67.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 67.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 90.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 90.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 112.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 112.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 135.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 135.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 157.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 157.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 180.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 180.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 202.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 202.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 235.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 235.0) * 240.0)),
+	Point2D((int)(fastmath::cos(ONE_RAD * 257.0) * 240.0), (int)(fastmath::sin(ONE_RAD * 257.0) * 240.0))
 };
 
 // FUNCTION: GAMEMD 0x004A71A0
@@ -179,7 +181,7 @@ void DiskLaserClass::AI(void)
 			end = Target->As_Coord();
 		}
 		new LaserDrawClass(start, end, 0, true, *inner, *outer, *spread, Weapon->LaserDuration, false, true, 1.0f, 0.0f);
-		MapClass::DamageArea(end, Damage, Owner, Weapon->WarheadPtr, true, NULL);
+		Explosion_Damage(end, Damage, Owner, Weapon->WarheadPtr, true, NULL);
 		if (Weapon->Sound.Count() > 0) {
 			VocClass::PlayAt(Weapon->Sound.Pick(Owner->SoundRandomSeed), start);
 		}
@@ -304,7 +306,6 @@ RTTIType DiskLaserClass::Fetch_RTTI(void) const
 
 // TEMPLATE: GAMEMD 0x004A7D20
 // ?Clear@?$DynamicVectorClass@PAVDiskLaserClass@@@@UAEXXZ
-template class DynamicVectorClass<DiskLaserClass *>;
 
 // TEMPLATE: GAMEMD 0x004A7D50
 // ?ID@?$DynamicVectorClass@PAVDiskLaserClass@@@@UAEHPBQAVDiskLaserClass@@@Z
@@ -323,7 +324,6 @@ template class DynamicVectorClass<DiskLaserClass *>;
 
 // TEMPLATE: GAMEMD 0x004A7EA0
 // ?ID@?$VectorClass@PAVDiskLaserClass@@@@UAEHABQAVDiskLaserClass@@@Z
-template class VectorClass<DiskLaserClass *>;
 
 // TEMPLATE: GAMEMD 0x004A7EE0
 // ?ID@?$VectorClass@PAVDiskLaserClass@@@@UAEHPBQAVDiskLaserClass@@@Z

@@ -19,34 +19,38 @@
 #include <math.h>
 #include "bitfont.h"
 
+extern CCToolTip * ToolTips;
+
+extern RGBClass DAT_00B0FA1C;
+
 // SYNTHETIC: GAMEMD 0x00478990 SYMBOL
 // _$E2
 // SYNTHETIC: GAMEMD 0x004789B0 SYMBOL
-// _$E64
+// _$E9
 // SYNTHETIC: GAMEMD 0x004789E0 SYMBOL
-// _$E67
+// _$E12
 // SYNTHETIC: GAMEMD 0x00478A00 SYMBOL
-// _$E70
+// _$E15
 // SYNTHETIC: GAMEMD 0x00478A20 SYMBOL
-// _$E73
+// _$E18
 // SYNTHETIC: GAMEMD 0x00478A40 SYMBOL
-// _$E76
+// _$E21
 // SYNTHETIC: GAMEMD 0x00478A60 SYMBOL
-// _$E79
+// _$E24
 // SYNTHETIC: GAMEMD 0x00478A80 SYMBOL
-// _$E82
+// _$E27
 // SYNTHETIC: GAMEMD 0x00478AC0 SYMBOL
-// _$E85
+// _$E30
 // SYNTHETIC: GAMEMD 0x00478AF0 SYMBOL
-// _$E88
+// _$E33
 // SYNTHETIC: GAMEMD 0x00478B20 SYMBOL
-// _$E91
+// _$E36
 // SYNTHETIC: GAMEMD 0x00478B50 SYMBOL
-// _$E94
+// _$E39
 // SYNTHETIC: GAMEMD 0x00478B60 SYMBOL
-// _$E97
+// _$E42
 // SYNTHETIC: GAMEMD 0x00478B80 SYMBOL
-// _$E100
+// _$E45
 
 // FUNCTION: GAMEMD 0x00478BA0
 bool CCToolTip::Update(ToolTipText * text)
@@ -147,15 +151,6 @@ void CCToolTip::Draw_Current(bool sidebar)
 	BASECLASS::Draw_Current(sidebar == 0);
 }
 
-// FUNCTION: GAMEMD 0x00479050
-const char * CCToolTip::ToolTip_Text(int id)
-{
-	if (Get_Mouse_State() < 0) {
-		return(NULL);
-	}
-	return(Map.Help_Text(id));
-}
-
 namespace Drawing { extern RGBClass TooltipColor; }
 
 // FUNCTION: GAMEMD 0x00478E30
@@ -198,7 +193,7 @@ void CCToolTip::Draw(ToolTipText const * text)
 		if (bounds.Left + width > surface->Get_Width()) bounds.Left = surface->Get_Width() - width;
 		bounds.Right = bounds.Left + width;
 		bounds.Bottom = bounds.Top + height;
-		int color = DSurface::Build_Hicolor_Pixel(Drawing::TooltipColor);
+		int color = DSurface::Build_Hicolor_Pixel(DAT_00B0FA1C);
 		drawrect.Set(bounds.Left, bounds.Top, width, height);
 		surface->Fill_Rect(drawrect, TBLACK);
 		surface->Draw_Rect(drawrect, color);
@@ -208,4 +203,13 @@ void CCToolTip::Draw(ToolTipText const * text)
 		BitText::Instance->DrawText(font, surface, text->Text, bounds.Left + 4, bounds.Top + 2,
 			bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, 0, 0, 0);
 	}
+}
+
+// FUNCTION: GAMEMD 0x00479050
+const char * CCToolTip::ToolTip_Text(int id)
+{
+	if (Get_Mouse_State() < 0) {
+		return(NULL);
+	}
+	return(Map.Help_Text(id));
 }
