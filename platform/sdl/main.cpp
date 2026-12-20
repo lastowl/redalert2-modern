@@ -651,6 +651,25 @@ int main(int argc, char **argv)
                 }
             }
         }
+        else if (app_window && ra2_enh_panel_points() > 0) {
+            // Native touch on a desktop window (a touch screen such as the Steam Deck's; the user, 2026-12-20: "a giant
+            // black bar on the right"): the game's own mode (RA2.INI) as wide as Native touch's map needs for its lines,
+            // as the touch app's pick makes every mode (fit_panel). A 4:3 mode left the map about half the width, black
+            // up to the sidebar. The lines (the player's pick) are kept.
+            std::string writes = ra2port::write_dir() ? ra2port::write_dir() : app::game_write_dir();
+            int iw = 0, ih = 0, ww = 0, wh = 0;
+            app::read_ini_resolution(writes, iw, ih);
+            SDL_GetWindowSize(app_window, &ww, &wh);
+            int panel = ra2_enh_panel_points();
+            if (ih >= 600 && ww > panel + 300 && wh > ra2_enh_bar_points()) {
+                int map_w = ((int)((double)(ww - panel) * (ih - 32) / (wh - ra2_enh_bar_points()))) & ~7;
+                int gw = SDL_max(map_w, 632) + 168;
+                if (gw != iw) {
+                    fprintf(stderr, "app: Native touch: in-game resolution %dx%d made %dx%d to fill the map\n", iw, ih, gw, ih);
+                    app::set_ini_resolution(writes, folder, gw, ih);
+                }
+            }
+        }
         // The Network (LAN) button opens the LAN lobby by default (lane C17w); lan=0 in the settings
         // file turns it off, as RA2_NATIVE_LAN=0 does for a test run: a Finder-launched app has no
         // environment of its own (packaging/README.md). lan=1, the old switch, changes nothing.

@@ -529,6 +529,24 @@ void game_resolution(double usable_w, double usable_h, int &w, int &h)
 // or above 1024x768: behaviour_m22_options.cpp, the 0x497 case) also gets
 // AllowHiResModes=yes, so Set Game Resolution shows the current mode instead of a
 // blank (lane I; 824x600 on the iPhone Duo Simulator).
+// The mode in the game's RA2.INI (RA2MD.INI for Yuri's Revenge) in its write folder: [Video] ScreenWidth
+// and ScreenHeight; 0 for a value not there.
+void read_ini_resolution(std::string const &write_dir, int &w, int &h)
+{
+    w = h = 0;
+    bool yr = kHostGame == ra2build::Game::yr;
+    FILE *f = fopen((write_dir + (yr ? "/RA2MD.INI" : "/RA2.INI")).c_str(), "r");
+    if (!f) return;
+    char line[512];
+    bool video = false;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '[') { video = !strncasecmp(line, "[Video]", 7); continue; }
+        if (!video) continue;
+        if (!strncasecmp(line, "ScreenWidth=", 12)) w = atoi(line + 12);
+        else if (!strncasecmp(line, "ScreenHeight=", 13)) h = atoi(line + 13);
+    }
+    fclose(f);
+}
 void set_ini_resolution(std::string const &write_dir, std::string const &data_dir, int w, int h)
 {
     bool hires = (w != 640 && w != 800 && w != 1024) || h > 768;

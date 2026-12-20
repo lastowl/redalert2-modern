@@ -36,8 +36,15 @@ def run(a, name, enh):
     os.makedirs(os.path.join(work, 'home'))
     ini = 'RA2MD.INI' if a.game == 'yr' else 'RA2.INI'
     with open(os.path.join(work, 'write', ini), 'w') as f:
-        f.write('[Video]\r\nScreenWidth=800\r\nScreenHeight=600\r\n')
+        # The mode Native touch fits to the 852x393 window (main.cpp fit_panel: the map's width beside the 172-point
+        # panel for 600 lines, less the solid style's 40-point bar), so the pictures show the map up to the sidebar.
+        bar = 0 if 'nativestyle=glass' in enh else 40
+        width = max(int((852 - 172) * (600 - 32) / (393 - bar)) & ~7, 632) + 168
+        if a.game != 'yr':
+            width = 800   # RA2's menus run at the mode itself (YR's at 800x600): its clicks below are for 800x600
+        f.write('[Video]\r\nScreenWidth=%d\r\nScreenHeight=600\r\n%s' % (width, 'AllowHiResModes=yes\r\n' if width != 800 else ''))
     s = 's1+2500 click 720 220\ns2+1500 click 720 304\ns3+2500 click 720 262\n'
+    s += '900 toolbar -21\n'   # Native touch's Diplomacy button (strip item 11), well into play
     with open(os.path.join(work, 'input.script'), 'w') as f:
         f.write(s)
     env = dict(os.environ, RA2_NATIVE_MOVIE_SKIP='1', RA2_NATIVE_IGNORE_FOCUS='1', RA2_NATIVE_WIDESCREEN='0',
@@ -83,11 +90,21 @@ def main():
         panel = {}
         for m in PANEL.finditer(text):
             panel[m.group(1)] = panel.get(m.group(1), True) and m.group(2) == 'ok'
-        for want in ('BLDG', 'DEF', 'INF', 'VEH', 'REPAIR', 'SELL', 'POWER', 'ROW UP', 'ROW DOWN'):
+        for want in ('BLDG', 'DEF', 'INF', 'VEH', 'REPAIR', 'SELL', 'POWER', 'ROW UP', 'ROW DOWN', 'STATUS'):
             if want not in panel:
                 failures.append('%s: no check of the panel\'s %s' % (style, want))
             elif not panel[want]:
                 failures.append('%s: a tap on the panel\'s %s lands elsewhere' % (style, want))
+        # The Diplomacy button opens the game's Diplomacy screen (a skirmish: SDLG_SPECIAL, a dialog).
+        at = text.find('host: strip STATUS tapped')
+        if at < 0:
+            failures.append('%s: the Diplomacy button was not tapped' % style)
+        elif 'touch sidebar: command 11' not in text[at:]:
+            failures.append('%s: the Diplomacy button did not reach the game' % style)
+        elif not re.search(r'dialog #\d+ shown|CreateDialog', text[at:]):
+            failures.append('%s: no dialog after the Diplomacy button' % style)
+        else:
+            print('%s: the Diplomacy button opened a dialog' % style)
         for c, ok in sorted(cells.items()):
             if not ok:
                 failures.append('%s: a tap on cell %d lands on another button' % (style, c))
