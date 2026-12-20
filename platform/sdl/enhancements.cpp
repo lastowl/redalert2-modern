@@ -92,6 +92,13 @@ const std::vector<Row> &rows()
         // over the map see-through). host.cpp nt::style.
         {"nativestyle", "Native touch style", "With Phone sidebar on Native touch: its panels solid graphite, or glass (the bar over the map see-through).",
          {"solid", "glass"}, {"Solid", "Glass"}, true},
+        // The user, 2026-12-20 ("modern devices have that scaling so while its a large screen not all elements should
+        // scale like that"): on a large screen the game sized as the system sizes its apps, its lines the screen's
+        // points (the iPad mini's 756: 768 lines, everything the game draws at the size of the system's own), or
+        // every pixel (1512 lines: more of the map, every piece half that size). Phones already take 720 lines or more.
+        // main.cpp's pick; touch screens only (touch_only).
+        {"screensize", "Screen size", "On a large screen: the game sized like the system's apps, or using every pixel (more map, smaller pieces). From the next start.",
+         {"system", "pixels"}, {"Like the system", "Every pixel"}, true},
         // Lane C16 (user, 2026-11-14): Shift with a click on a build icon in the sidebar queues
         // five of it, Shift with a right click removes five (link/native_queue_five.cpp). Only
         // the clicks' own events repeat: the game's production events, so no simulation change.
@@ -322,7 +329,7 @@ bool automatic(const Row &r) { return std::string(r.key) == "fullscreen" && ra2_
 bool touch_only(const Row &r)
 {
     std::string key = r.key;
-    return key == "tapclear" || key == "holdtime" || key == "oneshot" || key == "phonebar" || key == "nativestyle";
+    return key == "tapclear" || key == "holdtime" || key == "oneshot" || key == "phonebar" || key == "nativestyle" || key == "screensize";
 }
 // The rows the page shows, in order (the page's row i is shown()[i]; the Mod row follows them).
 const std::vector<const Row *> &shown()
@@ -423,6 +430,12 @@ extern "C" void ra2_enh_phone_sized(int phone)
             if (std::string(r.key) == key) current[key] = default_value(r);
         fprintf(stderr, "enhancements: a phone: %s %s (not set by the player)\n", key, current[key].c_str());
     }
+}
+// Screen size (main.cpp's pick on a large screen): 1 like the system (the game's lines the screen's points), 0 every pixel.
+extern "C" int ra2_enh_screen_points(void)
+{
+    load();
+    return current["screensize"] != "pixels";
 }
 // The Phone sidebar (lane A3, host.cpp): 0 off, 1 the button strip, 3 Native touch.
 extern "C" int ra2_enh_phone_bar(void)

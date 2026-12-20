@@ -216,6 +216,7 @@ extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enha
 extern "C" void ra2_enh_phone_sized(int phone);           // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_panel_points(void);               // platform/sdl/enhancements.cpp
 extern "C" int ra2_enh_bar_points(void);
+extern "C" int ra2_enh_screen_points(void);             // Screen size: a large screen sized like the system
 void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
 
 // A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
@@ -1142,9 +1143,13 @@ int main(int argc, char **argv)
                 // A phone-sized screen (the user's iPhone 16 Pro Max, 2026-12-19: at its 1320 rows "too high resolution to
                 // easily use"): the first mode of 720 lines or more, so the game's pieces are large enough to touch. The
                 // player's own pick in Options is kept as before.
-                if (!app::large_screen(r.w, r.h))
+                // A large screen (Screen size, the user 2026-12-20): like the system, the first mode with as many lines as
+                // the screen has points (the iPad mini's 756: 768), so the game's pieces are the size the system draws its
+                // own; Every pixel keeps the sharpest mode.
+                int want = app::large_screen(r.w, r.h) ? (ra2_enh_screen_points() ? (int)r.h : 0) : 720;
+                if (want > 0)
                     for (size_t k = 0; k + 1 < pairs.size(); k += 2)
-                        if (pairs[k + 1] >= 720) {
+                        if (pairs[k + 1] >= want) {
                             gw = pairs[k];
                             gh = pairs[k + 1];
                             break;
@@ -1204,6 +1209,25 @@ int main(int argc, char **argv)
                     }
                     fprintf(stderr, "app: resume offered: %s\n", answer == 1 ? "resume" : "main menu");
                     if (answer == 1) ra2port::request_resume("CHECKPT.SAV");
+                }
+            }
+        }
+        else if (app_window && ra2_enh_panel_points() > 0) {
+            // Native touch on a desktop window (a touch screen such as the Steam Deck's; the user, 2026-12-20: "a giant
+            // black bar on the right"): the game's own mode (RA2.INI) as wide as Native touch's map needs for its lines,
+            // as the touch app's pick makes every mode (fit_panel). A 4:3 mode left the map about half the width, black
+            // up to the sidebar. The lines (the player's pick) are kept.
+            std::string writes = ra2port::write_dir() ? ra2port::write_dir() : app::game_write_dir();
+            int iw = 0, ih = 0, ww = 0, wh = 0;
+            app::read_ini_resolution(writes, iw, ih);
+            SDL_GetWindowSize(app_window, &ww, &wh);
+            int panel = ra2_enh_panel_points();
+            if (ih >= 600 && ww > panel + 300 && wh > ra2_enh_bar_points()) {
+                int map_w = ((int)((double)(ww - panel) * (ih - 32) / (wh - ra2_enh_bar_points()))) & ~7;
+                int gw = SDL_max(map_w, 632) + 168;
+                if (gw != iw) {
+                    fprintf(stderr, "app: Native touch: in-game resolution %dx%d made %dx%d to fill the map\n", iw, ih, gw, ih);
+                    app::set_ini_resolution(writes, folder, gw, ih);
                 }
             }
         }
