@@ -2367,33 +2367,21 @@
   },
   {
    "file": "src/taction.cpp",
-   "old": "\t\tnew AnimClass(AnimTypes[abs(Scen->RandomNumber) % 2 ? met_large : met_small], meteor_coord);\n",
-   "new": "\t\tAnimType meteor = abs(Scen->RandomNumber) % 2 ? met_large : met_small;\n\t\tif (meteor >= 0 && meteor < AnimTypes.Count()) new AnimClass(AnimTypes[meteor], meteor_coord);   /* native: a mod without METLARGE/METSMALL */\n",
-   "why": "Native guard (2026-12-20, a check of the game's hard-coded names against the user's mods: Red Resurrection has no METSMALL): Anim_From_Name answers ANIM_NONE (-1) for a missing name and the meteor shower indexed AnimTypes with it, a junk pointer for half the meteors. The original game has the same bug: Yuri's Revenge's own RULESMD.INI comments METLARGE and METSMALL out of [Animations] (;GEF 203=METLARGE, ;GEF 204=METSMALL) and nothing else names them, so its meteor shower read AnimTypes[-1] for every meteor; now it makes none (Mental Omega names both, so its meteors show). The random number is still drawn for every meteor (the same sequence)."
-  },
-  {
-   "file": "src/taction.cpp",
    "old": "\tWeaponTypeClass * weapon_type = Weapons[WeaponTypeClass::From_Name(\"ChemLauncher\")];\n",
    "new": "\tint chem_index = WeaponTypeClass::From_Name(\"ChemLauncher\");\n\tif (chem_index < 0 || chem_index >= Weapons.Count()) return(false);   /* native: a mod without ChemLauncher */\n\tWeaponTypeClass * weapon_type = Weapons[chem_index];\n",
    "why": "Native guard (2026-12-20, the same check: neither Mental Omega nor Red Resurrection has a ChemLauncher weapon): a map's chem missile action indexed Weapons with -1 and read a junk weapon. Now the action does nothing (false, as when no bullet is made). With the game's own data nothing changes."
   },
   {
-   "file": "src/fly.cpp",
-   "old": "\t\t\tnew AnimClass(AnimTypes[AnimTypeClass::From_Name(\"DROPLAND\")], coord);\n",
-   "new": "\t\t\tif (int land = AnimTypeClass::From_Name(\"DROPLAND\"); land >= 0 && land < AnimTypes.Count()) new AnimClass(AnimTypes[land], coord);   /* native: a mod without DROPLAND */\n",
-   "why": "Native guard (2026-12-20, the same check: neither mod has DROPLAND, though neither has a Dropship=yes aircraft either): a missing name was -1 and indexed AnimTypes. A dropship now lands without the dust when the mod lacks it. With the game's own data nothing changes."
+   "file": "hdr/vector.h",
+   "old": "\t\tT & operator[](int index) {return(Vector[index]);};\n\t\tT const & operator[](int index) const {return(Vector[index]);};\n",
+   "new": "\t\t/* native: an index outside the vector (a type looked up by a name nothing defines: From_Name's -1) gives an\n\t\t   empty element, not the memory before or after it; AnimClass already ends itself for a NULL type */\n\t\tT & operator[](int index) {if ((unsigned)index >= (unsigned)VectorMax) return(Out_Of_Range(index, VectorMax)); return(Vector[index]);};\n\t\tT const & operator[](int index) const {if ((unsigned)index >= (unsigned)VectorMax) return(Out_Of_Range(index, VectorMax)); return(Vector[index]);};\n\t\tstatic T & Out_Of_Range(int index, int count) {\n\t\t\tstatic bool told = false;   /* once per element type: the log shows it, the game goes on; &list[0] of an empty list (a loop over none: hashtable.h) is no miss */\n\t\t\tif (!told && !(index == 0 && count == 0)) { told = true; fprintf(stderr, \"vector: index %d outside a list of %d (%s): an empty element used\\n\", index, count, __PRETTY_FUNCTION__); }\n\t\t\tstatic T none; none = T(); return(none);\n\t\t};\n",
+   "why": "Native fix (2026-12-20; the user's iPad crashed when a Mental Omega pulse cannon fired): the game looks up some types by a fixed name and indexes its type lists with the result (AnimTypes[Anim_From_Name(\"PULSBALL\")]); a name the rules do not define answers -1, and the original read the pointer stored before the list, a junk type that crashed. Mods leave out names the code expects (Mental Omega: PULSBALL, DROPLAND, CARYLAND; Red Resurrection: METSMALL), and the original rules themselves comment out METLARGE and METSMALL (the meteor shower) and FIRE3. Out of range now gives an empty element (NULL for the type lists), and AnimClass's constructor already deletes an animation whose type is NULL, so a missing animation is simply not shown. Within range nothing changes."
   },
   {
-   "file": "src/fly.cpp",
-   "old": "\t\t\tnew AnimClass(AnimTypes[AnimTypeClass::From_Name(\"CARYLAND\")], coord);\n",
-   "new": "\t\t\tif (int land = AnimTypeClass::From_Name(\"CARYLAND\"); land >= 0 && land < AnimTypes.Count()) new AnimClass(AnimTypes[land], coord);   /* native: a mod without CARYLAND */\n",
-   "why": "Native guard (2026-12-20, the same check: Mental Omega has no CARYLAND, though no Carryall=yes aircraft either): as DROPLAND's row."
-  },
-  {
-   "file": "src/building.cpp",
-   "old": "\t\t\t\t\tnew AnimClass(AnimTypes[AnimTypeClass::From_Name(\"FIRE3\")], coord, Random_Pick(1, 3) + 3, 1, (ShapeFlags_Type)0x600, 0, false);\n",
-   "new": "\t\t\t\t\tif (int fire = AnimTypeClass::From_Name(\"FIRE3\"); fire >= 0 && fire < AnimTypes.Count()) new AnimClass(AnimTypes[fire], coord, Random_Pick(1, 3) + 3, 1, (ShapeFlags_Type)0x600, 0, false);   /* native: FIRE3 not registered */\n",
-   "why": "Native guard (2026-12-20, the fixed-name check against the original rules: Yuri's Revenge's own RULESMD.INI comments FIRE3 out of [Animations] (;GEF 32=FIRE3) and nothing else names it): an exploding building beside an explosive overlay indexed AnimTypes with -1. No overlay in the original rules is explosive, so the original never got here; a mod with explosive overlays and no FIRE3 would. Random_Pick is drawn only when the fire is made, as before when the type exists."
+   "file": "hdr/vector.h",
+   "old": "#include <cstring>\n#include <new.h>\n",
+   "new": "#include <cstring>\n#include <cstdio>   /* native: VectorClass::Out_Of_Range's log line */\n#include <new.h>\n",
+   "why": "Native: fprintf for the out-of-range row below."
   }
 ]
 }
