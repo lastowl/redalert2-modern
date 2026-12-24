@@ -1287,6 +1287,8 @@ hostos::Rect toggle_rect(int i)
     const double k = units_per_point();
     double size = 44 * k, edge = 6 * k;
     if (i == kKeysButton) return keys_rect();
+    // Native touch lays its own bar out and draws no column, so no Hide either (it would be an unseen spot on the map).
+    if (native_laid && i == kHideItem && controls == Controls::play) return hostos::Rect{0, 0, 0, 0};
     if (native_laid && i >= 0 && i < 7 && controls == Controls::play) {
         // Fire, Move, Add, Keys, Esc at the command bar's end; A-Move and Guard are the bar's own buttons.
         static const int ext[7] = {0, 1, 2, -1, -1, 3, 4};
