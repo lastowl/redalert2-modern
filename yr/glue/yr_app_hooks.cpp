@@ -259,6 +259,31 @@ static void yr_native_harness_load(int frame)
     ra2port_progress("harness-load", detail);
 }
 
+// The harness's `save <file>` and `load <file>` orders (yr_harness.cpp, test scaffolding): asked for during a
+// frame's orders and carried out at the start of the next, where RA2_NATIVE_SAVE_AT and _LOAD_AT are (the mod
+// soak: saves and loads again and again while effects are alive, ra2yr-ares tests/run_mod_soak.py).
+static char harness_save_file[64], harness_load_file[64];
+void yr_native_harness_request(bool load, char const *file)
+{
+    snprintf(load ? harness_load_file : harness_save_file, sizeof harness_save_file, "%s", file);
+}
+static void yr_native_harness_requests(int frame)
+{
+    if (harness_save_file[0]) {
+        bool saved = Save_Game(harness_save_file, L"Native harness save", false);
+        fprintf(stderr, "harness-save: frame %d: %s %s\n", frame, saved ? "saved" : "save failed", harness_save_file);
+        harness_save_file[0] = 0;
+    }
+    if (harness_load_file[0]) {
+        Yr_Dialog_Screen(true);
+        bool loaded = LoadOptionsClass().Load_File(harness_load_file);
+        Map.Flag_To_Redraw(GS_REDRAW_ALL);
+        Yr_Dialog_Screen(false);
+        fprintf(stderr, "harness-load: frame %d: %s %s\n", frame, loaded ? "loaded" : "load failed", harness_load_file);
+        harness_load_file[0] = 0;
+    }
+}
+
 void yr_native_harness_frame(int frame);
 extern "C" void yr_step_server_frame(int frame);   // glue/yr_stepserver.cpp (lane P50)
 
@@ -281,6 +306,7 @@ bool yr_native_main_loop(void)
     ra2port_frame(++frames);
     yr_native_harness_save(frames);
     yr_native_harness_load(frames);
+    yr_native_harness_requests(frames);
     yr_native_harness_frame(frames);   // yr_harness.cpp: RA2_NATIVE_ORDERS, RA2_NATIVE_FORCE_END (lane Y12)
     yr_step_server_frame(frames);      // yr_stepserver.cpp: the step server (RA2_NATIVE_STEP, _REPLAY; lane P50)
     // --run-to=frames --frames=N (lane Y10, as the RA2 game's Main_Loop seam): N frames of a game

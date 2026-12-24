@@ -38,7 +38,8 @@
 //   spawn <ID> [enemy] [<dx> <dy>]  a techno of type ID (a vehicle, infantry or a building) for the player, or with
 //                   `enemy` for the strongest house that is not the player's ally (most buildings, not the civilians), placed on the first
 //                   free cell near the player's first building (2 cells and further off, or dx,dy); logs
-//                   `harness-spawn <ID> h<house> @x,y &<addr>` (lane Y16: the stand-ins' tests); `spawn <ID> [enemy]
+//                   `harness-spawn <ID> h<house> @x,y &<addr>` (lane Y16: the stand-ins' tests); `spawn <ID> enemy far`
+//                   places the enemy's around the enemy's own first building (the mod soak); `spawn <ID> [enemy]
 //                   near <OTHER> <dx> <dy>` places it from the player's first techno of type OTHER instead (lane N6);
 //   fire <ID> <TARGET>  the player's first unit of type ID attacks the nearest techno of type TARGET (the enemy's,
 //                   else any house's) (MISSION_ATTACK: a force-fire click's order); logs `harness-fire ...`;
@@ -75,6 +76,24 @@
 //                   player's first unit of type ID, as the trigger action "create building at" does (Create_One_Of,
 //                   ForceCreate, Grand_Opening); the units there are moved aside; logs `harness-create <BLDG> ok|failed
 //                   @x,y` (lane N3);
+//   fx <anim|psys|weapon> <n>  the next n entries of that list (AnimTypes, ParticleSystemTypes, the rules' weapons; a
+//                   cursor per list, from 0), each played on a live techno in turn (both sides', not buildings): an
+//                   animation at its centre; a particle system there, owned by the other side and aimed at it; a
+//                   weapon's projectile released just above it falling on it (Create_Bullet, as an airburst's), with the
+//                   other side's techno as the shooter. Each is logged first, `harness-fx <list> <i> <name> on <ID> h<n>`
+//                   (flushed, so a crash's log names it), and `harness-fx-done <list> <count>` once the list is through
+//                   (the mod soak, ra2yr-ares tests/run_mod_soak.py; RA2_NATIVE_ORDERS' "+n/p" repeats it);
+//   save <file>, load <file>  saves the game (Save_Game) or loads that save (as the in-game menu's Load) at the
+//                   next frame's start; logs `harness-save: frame <n>: saved|save failed <file>` (`harness-load: ...`)
+//                   (the mod soak: again and again while effects are alive);
+//   redraw          the sidebar drawn whole the next frame (IsForceCompleteRedraw);
+//   tab <n>         shows the sidebar's tab n (0 buildings, 1 defences, 2 infantry, 3 vehicles);
+//   cameos          logs `harness-cameos tab <n> count <n>: <ID>...`: each sidebar tab's buildables;
+//   canbuild <ID> [<country>]  logs `harness-canbuild <ID> <Can_Build> human <0|1> level <n>/<tech> prereqs <codes> | ares ...`: the
+//                   player's HouseClass::Can_Build of the type and each check it makes (a generic group's ownership;
+//                   Ares's negative, theater, factory-owner, prerequisite-list and factory checks);
+//   shield <frames> every building (both sides') under a force shield for that many frames (IronCurtain, force_shield),
+//                   so the fx soak's splash damage beats no side and ends no game; logs `harness-shield <n> buildings`;
 //   bolt enemy      a lightning bolt (IonStormClass::Lightning_Bolt, the trigger action "ion lightning strike") on the
 //                   cell of the enemy house's first building; logs `harness-bolt @x,y` (lane N3);
 //   blowhut         the first bridge repair hut is blown as C4 blows it: its bridge is destroyed (lane N3);
@@ -220,6 +239,7 @@
 #include "ccini.h"
 extern CCINIClass ArtINI;
 namespace Unsorted { extern int CurrentFrame; }
+void yr_native_harness_request(bool load, char const * file);	// yr_app_hooks.cpp: `save`, `load`
 extern "C" double ra2_native_zoom(void);   // glue/yr_map_zoom.cpp: the map zoom in play (lane N32's `view`)
 void __fastcall FUN_0053B460(int duration);   // ion.cpp: the chrono screen effect starts (gamemd.exe 0x0053B460; lane P96)
 LayerType Layer_From_Name(char const * name);
@@ -252,6 +272,20 @@ LayerType Layer_From_Name(char const * name);
 #include "ovrlight.h"
 #include "cell.h"
 #include "slavemgr.h"
+#include "anim.h"
+#include "animtype.h"
+#include "partsys.h"
+#include "psystype.h"
+#include "bullet.h"
+#include "bullettype.h"
+#include "weapon.h"
+#include "warhead.h"
+#include "_weapon.h"
+extern "C" int ra2_enh_cameo_rows_cap(void);
+#include "_rect.h"
+#if RA2_HAVE_ARES
+#include "ares_hooks.h"	// canbuild: the Ares checks of HouseClass::Can_Build
+#endif	// Weapons: the rules' weapons (outside the unnamed namespace below)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -324,7 +358,7 @@ int order_count = -1;
 int order_done = 0;
 // "+<n>[/<p>]" orders (lane N25): run at game frame n of each scenario, then every p frames
 struct Relative { int at; int every; int due; char text[64]; };
-Relative relative[32];
+Relative relative[128];
 int relative_count = 0;
 
 TechnoClass * shoot_target = NULL;
@@ -361,7 +395,7 @@ void Read_Orders(void)
 		while (*p == ' ' || *p == ';') ++p;
 		if (!*p) break;
 		if (*p == '+') {
-			Relative & r = relative[relative_count < 32 ? relative_count : 31];
+			Relative & r = relative[relative_count < 128 ? relative_count : 127];
 			r.at = atoi(p + 1);
 			r.every = 0;
 			r.due = -1;
@@ -375,7 +409,7 @@ void Read_Orders(void)
 			while (*p && *p != ';') { if (n < 63) r.text[n++] = *p; ++p; }
 			while (n > 0 && r.text[n - 1] == ' ') --n;
 			r.text[n] = 0;
-			if (relative_count < 32) ++relative_count;
+			if (relative_count < 128) ++relative_count;
 			continue;
 		}
 		Order & o = orders[order_count];
@@ -492,8 +526,87 @@ TechnoClass * First_Of(char const * id, HouseClass * house, bool not_house = fal
 	return(NULL);
 }
 
+// fx: the next n of a list's entries, each on the next live techno (a cursor per list and one over the technos).
+int Effects(char const * list, int n)
+{
+	static int cursor[3], victim;
+	int kind = !strcmp(list, "anim") ? 0 : !strcmp(list, "psys") ? 1 : !strcmp(list, "weapon") ? 2 : -1;
+	if (kind < 0 || n <= 0) return(-1);
+	int count = kind == 0 ? AnimTypes.Count() : kind == 1 ? ParticleSystemTypes.Count() : Weapons.Count();
+	if (cursor[kind] >= count) return(1);
+	for (int made = 0; made < n && cursor[kind] < count; ++made) {
+		int i = cursor[kind]++;
+		TechnoClass * target = NULL;
+		for (int tries = 0; tries < Technos.Count() && target == NULL; ++tries) {
+			TechnoClass * t = Technos[victim++ % Technos.Count()];
+			// units and infantry only: buildings would be destroyed and a side beaten, ending the game
+			if (t != NULL && Is_Live(t) && !t->IsInLimbo && t->House != NULL && t->Fetch_RTTI() != RTTI_BUILDING) target = t;
+		}
+		if (target == NULL) { --cursor[kind]; return(-1); }
+		// The other side: a techno of a house that is not the target's, to be the owner or the shooter.
+		TechnoClass * other = NULL;
+		for (int k = 0; k < Technos.Count() && other == NULL; ++k) {
+			TechnoClass * t = Technos[k];
+			if (t != NULL && Is_Live(t) && !t->IsInLimbo && t->House != NULL && t->House != target->House) other = t;
+		}
+		Coord at = target->Center_Coord();
+		char const * name = kind == 0 ? AnimTypes[i]->Name() : kind == 1 ? ParticleSystemTypes[i]->Name() : Weapons[i]->Name();
+		fprintf(stderr, "harness-fx %s %d %s on %s h%d\n", list, i, name, Type_Name(target), target->House->HeapID);
+		fflush(stderr);
+		if (kind == 0) {
+			// At most 64 of the harness's animations at once (many types loop for good, and thousands make every
+			// deletion's Detach_This_From_All crawl): the oldest still playing removed as a building removes its
+			// fire animations (Delete_Me).
+			static AnimClass * made_anims[64];
+			static int next_anim;
+			AnimClass *& slot = made_anims[next_anim++ % 64];
+			if (slot != NULL) {
+				for (int k = 0; k < Anims.Count(); ++k) if (Anims[k] == slot) { slot->Delete_Me(); break; }
+			}
+			slot = new AnimClass(AnimTypes[i], at);
+		} else if (kind == 1) {
+			new ParticleSystemClass(ParticleSystemTypes[i], at, target, other, at, other ? other->House : NULL);
+		} else {
+			WeaponTypeClass const * weapon = Weapons[i];
+			if (weapon->Bullet == NULL || weapon->WarheadPtr == NULL) continue;
+			// Warheads that act through the shooter (a chrono beam, a parasite, mind control, a bomb, a locomotor, a
+			// disguise, an overpowering) need a shooter that carries the weapon, as only such a techno fires it: a
+			// techno of the target's enemies with the weapon as its first or second, or the weapon is passed over.
+			WarheadTypeClass const * head = weapon->WarheadPtr;
+			TechnoClass * shooter = other;
+			if (head->Temporal || head->Parasite || head->MindControl || head->IvanBomb || head->IsLocomotor
+					|| head->MakesDisguise || head->ElectricAssault || head->Airstrike || head->BombDisarm) {
+				shooter = NULL;
+				for (int k = 0; k < Technos.Count() && shooter == NULL; ++k) {
+					TechnoClass * t = Technos[k];
+					if (t == NULL || t->IsInLimbo || t->House == target->House) continue;
+					TechnoTypeClass const * tt = t->Techno_Type_Class();
+					for (int w = 0; tt != NULL && w < 2 && shooter == NULL; ++w) {
+						WeaponDataStruct const * data = tt->Get_Weapon(w);
+						if (data != NULL && data->Weapon == weapon) shooter = t;
+					}
+				}
+				if (shooter == NULL) {
+					fprintf(stderr, "harness-fx-skip weapon %d %s: no shooter carries it\n", i, name);
+					continue;
+				}
+			}
+			BulletClass * bullet = Create_Bullet(weapon->Bullet, target, shooter, weapon->Attack, weapon->WarheadPtr, 50, weapon->IsBright);
+			if (bullet != NULL) {
+				bullet->WeaponType = (WeaponTypeClass *)weapon;	// as TechnoClass::Fire records it (NukeMaker reads it)
+				Coord above = at;
+				above.Z += 256;
+				TVelocity3D<double> velocity(DirType(DIR_N), DirType(DIR_S), 10);
+				bullet->Unlimbo(above, velocity);
+			}
+		}
+	}
+	if (cursor[kind] >= count) fprintf(stderr, "harness-fx-done %s %d\n", list, count);
+	return(1);
+}
+
 // spawn: the first free cell in rings around the player's first building (or first techno).
-int Spawn(char const * id, bool enemy, int dx, int dy, bool offset, char const * beside = NULL)
+int Spawn(char const * id, bool enemy, int dx, int dy, bool offset, char const * beside = NULL, bool own_base = false)
 {
 	ObjectTypeClass const * type = ObjectTypeClass::From_Name(id);
 	HouseClass * house = enemy ? Enemy_House() : PlayerPtr;
@@ -507,11 +620,12 @@ int Spawn(char const * id, bool enemy, int dx, int dy, bool offset, char const *
 		fprintf(stderr, "harness-spawn: no %s of the player's to place %s near\n", beside, id);
 		return(-1);
 	}
+	HouseClass * base = own_base ? house : PlayerPtr;	// `far`: around the enemy's own first building (the mod soak)
 	if (anchor) home = anchor->Center_Coord();
-	else if (PlayerPtr->Buildings.Count() > 0) home = PlayerPtr->Buildings[0]->Center_Coord();
+	else if (base->Buildings.Count() > 0) home = base->Buildings[0]->Center_Coord();
 	else {
-		TechnoClass * any = First_Of(Type_Name(Technos[0]), PlayerPtr);
-		for (int i = 0; i < Technos.Count() && any == NULL; ++i) if (Technos[i] && Technos[i]->House == PlayerPtr) any = Technos[i];
+		TechnoClass * any = First_Of(Type_Name(Technos[0]), base);
+		for (int i = 0; i < Technos.Count() && any == NULL; ++i) if (Technos[i] && Technos[i]->House == base) any = Technos[i];
 		if (any == NULL) return(-1);
 		home = any->Center_Coord();
 	}
@@ -607,13 +721,15 @@ int Run_Order(int frame, char const * text)
 	if (!strcmp(word[0], "spawn") && words >= 2) {
 		bool enemy = words >= 3 && !strcmp(word[2], "enemy");
 		int first = enemy ? 3 : 2;		// `spawn <ID> enemy <dx> <dy>`: the enemy's, placed at the offset (lane P1)
+		bool own_base = enemy && words > first && !strcmp(word[first], "far");	// `spawn <ID> enemy far`: at the enemy's own base
+		if (own_base) ++first;
 		char const * beside = NULL;		// `... near <OTHER> <dx> <dy>`: the offset from the player's first OTHER (lane N6)
 		if (words >= first + 2 && !strcmp(word[first], "near")) {
 			beside = word[first + 1];
 			first += 2;
 		}
 		bool offset = words >= first + 2;
-		return(Spawn(word[1], enemy, offset ? atoi(word[first]) : 0, offset ? atoi(word[first + 1]) : 0, offset, beside));
+		return(Spawn(word[1], enemy, offset ? atoi(word[first]) : 0, offset ? atoi(word[first + 1]) : 0, offset, beside, own_base));
 	}
 	if ((!strcmp(word[0], "fire") || !strcmp(word[0], "enter")) && words >= 3) {
 		TechnoClass * unit = First_Of(word[1], PlayerPtr);
@@ -1030,6 +1146,100 @@ int Run_Order(int frame, char const * text)
 		else if (ok) building->Grand_Opening(false);
 		fprintf(stderr, "harness-create %s %s @%d,%d\n", word[1], ok ? "ok" : "failed", cell.X, cell.Y);
 		return(ok ? 1 : -1);
+	}
+	if ((!strcmp(word[0], "save") || !strcmp(word[0], "load")) && words >= 2) {
+		yr_native_harness_request(word[0][0] == 'l', word[1]);	// yr_app_hooks.cpp: at the next frame's start
+		return(1);
+	}
+	if (!strcmp(word[0], "count") && words >= 2 && PlayerPtr) {	// the player's ABQuantity / BQuantity of a building type
+		int index = BuildingTypeClass::From_Name(word[1]);
+		if (index < 0) return(-1);
+		int live = 0;
+		for (int i = 0; i < Buildings.Count(); ++i)
+			if (Buildings[i]->House == PlayerPtr && Buildings[i]->Class == BuildingTypes[index] && !Buildings[i]->IsInLimbo) ++live;
+		fprintf(stderr, "harness-count %s index %d ab %d b %d live %d\n", word[1], index, PlayerPtr->ABQuantity.Value(index),
+				PlayerPtr->BQuantity.Value(index), live);
+		return(1);
+	}
+	if (!strcmp(word[0], "redraw")) {	// the sidebar redrawn whole next frame (its background and every cameo)
+		Map.IsForceCompleteRedraw = true;
+		Map.Flag_To_Redraw();
+		return(1);
+	}
+	if (!strcmp(word[0], "tab") && words >= 2) {	// the sidebar's tab n (0 buildings .. 3 vehicles), as its tab button
+		int tab = atoi(word[1]);
+		if (tab < 0 || tab >= SidebarClass::STRIPS || Map.Column[tab].BuildableCount == 0) return(-1);
+		Map.SetTab(tab);
+		return(1);
+	}
+	if (!strcmp(word[0], "cameos")) {	// the sidebar's four tabs as they stand: each one's buildables by type name
+		for (int tab = 0; tab < SidebarClass::STRIPS; ++tab) {
+			SidebarClass::StripClass const & strip = Map.Column[tab];
+			fprintf(stderr, "harness-cameos strip %p sizeofStrip %d tab %d count %d top %d visible %d rows %d cap %d y %d scrolling %d slid %d scroller %d sidebar %d,%d %dx%d:",
+					(void const*)&strip, (int)sizeof(strip), tab, strip.BuildableCount, strip.TopIndex, Map.GetVisibleCameoCount(), Map.Max_Visible(), ra2_enh_cameo_rows_cap(), strip.Y,
+					strip.IsScrolling ? 1 : 0, strip.Slid, strip.Scroller, SidebarRect.X, SidebarRect.Y,
+					SidebarRect.Width, SidebarRect.Height);
+			for (int i = 0; i < strip.BuildableCount; ++i) {
+				ObjectTypeClass const * t = NULL;
+				int id = strip.Buildables[i].BuildableID;
+				switch (strip.Buildables[i].BuildableType) {
+					case RTTI_UNITTYPE: t = (ObjectTypeClass const *)UnitTypes[id]; break;
+					case RTTI_INFANTRYTYPE: t = InfantryTypes[id]; break;
+					case RTTI_AIRCRAFTTYPE: t = (ObjectTypeClass const *)AircraftTypes[id]; break;
+					case RTTI_BUILDINGTYPE: t = BuildingTypes[id]; break;
+					default: break;
+				}
+				if (t) fprintf(stderr, " %s", t->Name()); else fprintf(stderr, " rtti%d:%d", (int)strip.Buildables[i].BuildableType, id);
+			}
+			fprintf(stderr, "\n");
+		}
+		return(1);
+	}
+	if (!strcmp(word[0], "canbuild") && words >= 2) {
+		TechnoTypeClass const * type = (TechnoTypeClass const *)ObjectTypeClass::From_Name(word[1]);
+		if (type == NULL || PlayerPtr == NULL) return(-1);
+		HouseTypeClass * real = PlayerPtr->Class;
+		if (words >= 3) {	// the checks as that country would make them (the player's house type swapped in for them)
+			HouseTypeClass * as = HouseTypeClass::Find_Or_Make(word[2]);
+			if (as != NULL) PlayerPtr->Class = as;
+		}
+		fprintf(stderr, "harness-canbuild as %s: ", PlayerPtr->Class->Name());
+		int verdict = PlayerPtr->Can_Build(type, false, false);
+		fprintf(stderr, "harness-canbuild %s %d human %d level %d/%d prereqs", word[1], verdict, PlayerPtr->Is_Human_Player() ? 1 : 0,
+				type->Level, PlayerPtr->Control.TechLevel);
+		for (int i = 0; i < type->Prerequisite.Count(); ++i) {
+			int code = type->Prerequisite[i];
+			fprintf(stderr, " %d", code);
+#if RA2_HAVE_ARES
+			if (code < -6) fprintf(stderr, "(%s owns %d)", ares::generic_prereq_name(code) ? ares::generic_prereq_name(code) : "?", ares::house_owns_generic(PlayerPtr, code) ? 1 : 0);
+#endif
+			if (code >= 0) fprintf(stderr, "(%s x%d)", BuildingTypes[code]->Name(), PlayerPtr->ABQuantity.Value(code));
+		}
+#if RA2_HAVE_ARES
+		if (ares::enabled) {
+			fprintf(stderr, " | ares negative %d theater %d owners %d lists %d factory %d",
+					ares::buildings_negative_met(PlayerPtr, type) ? 1 : 0, ares::buildings_theater_allowed(type) ? 1 : 0,
+					ares::factory_owners_met(PlayerPtr, type) ? 1 : 0, ares::buildings_prereq_lists_met(PlayerPtr, type) ? 1 : 0,
+					ares::factory_state(PlayerPtr, type));
+		}
+#endif
+		fprintf(stderr, "\n");
+		PlayerPtr->Class = real;
+		return(1);
+	}
+	if (!strcmp(word[0], "shield") && words >= 2) {
+		int n = 0;
+		for (int i = 0; i < Technos.Count(); ++i) {
+			TechnoClass * t = Technos[i];
+			if (t == NULL || t->IsInLimbo || t->Fetch_RTTI() != RTTI_BUILDING) continue;
+			t->IronCurtain(atoi(word[1]), NULL, true);
+			++n;
+		}
+		fprintf(stderr, "harness-shield %d buildings\n", n);
+		return(1);
+	}
+	if (!strcmp(word[0], "fx") && words >= 3) {
+		return(Effects(word[1], atoi(word[2])));
 	}
 	if (!strcmp(word[0], "bolt") && words >= 2) {
 		HouseClass * enemy = Enemy_House();
