@@ -48,13 +48,15 @@ new position (host.cpp kPointerSeenMs).
   cross-modern    The same taps with Controls: Modern.
   cross-mouse     The same as mouse clicks with Classic: the original's clicks (the GI selected
                   moves to Tanya and stays selected): the touch rule leaves a mouse alone.
+  column          (issue 55) two-finger in a phone's window, 914x411 points: the ten touch controls end above the
+                  command bar.
   auto            (lane L13, Linux only) two-finger's touches without RA2_NATIVE_TOUCH_UI: the first touch turns
                   the touch controls on ("host: touch controls on"), the toolbar shows in play with the Keys
                   controls hidden, and the two-finger tap still deselects.
   auto-off        The same with RA2_NATIVE_TOUCH_UI=0: the touch controls stay off (no toolbar), the
                   touches still reach the game.
 
-  touch_input.py --case two-finger|attack-move|attack-move-oneshot|modern|team-hold|second-classic|second-modern|cross-classic|cross-modern|cross-mouse|auto|auto-off --binary <ra2-native> --data-dir <installed RA2>
+  touch_input.py --case two-finger|attack-move|attack-move-oneshot|modern|team-hold|second-classic|second-modern|cross-classic|cross-modern|cross-mouse|column|auto|auto-off --binary <ra2-native> --data-dir <installed RA2>
                  --game-exe <game.exe> [--log <file>]
 
 Without the data folder or game.exe it exits 77 (skipped), as native-census; so does the Windows
@@ -155,6 +157,9 @@ FRAMES['bar-snap'] = FRAMES['bar-snap-zoom'] = FRAMES['team-hold']   # lane P108
 SCRIPTS['auto'] = SCRIPTS['auto-off'] = SCRIPTS['two-finger']
 FRAMES['auto'] = FRAMES['auto-off'] = FRAMES['two-finger']
 ENV['auto-off'] = {'RA2_NATIVE_TOUCH_UI': '0'}
+# Issue 55: a phone's window (914x411 points): the column of touch controls ends above the command bar.
+SCRIPTS['column'], FRAMES['column'], ENV['column'] = SCRIPTS['two-finger'], FRAMES['two-finger'], {'RA2_NATIVE_WINDOW_SIZE': '914x411'}
+COLUMN = re.compile(r'^host: touch column: (\d+) buttons (\d+) points tall, (\d+) in a column, to (\d+); the command bar from (\d+)$', re.M)
 AUTO_ON = 'host: touch controls on: a touch from the input script'
 ENV['bar-snap-zoom'] = {'RA2_NATIVE_ENHANCEMENTS': 'mapzoom=1.5,uisize=1.25'}
 TANK = re.compile(r' MTNK\*:m(\d+)@([-\d]+),([-\d]+)(?::p(-?\d+))?')
@@ -371,9 +376,14 @@ def main():
                 problems.append('touches on Team 1 itself were moved: %s' % snaps)
             if last[0] != 1 or len(t) < 2 or [x[0] for x in t[:2]] != [False, True]:
                 problems.append('Team 1 tapped selects %d objects, tanks %s: not the second tank alone' % (last[0], t[:2]))
-        elif a.case in ('two-finger', 'auto', 'auto-off'):
+        elif a.case in ('two-finger', 'auto', 'auto-off', 'column'):
             if last[0] != 0:
                 problems.append('after the two-finger tap %d objects are still selected' % last[0])
+            if a.case == 'column':
+                placed = [tuple(int(x) for x in m) for m in COLUMN.findall(out)]
+                print('column: %s' % placed)
+                if not placed or placed[-1][3] > placed[-1][4] or not 30 <= placed[-1][1] <= 44 or placed[-1][4] > 411:
+                    problems.append('the touch controls do not end above the command bar: %s' % placed)
             shown = 'host: touch controls: play (toolbar shown, keys button hidden' in out
             if a.case == 'auto':
                 if AUTO_ON not in out or not shown:

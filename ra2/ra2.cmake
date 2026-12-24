@@ -571,6 +571,7 @@ set(rb_main_cases
   "touch-cross-classic|touch_input.py|--case,cross-classic,--log,@W@.log"
   "touch-cross-modern|touch_input.py|--case,cross-modern,--log,@W@.log"
   "touch-cross-mouse|touch_input.py|--case,cross-mouse,--log,@W@.log"
+  "touch-column|touch_input.py|--case,column,--log,@W@.log"
   "touch-auto|touch_input.py|--case,auto,--log,@W@.log"
   "touch-auto-off|touch_input.py|--case,auto-off,--log,@W@.log"
   "hd-vehicles|hd_vehicles.py|--log,@W@.log"
