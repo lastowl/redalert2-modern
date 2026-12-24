@@ -341,10 +341,24 @@ extern "C" int ra2port_game_redraw_pending(void)
 // balanced hide/show pairs leave it hidden. Nothing else changes. The host calls it as it pumps events.
 #include "xmouse.h"
 extern Mouse *MouseCursor;      // gamemd.exe 0x00887640, WinMain's WWMouseClass
+static bool cursor_held_hidden = false;
 extern "C" int ra2_native_hide_game_cursor(void)
 {
     if (!MouseCursor) return 0;
-    if (!MouseCursor->Is_Hidden()) MouseCursor->Hide_Mouse();
+    if (!MouseCursor->Is_Hidden()) {
+        MouseCursor->Hide_Mouse();
+        cursor_held_hidden = true;
+    }
+    return 1;
+}
+
+// A mouse on a touch host (issue 56): the one extra hide above undone. There is never more than one: it is made only
+// while the cursor is shown, so none was outstanding.
+extern "C" int ra2_native_show_game_cursor(void)
+{
+    if (!MouseCursor) return 0;
+    if (cursor_held_hidden) MouseCursor->Show_Mouse();
+    cursor_held_hidden = false;
     return 1;
 }
 

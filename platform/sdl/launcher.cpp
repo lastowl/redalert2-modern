@@ -258,6 +258,7 @@ private:
     {
         SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");    // as the game's window (host.cpp)
         SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+        SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");             // a mouse's press is not a finger's too (issue 56)
         if (window_) SDL_SetWindowTitle(window_, "RA2");
 #if LAUNCHER_IMPORTS
         else window_ = SDL_CreateWindow("RA2", 800, 600, SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);

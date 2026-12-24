@@ -57,6 +57,7 @@ extern "C" __attribute__((weak)) int ra2_native_leave_network_game(void) { retur
 // The touch app hides the game's own cursor, each mouse the game makes once (Scout1249;
 // link/native_touch_cursor.cpp). Weak default: nothing to hide.
 extern "C" __attribute__((weak)) int ra2_native_hide_game_cursor(void) { return 1; }
+extern "C" __attribute__((weak)) int ra2_native_show_game_cursor(void) { return 1; }
 extern "C" int ra2port_last_frame(void);
 extern "C" int ra2port_text_input_wanted(void);   // port/src/user32.cpp: an edit control has the focus
 extern "C" int ra2port_focus_at(int x, int y);   // port/src/user32.cpp: the pixel is on the focused control
@@ -332,6 +333,13 @@ constexpr int kToggleCount = 10, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 
 // The floating buttons, as the input script's "toolbar ITEM" and RA2_NATIVE_TOOLBAR_TAPS name
 // them: -2 Skip (lane I), -3 Keys (lane C10).
 constexpr int kSkipButton = -2, kKeysButton = -3;
+// The drawn column's last button (issue 55): Hide leaves it alone on the screen, as Show, in the same place. For this
+// run of the app; the iOS glass toolbar has none (it folds itself).
+constexpr int kHideItem = kToggleCount;
+bool column_hidden = false;
+// A mouse is the pointer now (issue 56: a USB mouse on an Android phone; an iPad's): the game's cursor, kept hidden on
+// a touch screen, is shown from the mouse's first move until the next touch.
+bool mouse_in_use = false;
 // Which touch controls are shown (lane C10): the toolbar in play (a game frame ran, no dialog
 // up, no movie), the Keys button in the menus (a dialog up, in play too: Options, save
 // descriptions), the Skip button during a cutscene, nothing otherwise (start-up, loading).
@@ -1251,7 +1259,7 @@ ToggleColumn toggle_column()
 {
     const double k = units_per_point();
     ToggleColumn c = {44 * k, 44 * k, 6 * k, 6 * k, 1};
-    const int count = kToggleCount - (touch_auto ? 1 : 0);
+    const int count = kToggleCount + 1 - (touch_auto ? 1 : 0);     // with Hide
     float bar_x = 0, bar_y = 0;
     game_to_window(0, (float)(pic_h - 32), &bar_x, &bar_y);     // the command bar's rows
     double room = SDL_min((double)bar_y, usable.y + usable.h) - usable.y - c.edge;
@@ -1369,7 +1377,7 @@ int strip_at(float wx, float wy)
 // The drawn controls shown now: the toggles (play), or one floating button (-2, -3).
 int shown_buttons(int *first)
 {
-    if (controls == Controls::play) return *first = 0, kToggleCount;
+    if (controls == Controls::play) return *first = column_hidden ? kHideItem : 0, column_hidden ? 1 : kToggleCount + 1;
     if (controls == Controls::menu) return *first = kKeysButton, keys_hidden(kKeysButton) ? 0 : 1;
     if (controls == Controls::movie) return *first = kSkipButton, 1;
     return *first = 0, 0;
@@ -2099,6 +2107,8 @@ void sync_toolbar()
     hostos::keys_button_set(toggles[kKeysToggle].on || text_input_on);
 }
 void press_toggle(int i);
+void set_modifier_toggle(int i, bool on);
+void set_attack_move(bool on);
 // The toolbar's game commands by unique name (ra2_native_command: ra2/glue/mainloop_native.inc,
 // yr/glue/yr_app_hooks.cpp; the weak default has none), run by the next frame() on the game's
 // thread, as a hotkey's command runs from the game loop.
@@ -2139,7 +2149,17 @@ void toolbar_tapped(int i)
         else press_toggle(kKeysToggle);
         return;
     }
-    if (controls != Controls::play || keys_hidden(i)) {
+    if (i == kHideItem && controls == Controls::play && !system_toolbar) {
+        column_hidden = !column_hidden;
+        if (column_hidden) {        // a mode left on would hold its key unseen
+            set_attack_move(false);
+            for (int j = kFireToggle; j <= kAddToggle; ++j) set_modifier_toggle(j, false);
+        }
+        fprintf(stderr, "host: touch column %s\n", column_hidden ? "hidden" : "shown");
+        redraw();
+        return;
+    }
+    if (controls != Controls::play || keys_hidden(i) || column_hidden || i >= kToggleCount) {
         fprintf(stderr, "host: toolbar item %d tapped while hidden: nothing\n", i);
         return;
     }
@@ -2376,8 +2396,18 @@ bool mouse_from_touch(SDL_Event const &e)
     return false;
 #endif
 }
+// The pointer in use changed (issue 56). touch_auto and a desktop show the game's cursor always.
+void use_mouse(bool mouse)
+{
+    if (mouse == mouse_in_use) return;
+    mouse_in_use = mouse;
+    if (!touch_ui || touch_auto) return;
+    fprintf(stderr, "host: %s\n", mouse ? "a mouse is the pointer: the game's cursor shown" : "a touch: the game's cursor hidden");
+    if (mouse) ra2_native_show_game_cursor();
+}
 void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
 {
+    if (type == SDL_EVENT_FINGER_DOWN && touch_ui) use_mouse(false);
     bool scripted = f.touchID == script_touch;
     if (scripted && type == SDL_EVENT_FINGER_DOWN && scripted_count < 10) scripted_down[scripted_count++] = f.fingerID;
     if (scripted && (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED))
@@ -2598,6 +2628,7 @@ void pump_events()
             }
             if (input && !ours) continue;
         }
+        const float raw_x = e.button.x, raw_y = e.button.y;     // a mouse button's place in the window
         if (renderer && !scripted) convert_event(e);
         switch (e.type) {
         case SDL_EVENT_QUIT:
@@ -2650,6 +2681,7 @@ void pump_events()
             if (e.motion.which == SDL_TOUCH_MOUSEID) break;     // touches have their own gestures (touch.cpp)
             if (!scripted && mouse_from_touch(e)) break;
             clamp_to_picture(e.motion.x, e.motion.y);
+            if (e.motion.which != SDL_PEN_MOUSEID && (scripted || e.motion.xrel != 0 || e.motion.yrel != 0)) use_mouse(true);
             if (e.motion.which == SDL_PEN_MOUSEID) {
                 hold_pen_off_edges(e.motion.x, e.motion.y);
                 if (pen_scroll_event(e.type, 0, e.motion.x, e.motion.y)) break;
@@ -2659,6 +2691,22 @@ void pump_events()
         case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: {
             if (e.button.which == SDL_TOUCH_MOUSEID) break;
             if (!scripted && mouse_from_touch(e)) break;
+            if (e.button.which != SDL_PEN_MOUSEID) use_mouse(true);
+            // A click on a drawn touch control presses it (issue 56: it went to the map under it).
+            static bool control_pressed = false;
+            if (e.button.button == SDL_BUTTON_LEFT && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                float cx = 0, cy = 0;
+                game_to_window(e.button.x, e.button.y, &cx, &cy);
+                int t = toggle_at(scripted ? cx : raw_x, scripted ? cy : raw_y);
+                control_pressed = t != -1;
+                if (control_pressed) {
+                    toolbar_tapped(t);
+                    break;
+                }
+            } else if (e.button.button == SDL_BUTTON_LEFT && control_pressed) {
+                control_pressed = false;
+                break;
+            }
             clamp_to_picture(e.button.x, e.button.y);
             if (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT) break;
             if (e.button.which == SDL_PEN_MOUSEID) {
@@ -2774,7 +2822,7 @@ void pump_events()
     forget_lost_fingers();
     touch_moves_due();
     static const bool keep_cursor = getenv("RA2_NATIVE_TOUCH_CURSOR") != nullptr;
-    if (touch_ui && !touch_auto && !keep_cursor) ra2_native_hide_game_cursor();     // touch_auto: the mouse's too (lane L13)
+    if (touch_ui && !touch_auto && !keep_cursor && !mouse_in_use) ra2_native_hide_game_cursor();     // touch_auto: the mouse's too (lane L13)
     if (render_scale > 1) {
         // A render scale above 1 (lane C16): the layout of a dialog in play follows the dialog on top.
         // (its handle, rectangle and visible controls: the menu's screens change them).
@@ -3500,7 +3548,7 @@ void draw_overlay(float density)
         if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
-        bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
+        bool on = i == kHideItem ? false : i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
         if (native_laid && i >= 0 && controls == Controls::play) {
             static const nt::Icon icons[7] = {nt::fire, nt::move, nt::add, nt::fire, nt::fire, nt::keys, nt::esc};
             if (i < 7 && r.w > 0) draw_native_icon_button(r, density, icons[i], on, false, false);
@@ -3512,7 +3560,8 @@ void draw_overlay(float density)
         SDL_SetRenderDrawColor(renderer, 230, 200, 60, 230);
         SDL_RenderRect(renderer, &box);
         char label[8];
-        snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS" : toggles[i].label);
+        snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS"
+                 : i == kHideItem ? (column_hidden ? "SHOW" : "HIDE") : toggles[i].label);
         float tw = 8.0f * (float)strlen(label);
         // 1.25 times the debug font, narrower for a label wider than its button (A-MOVE: 60 points in 44).
         const float upp = (float)units_per_point();
@@ -4416,7 +4465,7 @@ void script_parse_line(char *line)
             if (script_ms >= 0) { s.ms = script_ms; s.frame = 0x7FFFFFFF; s.dialog = script_dialog; }
             s.event.type = kScriptedToolbar;
             s.event.user.code = tokens.size() >= 3 ? atoi(tokens[2].c_str()) : -1;
-            ok = (s.event.user.code >= 0 && s.event.user.code < kToggleCount) || s.event.user.code == kSkipButton
+            ok = (s.event.user.code >= 0 && s.event.user.code <= kHideItem) || s.event.user.code == kSkipButton
                  || s.event.user.code == kKeysButton
                  || (s.event.user.code <= kStripBase && s.event.user.code > kStripBase - kStripItems);   // the sidebar's drawn buttons
             if (ok) script_out->push_back(s);
@@ -5045,6 +5094,9 @@ void ra2_install_sdl_host()
     if (const char *v = getenv("RA2_NATIVE_IGNORE_FOCUS")) ignore_system_focus = *v == '1';
     // Touches make their own gestures (touch.cpp), never SDL's mouse.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // Nor the other way round (issue 56): on Android and iOS SDL makes a finger of a mouse's left button too, so a press
+    // was a touch as well: a drag panned the map in place of the selection box.
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     // An Apple Pencil is a mouse (its hover moves the cursor, its tip is the left button), never a
     // finger as well: SDL sent each tip both ways, and the gesture's tap clicked a second time
     // after the mouse's click (user report: the pencil clicked by itself).
@@ -5108,6 +5160,7 @@ void ra2_sdl_host_release()
     // The touches' own gestures (ra2_install_sdl_host) were this game's: SDL's mouse from touches is
     // back on for whatever the window shows next (the launcher takes fingers itself either way).
     SDL_ResetHint(SDL_HINT_TOUCH_MOUSE_EVENTS);
+    SDL_ResetHint(SDL_HINT_MOUSE_TOUCH_EVENTS);
     if (renderer) SDL_DestroyRenderer(renderer);   // its textures with it
     renderer = nullptr;
     texture = nullptr;
