@@ -2382,6 +2382,12 @@
    "old": "#include <cstring>\n#include <new.h>\n",
    "new": "#include <cstring>\n#include <cstdio>   /* native: VectorClass::Out_Of_Range's log line */\n#include <new.h>\n",
    "why": "Native: fprintf for the out-of-range row below."
+  },
+  {
+   "file": "src/partsys.cpp",
+   "old": "\t\tSwizzle_Pointer(&Target);\n\t\tSwizzle_Pointer(&Source);\n\n\t\tint count = 0;",
+   "new": "\t\tSwizzle_Pointer(&Target);\n\t\tSwizzle_Pointer(&Source);\n\t\tSwizzle_Pointer(&OwnerHouse);   // NATIVE: the owner's pointer is in the save too\n\n\t\tint count = 0;",
+   "why": "Bug fix (original bug): ParticleSystemClass::Load restored Class, Target and Source but not OwnerHouse, so after a saved game was loaded a particle system (a gas or smoke cloud) kept the saving session's pointer for its owner. Gas_Behavior_AI hands it to Take_Damage as the attacking house; gamemd.exe never reads it there, but Ares's AffectsAllies/AffectsEnemies test does, and on an iPad (Mental Omega, 2026-12-22) it crashed in HouseClass::Is_Ally. The owner is swizzled like the other pointers (null stays null)."
   }
 ]
 }
