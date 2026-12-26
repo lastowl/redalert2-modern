@@ -49,6 +49,7 @@ State state = State::idle;
 constexpr uint64_t kTeamClickMs = 150;
 uint64_t team_click_ms = 0;
 float team_x = 0, team_y = 0;
+bool select_on = false;   // Select mode (set_select)
 // Pinch (lane C16): on while the host's Zoom gestures apply (in play); the fingers' window points
 // (set_window_point before each event), the span when the second finger came down and at the last
 // zoom step. A pinch starts once the span changed by max(kPinchPoints, kPinchShare of it).
@@ -149,6 +150,7 @@ bool hold_contradicted(uint64_t ms, const char *what)
 
 }  // namespace
 
+void set_select(bool on) { select_on = on; }
 void set_screen(int width, int height, int sidebar)
 {
     screen_w = width > 2 * (int)kEdge ? width : 800;
@@ -331,6 +333,22 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     switch (state) {
     case State::pending:
         if (hypotf(x - x0, y - y0) <= kSlop) return;
+        if (select_on && !over_sidebar(x0)) {
+            // Select mode: the drag is the selection box from where the finger came down.
+            fprintf(stderr, "touch: selection box (Select mode)\n");
+            float px = x0, py = y0;
+            edge(px, py);
+            out.move(px, py);
+            out.button(0, true, px, py);
+            state = State::box;
+            px = x;
+            py = y;
+            edge(px, py);
+            out.move(px, py);
+            last_x = x;
+            last_y = y;
+            return;
+        }
         state = over_sidebar(x0) ? State::wheel : State::pan;
         dx = x - x0;
         dy = y - y0;

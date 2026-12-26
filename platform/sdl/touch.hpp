@@ -47,6 +47,9 @@ void set_hold_ms(int ms);
 void set_window_point(float wx, float wy);
 
 // The game picture's size in game pixels and the sidebar's left edge (no sidebar: <= 0).
+// Select mode (the toolbar's Select): a one-finger drag over the map is the selection box at once,
+// with no hold first; taps, holds, sidebar swipes, two-finger pans and pinches are unchanged.
+void set_select(bool on);
 void set_screen(int width, int height, int sidebar_x);
 void finger_down(uint64_t id, float x, float y, uint64_t ms, Output const &out);
 void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out);

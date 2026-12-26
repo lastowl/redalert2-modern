@@ -261,7 +261,7 @@ bool panel_laid = false;   // Native touch's panel is laid out (layout_native)
 // column at the map's left (Fire, Move, Add, Keys, Esc) sit at the end of the game's command bar, which is shown
 // larger for fingers (its own buttons as they are).
 struct NativePanel {
-    hostos::Rect panel, credits, status, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[5], scroll[2];
+    hostos::Rect panel, credits, status, radar, power, buttons[3], tabs[4], cells[24], bar, ext, ext_buttons[8], scroll[2];
     hostos::Rect handle, game_cells[16], divider[2];
     int cells_shown = 0, game_count = 0;
     bool bar_open = false;
@@ -321,15 +321,20 @@ bool phone_bar_over_system() { return system_toolbar && ra2_enh_phone_bar() != 0
 struct Toggle { const char *label; int vk; bool on; };
 Toggle toggles[] = {{"FIRE", 0x11, false}, {"MOVE", 0x12, false}, {"ADD", 0x10, false}, {"A-MOVE", 0, false},
                     {"GUARD", 0, false}, {"KEYS", 0, false}, {"ESC", 0, false},
-                    {"STOP", 0, false}, {"SCATTER", 0, false}, {"BASE", 0, false}};
+                    {"STOP", 0, false}, {"SCATTER", 0, false}, {"BASE", 0, false},
+                    {"SELECT", 0, false}, {"CLEAR", 0, false}, {"ALL", 0, false}};
 // After Esc, so the input script's item numbers stay as they were: Stop, Scatter and Base
 // (CenterBase), run as the game's own commands by name (ra2_native_command), whatever key they are
-// bound to. Selecting, deselecting and deploying stay with the command bar (PR 11 review), and a
-// selection box with Enhancements > Long press time. Fire, Move and A-Move last for one tap on the
+// bound to. Then Select, Clear and All (taken off for upstream's PR 11 review, back on our branch: the
+// command bar has no deselect, user 2026-12-26): Select makes the next one-finger drag over the map the
+// selection box at once (for one touch, as the one-shot modes), Clear is Unselect_All (what a right
+// click with nothing to cancel does), All is CombatantSelect. A selection box also comes with
+// Enhancements > Long press time. Fire, Move and A-Move last for one tap on the
 // map with Enhancements > One-shot orders on (the default; release_modes; user: they stayed on
 // after use). Add always stays on, so several units can be added one tap at a time (PR 11 review).
-constexpr int kToggleCount = 10, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 2, kAttackMove = 3, kGuardItem = 4,
-              kKeysToggle = 5, kEscItem = 6, kStopItem = 7, kScatterItem = 8, kBaseItem = 9;
+constexpr int kToggleCount = 13, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 2, kAttackMove = 3, kGuardItem = 4,
+              kKeysToggle = 5, kEscItem = 6, kStopItem = 7, kScatterItem = 8, kBaseItem = 9, kSelectToggle = 10,
+              kClearItem = 11, kAllItem = 12;
 // The floating buttons, as the input script's "toolbar ITEM" and RA2_NATIVE_TOOLBAR_TAPS name
 // them: -2 Skip (lane I), -3 Keys (lane C10).
 constexpr int kSkipButton = -2, kKeysButton = -3;
@@ -349,6 +354,13 @@ constexpr Uint64 kModeReleaseMs = 250;
 Uint64 mode_release_ms = 0;   // when the one-shot modes go off (release_modes; 0: not due)
 bool oneshot_orders = true;   // Enhancements > One-shot orders (ra2_host_set_touch_oneshot)
 bool text_input_on = false;
+// The game keyboard (Keys in play; set_game_keyboard below): shown, and its Ctrl, Shift and Alt latched for the next key.
+bool game_kb = false;
+void set_game_keyboard(bool on);
+constexpr int kKbCols = 11, kKbRows = 4, kKbKeys = kKbCols * kKbRows, kKbBase = -200, kKbPanel = -199;   // its tap codes
+int kb_at(float wx, float wy);
+bool kb_shown();
+void kb_tapped(int i);
 // The on-screen keyboard put away with the Keys button (lane C13, user: no way to dismiss it):
 // while set, an edit control's focus does not bring it back. Cleared when the focus leaves the
 // edit control, at a screen change (another dialog on top, the controls changing) or when
@@ -878,7 +890,7 @@ void layout_native_bar(double bar_h, double right, Add add)
     std::sort(order, order + ng, [&](int a, int b) { return r[4 * a] < r[4 * b]; });
     // Rounded corners: the handle in from the left corner as far as its foot needs (corner_radius).
     const double x0 = usable.x + corner_clear(corner_radius(), pad), y0 = usable.y + usable.h - bar_h, ch = bar_h - 2 * pad;
-    const int cells = ng + 5;
+    const int cells = ng + 8;
     double cw = np.bar_open ? SDL_min(64 * k, (right - x0 - pad - ch - 2 * div - pad) / cells) : 0;
     np.handle = hostos::Rect{x0 + pad, y0 + pad, ch, ch};
     if (thumb >= 0) {
@@ -907,7 +919,7 @@ void layout_native_bar(double bar_h, double right, Add add)
     }
     np.divider[1] = hostos::Rect{x, y0 + pad, div, ch};
     x += div;
-    for (int i = 0; i < 5; ++i) np.ext_buttons[i] = np.bar_open ? hostos::Rect{x + i * cw, y0 + pad, cw, ch} : hostos::Rect{0, 0, 0, 0};
+    for (int i = 0; i < 8; ++i) np.ext_buttons[i] = np.bar_open ? hostos::Rect{x + i * cw, y0 + pad, cw, ch} : hostos::Rect{0, 0, 0, 0};
     np.bar = np.bar_open ? hostos::Rect{x0, y0, right - x0, bar_h} : hostos::Rect{x0, y0, ch + 2 * pad, bar_h};
     np.ext = np.bar;
     (void)add;
@@ -982,7 +994,8 @@ void update_layout()
             {"plus.square.on.square", "Add"}, {"target", "A-Move"},
             {"shield", "Guard"},
             {"keyboard", "Keys"}, {"escape", "Esc"},
-            {"stop.circle", "Stop"}, {"arrow.up.left.and.arrow.down.right", "Scatter"}, {"house", "Base"}};
+            {"stop.circle", "Stop"}, {"arrow.up.left.and.arrow.down.right", "Scatter"}, {"house", "Base"},
+            {"rectangle.dashed", "Select"}, {"xmark.circle", "Clear"}, {"person.3", "All"}};
         system_toolbar = hostos::toolbar_create(native, items, kToggleCount, toolbar_tapped);
         if (system_toolbar) hostos::skip_button_create(native, press_escape);
         if (system_toolbar) hostos::pencil_squeeze_watch(native, pencil_squeezed);
@@ -1289,9 +1302,10 @@ hostos::Rect toggle_rect(int i)
     if (i == kKeysButton) return keys_rect();
     // Native touch lays its own bar out and draws no column, so no Hide either (it would be an unseen spot on the map).
     if (native_laid && i == kHideItem && controls == Controls::play) return hostos::Rect{0, 0, 0, 0};
-    if (native_laid && i >= 0 && i < 7 && controls == Controls::play) {
-        // Fire, Move, Add, Keys, Esc at the command bar's end; A-Move and Guard are the bar's own buttons.
-        static const int ext[7] = {0, 1, 2, -1, -1, 3, 4};
+    if (native_laid && i >= 0 && i < kToggleCount && controls == Controls::play) {
+        // Fire, Move, Add, Select, Clear, All, Keys, Esc at the command bar's end; A-Move and Guard are the bar's own
+        // buttons; Stop, Scatter and Base are not in Native touch.
+        static const int ext[kToggleCount] = {0, 1, 2, -1, -1, 6, 7, -1, -1, -1, 3, 4, 5};
         return ext[i] >= 0 ? np.ext_buttons[ext[i]] : hostos::Rect{0, 0, 0, 0};
     }
     if (i < 0) return hostos::Rect{usable.x + usable.w - edge - 2 * size, usable.y + edge, 2 * size, size};
@@ -1388,6 +1402,7 @@ int shown_buttons(int *first)
 int toggle_at(float wx, float wy)
 {
     if (!touch_ui || (system_toolbar && !(phone_bar_over_system() && controls == Controls::play))) return -1;
+    if (int key = kb_at(wx, wy); key != -1) return key;
     if (int item = strip_at(wx, wy); item >= 0) return kStripBase - item;
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
@@ -1797,8 +1812,9 @@ bool left_press_touch = false;
 void release_modes_after_click(float x)
 {
     if (controls != Controls::play || x >= pic_w - 168) return;
-    if (!oneshot_orders) return;
-    if (toggles[kAttackMove].on || toggles[kFireToggle].on || toggles[kMoveToggle].on) mode_release_ms = SDL_GetTicks() + kModeReleaseMs;
+    bool mode = toggles[kSelectToggle].on;     // Select lasts for one touch, One-shot orders or not
+    if (oneshot_orders) mode = mode || toggles[kAttackMove].on || toggles[kFireToggle].on || toggles[kMoveToggle].on;
+    if (mode) mode_release_ms = SDL_GetTicks() + kModeReleaseMs;
 }
 // The Apple Pencil's cursor stays a pixel inside the picture: its hover over a letterbox bar or
 // the screen's rim, or its last point as it left hover range, would rest on the edge row that
@@ -2105,7 +2121,7 @@ void sync_toolbar()
 {
     if (!system_toolbar) return;
     for (int i = 0; i < kToggleCount; ++i)
-        hostos::toolbar_set(i, toggles[i].on || (i == kKeysToggle && text_input_on), nullptr);
+        hostos::toolbar_set(i, toggles[i].on || (i == kKeysToggle && (text_input_on || game_kb)), nullptr);
     hostos::keys_button_set(toggles[kKeysToggle].on || text_input_on);
 }
 void press_toggle(int i);
@@ -2130,6 +2146,15 @@ void release_modes();
 void toolbar_tapped(int i)
 {
     if (haptics_on()) hostos::haptic(hostos::Haptic::button);
+    if (i == kKbPanel) return;      // between the game keyboard's keys
+    if (i <= kKbBase && i > kKbBase - kKbKeys) {
+        if (!kb_shown()) {
+            fprintf(stderr, "host: game keyboard key tapped while hidden: nothing\n");
+            return;
+        }
+        kb_tapped(kKbBase - i);
+        return;
+    }
     if (i <= kStripBase && i > kStripBase - kStripItems) {
         int item = kStripBase - i;
         if (controls != Controls::play) {
@@ -2233,9 +2258,22 @@ void press_toggle(int i)
         queue_command("ScatterObject");
     } else if (i == kBaseItem) {
         queue_command("CenterBase");
+    } else if (i == kClearItem) {
+        queue_command("Unselect");
+    } else if (i == kAllItem) {
+        queue_command("CombatantSelect");
+    } else if (i == kSelectToggle) {
+        t.on = !t.on;
+        touch::set_select(t.on);
+        fprintf(stderr, "host: toggle %s %s\n", t.label, t.on ? "on (a drag draws the selection box)" : "off");
     } else if (i == kAttackMove) {
         set_attack_move(!t.on);
         return;
+    } else if (i == kKeysToggle && controls == Controls::play) {
+        // In play Keys is the game keyboard (drawn by the host: Ctrl, Shift, Alt, the numbers and letters, its own
+        // Hide; user 2026-12-26: the system keyboard covered the bar's Keys and had no Ctrl). The system keyboard stays
+        // for text: a focused edit field, chat.
+        set_game_keyboard(!game_kb);
     } else if (i == kKeysToggle) {
         // A toggle of the keyboard as shown (lane C13): up (asked for, or raised by an edit
         // control's focus) it goes away and stays away while that focus lasts; down it comes up.
@@ -2268,8 +2306,165 @@ void release_modes()
         set_attack_move(false);
         for (int j = kFireToggle; j < kAddToggle; ++j) set_modifier_toggle(j, false);   // Fire, Move (Add stays on)
     }
+    if (toggles[kSelectToggle].on) {
+        toggles[kSelectToggle].on = false;
+        touch::set_select(false);
+    }
     sync_toolbar();
     redraw();
+}
+// The game keyboard (user 2026-12-26: the system keyboard, raised by the bar's Keys by mistake, covered that Keys, so
+// it could not be put away; and the game's hotkeys want Ctrl, Shift and Alt, which it has not). Drawn by the host at
+// the top of the map, in play only: four rows of eleven keys, Esc, the numbers, the letters, Tab, Enter, Space, Ctrl,
+// Shift, Alt and Hide. Ctrl, Shift and Alt latch (lit) for the next key, which is sent with them held (Ctrl+1 makes
+// team 1), then they let go. A key is sent as press_key sends Escape (SDL's key events, read at the next pump); the
+// modifiers are held at once (hold_modifier) and let go kKbModMs later, when the game has read the key.
+struct KbKey { const char *label; SDL_Keycode key; SDL_Scancode code; int vk; };   // vk: a modifier's, or -1 Hide
+constexpr Uint64 kKbModMs = 200;
+const KbKey kKb[kKbKeys] = {
+    {"ESC", SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, 0}, {"1", SDLK_1, SDL_SCANCODE_1, 0}, {"2", SDLK_2, SDL_SCANCODE_2, 0},
+    {"3", SDLK_3, SDL_SCANCODE_3, 0}, {"4", SDLK_4, SDL_SCANCODE_4, 0}, {"5", SDLK_5, SDL_SCANCODE_5, 0},
+    {"6", SDLK_6, SDL_SCANCODE_6, 0}, {"7", SDLK_7, SDL_SCANCODE_7, 0}, {"8", SDLK_8, SDL_SCANCODE_8, 0},
+    {"9", SDLK_9, SDL_SCANCODE_9, 0}, {"0", SDLK_0, SDL_SCANCODE_0, 0},
+    {"TAB", SDLK_TAB, SDL_SCANCODE_TAB, 0}, {"Q", SDLK_Q, SDL_SCANCODE_Q, 0}, {"W", SDLK_W, SDL_SCANCODE_W, 0},
+    {"E", SDLK_E, SDL_SCANCODE_E, 0}, {"R", SDLK_R, SDL_SCANCODE_R, 0}, {"T", SDLK_T, SDL_SCANCODE_T, 0},
+    {"Y", SDLK_Y, SDL_SCANCODE_Y, 0}, {"U", SDLK_U, SDL_SCANCODE_U, 0}, {"I", SDLK_I, SDL_SCANCODE_I, 0},
+    {"O", SDLK_O, SDL_SCANCODE_O, 0}, {"P", SDLK_P, SDL_SCANCODE_P, 0},
+    {"CTRL", 0, SDL_SCANCODE_UNKNOWN, 0x11}, {"A", SDLK_A, SDL_SCANCODE_A, 0}, {"S", SDLK_S, SDL_SCANCODE_S, 0},
+    {"D", SDLK_D, SDL_SCANCODE_D, 0}, {"F", SDLK_F, SDL_SCANCODE_F, 0}, {"G", SDLK_G, SDL_SCANCODE_G, 0},
+    {"H", SDLK_H, SDL_SCANCODE_H, 0}, {"J", SDLK_J, SDL_SCANCODE_J, 0}, {"K", SDLK_K, SDL_SCANCODE_K, 0},
+    {"L", SDLK_L, SDL_SCANCODE_L, 0}, {"ENTER", SDLK_RETURN, SDL_SCANCODE_RETURN, 0},
+    {"SHIFT", 0, SDL_SCANCODE_UNKNOWN, 0x10}, {"Z", SDLK_Z, SDL_SCANCODE_Z, 0}, {"X", SDLK_X, SDL_SCANCODE_X, 0},
+    {"C", SDLK_C, SDL_SCANCODE_C, 0}, {"V", SDLK_V, SDL_SCANCODE_V, 0}, {"B", SDLK_B, SDL_SCANCODE_B, 0},
+    {"N", SDLK_N, SDL_SCANCODE_N, 0}, {"M", SDLK_M, SDL_SCANCODE_M, 0}, {"SPACE", SDLK_SPACE, SDL_SCANCODE_SPACE, 0},
+    {"ALT", 0, SDL_SCANCODE_UNKNOWN, 0x12}, {"HIDE", 0, SDL_SCANCODE_UNKNOWN, -1}};
+bool kb_latched[3] = {false, false, false};     // Ctrl, Shift, Alt
+int kb_held = 0;                                // bits 1 Ctrl, 2 Shift, 4 Alt: held for a key just sent
+Uint64 kb_release_ms = 0;
+int kb_mod_index(int vk) { return vk == 0x11 ? 0 : vk == 0x10 ? 1 : 2; }
+const int kKbModVk[3] = {0x11, 0x10, 0x12};
+// A modifier one of the toggles holds (Fire Ctrl, Add Shift, Move Alt, A-Move Ctrl and Shift) stays down.
+bool toggle_holds(int vk)
+{
+    if (vk == 0x11) return toggles[kFireToggle].on || toggles[kAttackMove].on;
+    if (vk == 0x10) return toggles[kAddToggle].on || toggles[kAttackMove].on;
+    return toggles[kMoveToggle].on;
+}
+void kb_release_held()
+{
+    for (int m = 0; m < 3; ++m)
+        if ((kb_held & (1 << m)) && !toggle_holds(kKbModVk[m])) hold_modifier(kKbModVk[m], false);
+    kb_held = 0;
+    kb_release_ms = 0;
+}
+void set_game_keyboard(bool on)
+{
+    if (on == game_kb) return;
+    game_kb = on;
+    if (!on) {
+        for (bool &l : kb_latched) l = false;
+        if (kb_held) kb_release_held();
+    }
+    fprintf(stderr, "host: game keyboard %s\n", on ? "shown" : "hidden");
+    sync_toolbar();
+    redraw();
+}
+// The keyboard's panel and its keys in window points: across the map's width (left of the sidebar or Native touch's
+// panel) at the top of the usable area.
+hostos::Rect kb_panel_rect()
+{
+    const double k = units_per_point(), pad = 4 * k;
+    float sx = 0, sy = 0;
+    game_to_window((float)(pic_w - 168), 0, &sx, &sy);
+    double right = usable.x + usable.w;
+    if (native_laid && np.panel.w > 0) right = SDL_min(right, np.panel.x);
+    else if (sx > usable.x + usable.w * 0.5) right = SDL_min(right, (double)sx);
+    double left = usable.x + corner_clear(corner_radius(), pad);
+    if (!native_laid && !system_toolbar) {      // right of the drawn column of touch controls (one or two wide)
+        int first = 0, count = shown_buttons(&first);
+        for (int j = 0; j < count; ++j) {
+            hostos::Rect r = toggle_rect(first + j);
+            if (r.w > 0) left = SDL_max(left, r.x + r.w + pad);
+        }
+    }
+    double kw = SDL_min(60 * k, (right - left - 2 * pad) / kKbCols);
+    double kh = SDL_min(44 * k, SDL_max(30 * k, usable.h * 0.1));
+    double w = kw * kKbCols + 2 * pad, h = kh * kKbRows + 2 * pad;
+    return hostos::Rect{left + (right - left - w) / 2, usable.y + pad, w, h};
+}
+hostos::Rect kb_key_rect(int i)
+{
+    const double k = units_per_point(), pad = 4 * k;
+    hostos::Rect p = kb_panel_rect();
+    double kw = (p.w - 2 * pad) / kKbCols, kh = (p.h - 2 * pad) / kKbRows, g = 2 * k;
+    return hostos::Rect{p.x + pad + (i % kKbCols) * kw + g / 2, p.y + pad + (i / kKbCols) * kh + g / 2, kw - g, kh - g};
+}
+bool kb_shown() { return game_kb && touch_ui && controls == Controls::play; }
+// The game keyboard's key under a window point (kKbBase - key), kKbPanel between its keys, or -1.
+int kb_at(float wx, float wy)
+{
+    if (!kb_shown()) return -1;
+    hostos::Rect p = kb_panel_rect();
+    if (wx < p.x || wx >= p.x + p.w || wy < p.y || wy >= p.y + p.h) return -1;
+    for (int i = 0; i < kKbKeys; ++i) {
+        hostos::Rect r = kb_key_rect(i);
+        if (wx >= r.x && wx < r.x + r.w && wy >= r.y && wy < r.y + r.h) return kKbBase - i;
+    }
+    return kKbPanel;
+}
+void kb_tapped(int i)
+{
+    const KbKey &key = kKb[i];
+    if (key.vk == -1) {
+        set_game_keyboard(false);
+        return;
+    }
+    if (key.vk) {
+        bool &l = kb_latched[kb_mod_index(key.vk)];
+        l = !l;
+        fprintf(stderr, "host: game keyboard %s %s\n", key.label, l ? "latched" : "let go");
+        redraw();
+        return;
+    }
+    if (kb_held) kb_release_held();     // the last key's modifiers first
+    char name[32] = "";
+    for (int m = 0; m < 3; ++m) {
+        if (!kb_latched[m]) continue;
+        kb_latched[m] = false;
+        hold_modifier(kKbModVk[m], true);
+        kb_held |= 1 << m;
+        SDL_strlcat(name, m == 0 ? "Ctrl+" : m == 1 ? "Shift+" : "Alt+", sizeof name);
+    }
+    SDL_strlcat(name, key.label, sizeof name);
+    press_key(key.key, key.code, name);
+    if (kb_held) kb_release_ms = SDL_GetTicks() + kKbModMs;
+    redraw();
+}
+void draw_game_keyboard(float density)
+{
+    if (!kb_shown()) return;
+    const float upp = (float)units_per_point();
+    hostos::Rect p = kb_panel_rect();
+    SDL_FRect panel = {(float)(p.x * density), (float)(p.y * density), (float)(p.w * density), (float)(p.h * density)};
+    SDL_SetRenderDrawColor(renderer, 10, 12, 16, 200);
+    SDL_RenderFillRect(renderer, &panel);
+    for (int i = 0; i < kKbKeys; ++i) {
+        hostos::Rect r = kb_key_rect(i);
+        SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
+        bool lit = kKb[i].vk > 0 && kb_latched[kb_mod_index(kKb[i].vk)];
+        if (lit) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 220);
+        else SDL_SetRenderDrawColor(renderer, 40, 44, 52, 230);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_SetRenderDrawColor(renderer, 230, 200, 60, kKb[i].vk ? 230 : 140);
+        SDL_RenderRect(renderer, &box);
+        const char *label = kKb[i].label;
+        float tw = 8.0f * (float)strlen(label);
+        float text_scale = density * std::min(1.5f * upp, ((float)r.w - 4 * upp) / tw);
+        SDL_SetRenderScale(renderer, text_scale, text_scale);
+        SDL_SetRenderDrawColor(renderer, 240, 235, 220, 255);
+        SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
+        SDL_SetRenderScale(renderer, 1, 1);
+    }
 }
 // A screen change (lane C13): the keyboard asked for with Keys is put away, and a dismissal
 // ends (an edit control focused on the new screen may raise it again).
@@ -2298,6 +2493,7 @@ void show_controls()
                     : ra2_enh_game_in_play() ? Controls::play
                                              : Controls::none;
     if (want == controls) return;
+    if (want != Controls::play && game_kb) set_game_keyboard(false);
     // Leaving play: the modes' Ctrl, Alt and Shift must not stay held in a menu or a movie
     // (a held Shift or Ctrl changes what a click does there), and the toolbar showing them is
     // hidden; they start off when play resumes.
@@ -3000,7 +3196,7 @@ void rect(const SDL_FRect &r, SDL_Color c) { fill(r, 0, c, c); }
 // glow under a bright line. Fire (a crosshair), Move (four arrows), Add (a plus on a selection's corners), Keys (a
 // keyboard), Esc (the menu's three lines), Repair (a wrench), Sell (a dollar), Power (a bolt), the bar's handle (a
 // chevron, pointing where it moves the bar).
-enum Icon { fire, move, add, keys, esc, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle, row_up, row_down, status };
+enum Icon { fire, move, add, keys, esc, select_box, clear_sel, select_all, repair, sell, power, close_bar, open_bar, tab_building, tab_defence, tab_infantry, tab_vehicle, row_up, row_down, status };
 struct Pen {
     SDL_FPoint o;
     float s, w;
@@ -3058,6 +3254,26 @@ void icon_shape(Icon icon, const Pen &p)
         p.seg(-0.42f, 0.33f, 0.42f, 0.33f);
         break;
     }
+    case select_box:     // Select: a dashed box and a pointer at its corner
+        for (int i = 0; i < 3; ++i) {
+            float a = -0.9f + i * 0.6f;
+            p.seg(a, -0.8f, a + 0.3f, -0.8f); p.seg(a, 0.55f, a + 0.3f, 0.55f);
+        }
+        p.seg(-0.95f, -0.62f, -0.95f, -0.37f); p.seg(-0.95f, -0.05f, -0.95f, 0.3f);
+        p.seg(0.6f, -0.62f, 0.6f, -0.37f); p.seg(0.6f, -0.05f, 0.6f, 0.1f);
+        { const float arrow[6] = {0.35f, 0.2f, 0.95f, 0.62f, 0.55f, 0.75f}; p.poly(arrow, 3, true); }
+        break;
+    case clear_sel:      // Clear: a ring with a cross
+        p.arc(0, 0, 0.88f, 0, 360);
+        p.seg(-0.42f, -0.42f, 0.42f, 0.42f); p.seg(0.42f, -0.42f, -0.42f, 0.42f);
+        break;
+    case select_all:     // All: three soldiers' heads and shoulders
+        for (int i = 0; i < 3; ++i) {
+            float cx = -0.62f + i * 0.62f, cy = i == 1 ? -0.2f : 0.05f;
+            p.arc(cx, cy - 0.3f, 0.2f, 0, 360);
+            p.arc(cx, cy + 0.42f, 0.3f, 180, 360);
+        }
+        break;
     case esc:
         p.seg(-0.85f, -0.55f, 0.85f, -0.55f); p.seg(-0.85f, 0, 0.85f, 0); p.seg(-0.85f, 0.55f, 0.85f, 0.55f);
         break;
@@ -3310,7 +3526,7 @@ void draw_native_bar_back(float density)
             nt::fill(SDL_FRect{c.x + in, c.y + in, c.w - 2 * in, c.h - 2 * in}, rad, {255, 255, 255, 12}, {255, 255, 255, 5});
         };
         for (int i = 0; i < np.game_count; ++i) plate(np.game_cells[i]);
-        for (int i = 0; i < 5 && np.bar_open; ++i) plate(np.ext_buttons[i]);
+        for (int i = 0; i < 8 && np.bar_open; ++i) plate(np.ext_buttons[i]);
     }
     nt::flush();
 }
@@ -3550,10 +3766,11 @@ void draw_overlay(float density)
         if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
-        bool on = i == kHideItem ? false : i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
+        bool on = i == kHideItem ? false : i == kKeysToggle ? toggles[i].on || game_kb : i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
         if (native_laid && i >= 0 && controls == Controls::play) {
-            static const nt::Icon icons[7] = {nt::fire, nt::move, nt::add, nt::fire, nt::fire, nt::keys, nt::esc};
-            if (i < 7 && r.w > 0) draw_native_icon_button(r, density, icons[i], on, false, false);
+            static const nt::Icon icons[kToggleCount] = {nt::fire, nt::move, nt::add, nt::fire, nt::fire, nt::keys, nt::esc, nt::esc,
+                                                         nt::esc, nt::esc, nt::select_box, nt::clear_sel, nt::select_all};
+            if (i < kToggleCount && r.w > 0) draw_native_icon_button(r, density, icons[i], on, false, false);
             continue;
         }
         if (on) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
@@ -3609,6 +3826,7 @@ void draw_overlay(float density)
             SDL_SetRenderScale(renderer, 1, 1);
         }
     }
+    draw_game_keyboard(density);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
@@ -4469,7 +4687,8 @@ void script_parse_line(char *line)
             s.event.user.code = tokens.size() >= 3 ? atoi(tokens[2].c_str()) : -1;
             ok = (s.event.user.code >= 0 && s.event.user.code <= kHideItem) || s.event.user.code == kSkipButton
                  || s.event.user.code == kKeysButton
-                 || (s.event.user.code <= kStripBase && s.event.user.code > kStripBase - kStripItems);   // the sidebar's drawn buttons
+                 || (s.event.user.code <= kStripBase && s.event.user.code > kStripBase - kStripItems)    // the sidebar's drawn buttons
+                 || (s.event.user.code <= kKbBase && s.event.user.code > kKbBase - kKbKeys);             // the game keyboard's keys
             if (ok) script_out->push_back(s);
             if (!ok) fprintf(stderr, "input-script: cannot read line %d %s\n", frame, action.c_str());
             return;
@@ -4677,6 +4896,7 @@ void frame(int number)
         mode_release_ms = 0;
         release_modes();
     }
+    if (kb_release_ms && SDL_GetTicks() >= kb_release_ms) kb_release_held();
     // Trackpad panning collected since the last frame (pump_events).
     int dx = (int)pan_dx, dy = (int)pan_dy;
     if (pan_last_ms && SDL_GetTicks() - pan_last_ms > 250) {
